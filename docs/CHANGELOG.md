@@ -96,3 +96,9 @@ Append-only project milestones.
 - AuthProvider now marks auth as ready immediately when the app is in demo mode.
 - MaintenanceGate now bypasses database maintenance checks in demo mode, while retaining the existing maintenance behavior when Supabase is configured.
 - Public routes, login, and the complete UI now render immediately on a zero-config deployment.
+
+## 2026-11-26 — Service-worker deployment cache fix
+
+- Fixed the navigation fallback in the service worker so offline or interrupted requests return the cached app shell instead of referencing an unavailable response variable.
+- Bumped the service-worker cache to v4 so browsers discard the previous deployment shell and asset cache after redeployment.
+- Verification: typecheck and production build passed.

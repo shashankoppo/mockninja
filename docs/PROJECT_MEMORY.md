@@ -125,6 +125,11 @@ Phases: 1 Foundation, 2 Database+security, 3 Auth+consent, 4 Question bank+catal
 - Stubbed or TODO: Pixel-level hero changes remain blocked by the active locked UI rule until an explicit unlock message is provided.
 - Known bugs: None identified at implementation time.
 
+### Service-worker deployment cache fix, 2026-11-26
+- Fixed the service worker navigation fallback to return the cached app shell safely when a network request fails, and bumped its cache version to v4 so redeployments invalidate stale app assets.
+- Scope: deployment caching only; routes, authentication, database access, grading, exam timing, and server authorization are unchanged.
+- Verification: typecheck and production build passed.
+
 ### Theme reference revalidation, 2026-10-26
 - Revalidated the current public shell and landing hero against the supplied reference image. The graphite background, violet/magenta gradient, mint and amber accents, glass feature-card stack, assurance row, dash-based statistics, responsive behavior, and NTA independence disclaimer are already present.
 - No visual code changes were made because the hero, header, feature cards, assurance row, and stats bar are locked UI areas under the active design rules.

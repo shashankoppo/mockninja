@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const STATIC_CACHE = `mn-static-${CACHE_VERSION}`;
 const ASSET_CACHE = `mn-assets-${CACHE_VERSION}`;
 
@@ -69,7 +69,7 @@ self.addEventListener('fetch', (event) => {
             }
             return response;
           })
-          .catch(() => response || cachedIndex || caches.match('/'))
+          .catch(() => cachedIndex || caches.match('/index.html'))
       ).catch(() => caches.match('/index.html'))
     );
     return;
