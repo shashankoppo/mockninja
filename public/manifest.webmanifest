@@ -1,0 +1,17 @@
+{
+  "name": "Mock Ninja — JEE Practice Platform",
+  "short_name": "Mock Ninja",
+  "description": "Independent JEE Main and JEE Advanced mock-test and practice platform.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0b14",
+  "theme_color": "#0a0b14",
+  "icons": [
+    {
+      "src": "/images/mock-ninja-icon-transparent.png",
+      "sizes": "192x192 256x256 512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -75,3 +75,16 @@ Append-only project milestones.
 - Improved robots.txt: explicit Allow rules for all public routes, additional Disallow rules for exam/results/solutions, Crawl-delay, Host directive.
 - Added ELSxGlobal technical partner section to landing page: three cards showcasing AI Implementation, Security & Provisioning, and Cloud Infrastructure with feature checklists and outbound link.
 - Added ELSxGlobal security & AI showcase to Trust page: four detailed cards covering AI question generation, server-side security, exam integrity, and cloud provisioning.
+
+## 2026-11-26 — Zero-config Coolify deployment + demo mode
+
+- Dockerfile build args now have default placeholder values — builds successfully with zero environment variables.
+- docker-compose.yml uses shell-default syntax for build args so `docker compose up` works without a .env file.
+- Added coolify.json for Coolify auto-detection (dockercompose pack, port 8063).
+- App now detects missing Supabase credentials at build time and enters "demo mode":
+  - isDbConfigured flag exported from supabase.ts
+  - React Query configured with 0 retries when DB is down (fail fast, no hanging spinners)
+  - Amber "Demo Mode" banner shown at top of every page when no DB is connected
+  - Auth session persistence and auto-refresh disabled when no DB (no unnecessary network calls)
+  - All UI/UX is fully browsable in demo mode — pages render, components work, just no real data
+- Added manifest.webmanifest for PWA support (referenced in index.html).

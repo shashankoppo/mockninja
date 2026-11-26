@@ -1,0 +1,6 @@
+{
+  "buildPack": "dockercompose",
+  "name": "Mock Ninja",
+  "description": "JEE Main mock test and practice platform — deploys with zero config, runs in demo mode until a database is connected.",
+  "exposePort": 8063
+}

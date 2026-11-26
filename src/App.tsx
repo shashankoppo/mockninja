@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
+import { DemoModeBanner } from '@/components/common/DemoModeBanner';
 import { MaintenanceGate } from '@/components/common/MaintenanceGate';
 import { BeltSprite } from '@/components/common/Belt';
 import { ThemeProvider } from '@/lib/theme';
@@ -12,9 +13,16 @@ import { Seo } from '@/components/common/Seo';
 import { appRoutes } from '@/routes/appRoutes';
 import '@/i18n';
 
+import { isDbConfigured } from '@/lib/supabase';
+
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 60_000, refetchOnWindowFocus: false },
+    queries: {
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
+      retry: isDbConfigured ? 1 : 0,
+      retryDelay: 1000,
+    },
   },
 });
 
@@ -76,6 +84,7 @@ function App() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
           <BrowserRouter>
+            <DemoModeBanner />
             <OfflineBanner />
             <RouteMetaManager />
             <MaintenanceGate>
