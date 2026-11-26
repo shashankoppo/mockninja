@@ -88,3 +88,11 @@ Append-only project milestones.
   - Auth session persistence and auto-refresh disabled when no DB (no unnecessary network calls)
   - All UI/UX is fully browsable in demo mode — pages render, components work, just no real data
 - Added manifest.webmanifest for PWA support (referenced in index.html).
+
+## 2026-11-26 — Blank public pages without Supabase fix
+
+- Fixed the production blank-screen issue seen when Coolify deploys without database variables.
+- Root cause: AuthProvider waited on Supabase session discovery while MaintenanceGate waited on database settings, leaving the entire app returning null before the public route could render.
+- AuthProvider now marks auth as ready immediately when the app is in demo mode.
+- MaintenanceGate now bypasses database maintenance checks in demo mode, while retaining the existing maintenance behavior when Supabase is configured.
+- Public routes, login, and the complete UI now render immediately on a zero-config deployment.

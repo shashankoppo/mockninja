@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { useSiteSettings } from '@/lib/site-settings';
+import { isDbConfigured } from '@/lib/supabase';
 
 const BYPASS_PREFIXES = ['/admin', '/login', '/dev'];
 
@@ -10,6 +11,7 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
   const { profile, loading: authLoading } = useAuth();
   const { data: settings, isLoading } = useSiteSettings();
 
+  if (!isDbConfigured) return <>{children}</>;
   if (BYPASS_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return <>{children}</>;
   if (authLoading) return null;
   if (profile?.role === 'ADMIN') return <>{children}</>;
