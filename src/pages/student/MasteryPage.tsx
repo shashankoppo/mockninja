@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { cn } from '@/lib/utils';
 import { Belt, beltProgress } from '@/components/common/Belt';
 import { Link } from 'react-router-dom';
 

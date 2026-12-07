@@ -39,7 +39,6 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_ROWS = 2000;
 
 export function AdminImportPage() {
-  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>('upload');

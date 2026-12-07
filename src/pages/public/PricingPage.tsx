@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Check, X, Sparkles, Loader2 } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';

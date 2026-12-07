@@ -2,11 +2,11 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Clock, Award, Play, TrendingUp, BookOpen, ChevronRight, Zap, Loader2,
-  Target, Flame, Trophy, ChevronLeft, AlertCircle,
+  Clock, Award, Play, TrendingUp, BookOpen, ChevronRight, Zap,
+  Target, Flame, Trophy,
   Calendar, ClipboardList, NotebookPen, Bookmark, BarChart3,
   Atom, FlaskConical, Sigma, Sparkles, ArrowRight,
-  CalendarCheck, Timer, Gauge, Lightbulb, Layers,
+  CalendarCheck, Lightbulb, Layers,
 } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { TodayPanel } from '@/features/home/components/TodayPanel';

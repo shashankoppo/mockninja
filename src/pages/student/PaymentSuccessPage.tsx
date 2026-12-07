@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2, XCircle, Clock, Ban, Download, ArrowRight, Loader2,
-  RotateCcw, LifeBuoy, AlertCircle, Receipt, RefreshCw,
+  RotateCcw, LifeBuoy, Receipt, RefreshCw,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { StudentLayout } from '@/layouts/StudentLayout';

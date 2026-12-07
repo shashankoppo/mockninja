@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Clock, Play, ChevronRight, Sparkles, CalendarCheck,
+  Clock, Play, ChevronRight, Sparkles,
   Flame, Target, Award, Calendar, ArrowRight, BookOpen,
   Atom, FlaskConical, Sigma,
 } from 'lucide-react';
@@ -11,7 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyState } from '@/components/common/EmptyState';
 import { Belt, beltForScore } from '@/components/common/Belt';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
@@ -184,7 +183,7 @@ export function SignedInHome() {
     enabled: !!user,
   });
 
-  const { data: dashboardData, isLoading: ddLoading } = useQuery<{
+  const { data: dashboardData } = useQuery<{
     subjects: SubjectMastery[];
     streak: { streak_days: number };
   }>({

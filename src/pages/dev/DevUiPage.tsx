@@ -12,7 +12,7 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { Belt } from '@/components/common/Belt';
 import { PaletteSymbol, buildLegendRows } from '@/components/exam/PaletteSymbol';
 import { NumericalKeypad } from '@/components/exam/NumericalKeypad';
-import { QUESTION_STATES, STATE_ORDER, toPaletteStatus, type QuestionState } from '@/exam/questionStates';
+import { QUESTION_STATES, STATE_ORDER, toPaletteStatus } from '@/exam/questionStates';
 import { toast } from '@/lib/toast';
 import { Info, HelpCircle } from 'lucide-react';
 

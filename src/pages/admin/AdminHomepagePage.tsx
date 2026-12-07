@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  LayoutDashboard, Eye, EyeOff, Save, RefreshCw, Plus, Trash2, Edit3, X,
-  Star, HelpCircle, Flame, Gift, GripVertical, ArrowUp, ArrowDown, Check, Megaphone,
+  LayoutDashboard, Eye, EyeOff, Save, RefreshCw, Plus, Trash2, Edit3,
+  Star, HelpCircle, Flame, Gift, ArrowUp, ArrowDown, Check, Megaphone,
 } from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -47,7 +46,6 @@ const SECTION_ORDER = Object.keys(SECTION_LABELS);
 
 export function AdminHomepagePage() {
   const [tab, setTab] = useState<TabKey>('sections');
-  const { profile } = useAuth();
 
   const tabs: { key: TabKey; label: string; icon: typeof LayoutDashboard }[] = [
     { key: 'sections', label: 'Section Visibility', icon: LayoutDashboard },

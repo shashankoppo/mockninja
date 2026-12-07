@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Target, ShieldCheck, TrendingUp, Users, BookOpen, Award, Monitor, BrainCircuit, ChevronRight } from 'lucide-react';
+import { Target, ShieldCheck, TrendingUp, Users, BookOpen, Award, Monitor, ChevronRight } from 'lucide-react';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';

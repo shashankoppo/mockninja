@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, TrendingUp, Users, FileQuestion, Award, Activity, Clock } from 'lucide-react';
+import { TrendingUp, Users, FileQuestion, Award, Activity, Clock } from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';

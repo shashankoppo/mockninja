@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { CreditCard, Gift, LifeBuoy, Calendar, Copy, Check, Award, TrendingUp, Target, Camera, ChevronRight, Shield, Bell, BookOpen, Flame, Zap } from 'lucide-react';
+import { CreditCard, Gift, LifeBuoy, Calendar, Copy, Check, Award, TrendingUp, Target, Camera, ChevronRight, Shield, BookOpen, Flame, Zap } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';

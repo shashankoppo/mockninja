@@ -5,8 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Monitor, TrendingUp, Target, ShieldCheck, ChevronRight, BookOpen, Award, Clock,
   FileText, CheckCircle2, Star, Users, Zap, BrainCircuit, ArrowRight, Sparkles,
-  Lightbulb, Lock, RotateCcw, Calendar, Trophy, HelpCircle, MessageCircle,
-  FlaskConical, Atom, Sigma, PencilRuler, Database, Eye,
+  Lightbulb, Lock, RotateCcw, Calendar, Trophy,
+  FlaskConical, Atom, Sigma, PencilRuler, Database,
 } from 'lucide-react';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { Button } from '@/components/ui/button';

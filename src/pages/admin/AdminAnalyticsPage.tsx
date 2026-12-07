@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import {
-  Users, UserPlus, FileCheck, TrendingUp, Download, Loader2,
-  BarChart3, Activity, Target, FileQuestion, AlertTriangle,
+  Users, UserPlus, FileCheck, TrendingUp, Download,
+  Target, FileQuestion, AlertTriangle,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';

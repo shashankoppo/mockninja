@@ -11,7 +11,6 @@ import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
 

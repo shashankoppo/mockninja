@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
-import { cn } from '@/lib/utils';
 
 type CustomSetRow = {
   id: string;

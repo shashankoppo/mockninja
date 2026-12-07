@@ -8,7 +8,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
 
 interface FocusTopic {

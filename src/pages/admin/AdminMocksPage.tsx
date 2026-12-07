@@ -68,7 +68,6 @@ const CATEGORY_FILTERS = ['All', 'Full Syllabus', 'Subject Test', 'Chapter Test'
 
 export function AdminMocksPage() {
   const { t } = useTranslation();
-  const { user } = useAuth();
   const [showForm, setShowForm] = useState(false);
   const [showQuestions, setShowQuestions] = useState(false);
   const [form, setForm] = useState<MockForm>(emptyMockForm);
@@ -82,7 +81,6 @@ export function AdminMocksPage() {
   const [mockSearch, setMockSearch] = useState('');
 
   const { data: mocks, isLoading, isError, refetch } = useMockTests();
-  const { data: subjects } = useSubjects();
   const { data: chapters } = useChapters();
   const { data: allQuestions } = useQuestions({ status: 'PUBLISHED' });
 

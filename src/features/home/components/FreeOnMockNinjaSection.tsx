@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { Clock, FileText, ChevronRight, Play, Sparkles, Gift, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -8,7 +7,6 @@ import { SectionError, SectionSkeleton } from './States';
 import { trackEvent } from '@/features/home/services/analytics';
 
 export function FreeOnMockNinjaSection() {
-  const { t } = useTranslation();
   const { data, isLoading, isError, refetch } = useFreeTests(6);
 
   if (isLoading) return <SectionSkeleton count={3} />;
@@ -32,7 +30,7 @@ export function FreeOnMockNinjaSection() {
 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((test, idx) => (
-            <FreeTestCard key={test.id} test={test} position={idx} t={t} />
+            <FreeTestCard key={test.id} test={test} position={idx} />
           ))}
         </div>
 
@@ -68,7 +66,7 @@ interface FreeTest {
   featured_order: number;
 }
 
-function FreeTestCard({ test, position, t }: { test: FreeTest; position: number; t: (key: string) => string }) {
+function FreeTestCard({ test, position }: { test: FreeTest; position: number }) {
   const handleCardClick = () => trackEvent({ event: 'free_test_open', series_id: test.id, position, section: 'free_on_mock_ninja' });
 
   return (

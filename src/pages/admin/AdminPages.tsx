@@ -12,10 +12,10 @@ import { toast } from '@/lib/toast';
 import { isAllowedSocialUrl } from '@/lib/social-platforms';
 import { DEFAULT_SUPPORT_EMAIL } from '@/lib/site-settings';
 import {
-  CheckCircle2, Clock, RefreshCw, Save, Search, Users, Trophy, ShieldCheck,
-  CreditCard, FolderOpen, LayoutTemplate, LifeBuoy, Cog,
-  TrendingUp, AlertTriangle, Eye, EyeOff, Activity, DollarSign, FileText,
-  Bell, Lock, Database, BarChart3, X, Plus, Trash2, Pencil, Crown, Sparkles, Gift, Shield,
+  Clock, RefreshCw, Save, Search, Users, Trophy, ShieldCheck,
+  CreditCard, FolderOpen, LayoutTemplate,
+  AlertTriangle, Eye, Activity, DollarSign, FileText,
+  Bell, Lock, Database, BarChart3, X, Plus, Trash2, Shield,
   Loader2, Upload,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -483,7 +483,6 @@ function UserDetailPanel({ userId }: { userId: string }) {
 /* ──────────────────────────── Deletion Requests ──────────────────────────── */
 
 export function AdminDeletionRequestsPage() {
-  const { t } = useTranslation();
   const { data: requests, isLoading } = useQuery({
     queryKey: ['admin-deletion-requests'],
     queryFn: async () => {
@@ -1439,7 +1438,6 @@ export function AdminSettingsPage() {
 
 
 export function AdminSiteSettingsPage() {
-  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);

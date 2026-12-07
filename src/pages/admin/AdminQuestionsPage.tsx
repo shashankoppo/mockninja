@@ -2,7 +2,7 @@ import { useState, useMemo, Fragment, type FormEvent } from 'react';
 import {
   Plus, Search, Pencil, Trash2, X, Eye, Check, Copy, FileQuestion,
   ListFilter, ChevronDown, ChevronUp, ChevronLeft, ChevronRight,
-  Download, Upload, AlertCircle, CheckCircle2, Loader2, FileText,
+  Download, Upload, AlertCircle, FileText,
   RotateCcw, Columns3,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';

@@ -4,7 +4,6 @@ import { PublicOnlyRoute } from '@/components/auth/PublicOnlyRoute';
 import { LoadingScreen } from '@/components/auth/LoadingScreen';
 import type { AppRole } from '@/lib/auth';
 
-import { LandingPage } from '@/pages/LandingPage';
 import { HomeRoute } from '@/pages/HomeRoute';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 

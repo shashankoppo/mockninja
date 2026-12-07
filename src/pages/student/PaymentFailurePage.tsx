@@ -1,6 +1,6 @@
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { XCircle, Ban, RotateCcw, ArrowLeft, LifeBuoy, Loader2, Clock } from 'lucide-react';
+import { XCircle, Ban, RotateCcw, ArrowLeft, LifeBuoy, Clock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent } from '@/components/ui/card';

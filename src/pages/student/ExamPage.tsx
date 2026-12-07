@@ -2,8 +2,8 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  Clock, CalendarClock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle2,
-  Check, X, LayoutGrid, GraduationCap, Flag, FileText, Info, Maximize, FileWarning,
+  Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle2,
+  Check, X, LayoutGrid, GraduationCap, Flag, FileText, Info, FileWarning,
 } from 'lucide-react';
 import { Math as MathTex } from '@/components/Math';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { NumericalKeypad } from '@/components/exam/NumericalKeypad';
 import { Scratchpad } from '@/components/exam/Scratchpad';
-import { PaletteSymbol, PaletteLegend } from '@/components/exam/PaletteSymbol';
+import { PaletteLegend } from '@/components/exam/PaletteSymbol';
 import { PreStartFlow } from '@/components/exam/PreStartFlow';
 import { BookmarkButton, useBookmarkStatus } from '@/components/exam/BookmarkButton';
 import { BrandLogo } from '@/components/common/BrandLogo';

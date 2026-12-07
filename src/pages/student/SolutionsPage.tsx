@@ -10,7 +10,7 @@ import {
   Lightbulb,
   RotateCcw,
   Share2,
-  Target,
+
   XCircle,
   MinusCircle,
 } from 'lucide-react';

@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { Clock, FileText, ChevronRight, Play, Info, Flame, Users } from 'lucide-react';
+import { Clock, FileText, ChevronRight, Play, Info, Flame } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -11,7 +10,6 @@ import type { FeaturedTest } from '@/features/home/services/types';
 import { cn } from '@/lib/utils';
 
 export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: string | null }) {
-  const { t } = useTranslation();
   const { data, isLoading, isError, refetch } = useFeaturedTests(12);
 
   const header = (
@@ -68,7 +66,7 @@ export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: st
       {topThree.length > 0 && (
         <div className="mb-6 grid gap-5 lg:grid-cols-3">
           {topThree.map((test, idx) => (
-            <HighlightCard key={test.id} test={test} position={idx} t={t} />
+            <HighlightCard key={test.id} test={test} position={idx} />
           ))}
         </div>
       )}
@@ -76,7 +74,7 @@ export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: st
       {rest.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {rest.map((test, idx) => (
-            <CompactCard key={test.id} test={test} position={idx + 3} t={t} />
+            <CompactCard key={test.id} test={test} position={idx + 3} />
           ))}
         </div>
       )}
@@ -91,7 +89,7 @@ export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: st
   );
 }
 
-function HighlightCard({ test, position, t }: { test: FeaturedTest; position: number; t: (key: string) => string }) {
+function HighlightCard({ test, position }: { test: FeaturedTest; position: number }) {
   const isFree = test.access === 'FREE';
   const handleCardClick = () => trackEvent({ event: 'popular_test_open', series_id: test.id, position, section: 'popular_mock_tests' });
   const rankColors = ['from-saffron-400 to-vibe-500', 'from-govt-400 to-aurora-500', 'from-aurora-400 to-govt-500'];
@@ -102,7 +100,7 @@ function HighlightCard({ test, position, t }: { test: FeaturedTest; position: nu
       <div className={cn('absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r', rankColors[position] || rankColors[2])} />
       <div className="flex items-center justify-between p-5 pb-3">
         <Badge variant={isFree ? 'success' : 'neutral'}>
-          {isFree ? t('mocks.free') : t('mocks.premium')}
+          {isFree ? 'FREE' : 'PREMIUM'}
         </Badge>
         <span className="text-xs font-bold text-navy-500">{rankLabels[position] || `#${position + 1}`}</span>
       </div>
@@ -122,7 +120,7 @@ function HighlightCard({ test, position, t }: { test: FeaturedTest; position: nu
             </Button>
           </Link>
           <Link to={`/mocks/${test.id}`} onClick={handleCardClick}>
-            <Button variant="ghost" size="icon" aria-label={t('mocks.viewDetails')}>
+            <Button variant="ghost" size="icon" aria-label="View details">
               <Info className="h-4 w-4" />
             </Button>
           </Link>
@@ -132,7 +130,7 @@ function HighlightCard({ test, position, t }: { test: FeaturedTest; position: nu
   );
 }
 
-function CompactCard({ test, position, t }: { test: FeaturedTest; position: number; t: (key: string) => string }) {
+function CompactCard({ test, position }: { test: FeaturedTest; position: number }) {
   const isFree = test.access === 'FREE';
   const handleCardClick = () => trackEvent({ event: 'popular_test_open', series_id: test.id, position, section: 'popular_mock_tests' });
 
