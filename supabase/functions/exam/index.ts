@@ -241,7 +241,7 @@ Deno.serve(async (req: Request) => {
 
       // Fetch chapter→subject mapping for sorting
       const chapterIds = new Set((questions || []).map((q) => q.chapter_id).filter((id) => id > 0));
-      let subjectSortMap = new Map<number, string>();
+      const subjectSortMap = new Map<number, string>();
       if (chapterIds.size > 0) {
         const { data: chapters } = await serviceClient
           .from('chapters')

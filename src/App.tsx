@@ -5,7 +5,6 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { DemoModeBanner } from '@/components/common/DemoModeBanner';
 import { MaintenanceGate } from '@/components/common/MaintenanceGate';
-import { BeltSprite } from '@/components/common/Belt';
 import { ThemeProvider } from '@/lib/theme';
 import { Toaster } from '@/components/ui/toast';
 import { AuthProvider } from '@/lib/auth';

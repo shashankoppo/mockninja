@@ -62,6 +62,7 @@ export function NumericalKeypad({ value, onChange, disabled }: NumericalKeypadPr
         role="textbox"
         aria-label="Numerical answer display"
         aria-readonly="true"
+        inputMode="none"
         aria-live="polite"
         tabIndex={disabled ? -1 : 0}
         onKeyDown={handleKeyDown}

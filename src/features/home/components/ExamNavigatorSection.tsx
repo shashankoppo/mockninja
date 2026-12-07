@@ -3,7 +3,7 @@ import { BookOpen, Atom, FlaskConical, Sigma, Target, FileText } from 'lucide-re
 import { useExamCategories } from '@/features/home/services/queries';
 import { SectionError, SectionSkeleton } from './States';
 import { trackEvent } from '@/features/home/services/analytics';
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 const CATEGORY_ICONS: Record<string, typeof BookOpen> = {

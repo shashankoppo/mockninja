@@ -11,12 +11,6 @@ const sizeClasses = {
   lg: 'h-20 w-20',
 };
 
-const textSize = {
-  sm: 'text-xs',
-  md: 'text-sm',
-  lg: 'text-xl',
-};
-
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();

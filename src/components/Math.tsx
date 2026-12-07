@@ -25,7 +25,7 @@ export function Math({ children, display = false, className }: MathProps) {
         output: 'html',
         strict: false,
       });
-    } catch (err) {
+    } catch {
       if (ref.current) {
         ref.current.textContent = children;
         ref.current.classList.add('text-error', 'text-sm');

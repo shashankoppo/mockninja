@@ -302,7 +302,7 @@ export function AdminUsersPage() {
                       {Boolean(u.entry_source) && <span>Source: {String(u.entry_source)}</span>}
                       <span>Joined: {new Date(u.created_at as string).toLocaleDateString()}</span>
                       {Boolean(u.last_active_at) && <span>Active: {new Date(String(u.last_active_at)).toLocaleDateString()}</span>}
-                      {isMinor(u) && <span className="font-medium text-amber-600">Minor{Boolean(u.guardian_consent_at) ? ' · consent given' : ' · consent pending'}</span>}
+                                            {isMinor(u) && <span className="font-medium text-amber-600">Minor{u.guardian_consent_at ? ' · consent given' : ' · consent pending'}</span>}
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

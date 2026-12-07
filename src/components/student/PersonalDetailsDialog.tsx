@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,8 +14,7 @@ interface PersonalDetailsDialogProps {
 const PHONE_PATTERN = /^\+?[\d\s-]{10,15}$/;
 
 export function PersonalDetailsDialog({ onClose }: PersonalDetailsDialogProps) {
-  const { user, profile, refreshProfile } = useAuth();
-  const queryClient = useQueryClient();
+  const { user, profile } = useAuth();
 
   const { data: phoneData, isLoading, isError } = useQuery({
     queryKey: ['profile-phone', user?.id],
