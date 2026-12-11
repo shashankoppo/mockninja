@@ -1349,3 +1349,7 @@ Added ability for admins to enable/disable email OTP verification from the admin
 **Verification:** typecheck clean, build passed, edge function deployed. Provider key presence could not be verified.
 
 **Still open:** ~120 performance advisor items (mostly auth_rls_initplan and unused indexes), ~150 lint errors. The auth_rls_initplan items require rewriting 52 policies to use `(select auth.uid())` — safe but large, deferred until needed.
+
+## Decisions
+
+- 2026-12-11: Added client-shareable audit report (docs/AUDIT_REPORT_2026-12.html) and full wireframe pack (docs/WIREFRAMES_2026-12.html). Both self-contained HTML, print-to-PDF ready. No code, routes, auth, RLS, grading, or timing changes.

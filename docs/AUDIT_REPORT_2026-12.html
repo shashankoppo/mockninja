@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock Ninja — Technical Audit & Product Report</title>
+<style>
+  :root { --ink:#1a1d21; --muted:#5b6470; --line:#d9dee5; --bg:#f7f8fa; --card:#ffffff;
+          --crit:#b42318; --high:#c2470c; --med:#8a6116; --low:#4a5568; --ok:#067647; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:15px/1.6 Georgia, 'Times New Roman', serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width:860px; margin:0 auto; padding:48px 32px; }
+  header.doc { border-bottom:3px solid var(--ink); padding-bottom:24px; margin-bottom:40px; }
+  header.doc h1 { font:700 30px/1.2 Helvetica, Arial, sans-serif; letter-spacing:-0.5px; }
+  header.doc .sub { color:var(--muted); margin-top:8px; font-size:14px; }
+  .meta { display:flex; gap:32px; margin-top:20px; font-size:13px; color:var(--muted); flex-wrap:wrap; }
+  .meta b { color:var(--ink); font-family:Helvetica, Arial, sans-serif; font-size:12px; text-transform:uppercase; letter-spacing:0.6px; display:block; }
+  h2 { font:700 20px/1.3 Helvetica, Arial, sans-serif; margin:40px 0 14px; padding-top:8px; }
+  h3 { font:600 16px/1.3 Helvetica, Arial, sans-serif; margin:24px 0 8px; }
+  p, li { margin-bottom:8px; }
+  ul, ol { padding-left:22px; }
+  .sev { display:inline-block; font:600 11px/1 Helvetica, Arial, sans-serif; padding:4px 8px; border-radius:3px; color:#fff; text-transform:uppercase; letter-spacing:0.5px; }
+  .sev.crit { background:var(--crit); } .sev.high { background:var(--high); }
+  .sev.med { background:var(--med); } .sev.low { background:var(--low); } .sev.ok { background:var(--ok); }
+  .finding { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--line); border-radius:6px; padding:16px 20px; margin:14px 0; page-break-inside:avoid; }
+  .finding.crit { border-left-color:var(--crit); } .finding.high { border-left-color:var(--high); }
+  .finding.med { border-left-color:var(--med); } .finding.low { border-left-color:var(--low); }
+  .finding h3 { margin-top:0; }
+  .finding .label { font:600 12px Helvetica, Arial, sans-serif; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; margin-top:10px; }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#eef1f4; font:600 12px Helvetica, Arial, sans-serif; text-transform:uppercase; letter-spacing:0.4px; }
+  code { font:12px/1.5 'SF Mono', Consolas, monospace; background:#eef1f4; padding:1px 5px; border-radius:3px; }
+  .callout { background:#eef4ee; border:1px solid #c6d9c6; border-radius:6px; padding:14px 18px; margin:14px 0; }
+  .callout.warn { background:#fdf3e7; border-color:#e5cdb0; }
+  footer { margin-top:56px; border-top:1px solid var(--line); padding-top:16px; color:var(--muted); font-size:13px; }
+  .printnote { background:#e8eef8; border:1px solid #b9cbe8; border-radius:6px; padding:12px 16px; margin-bottom:28px; font-size:14px; }
+  @media print { body { background:#fff; } .wrap { padding:0; max-width:100%; } .printnote { display:none; } .finding, .finding-page { page-break-inside:avoid; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="doc">
+  <h1>Mock Ninja — Technical Audit &amp; Product Report</h1>
+  <div class="sub">Independent practice platform for JEE Main &amp; Advanced preparation. Not affiliated with NTA.</div>
+  <div class="meta">
+    <div><b>Date</b> 11 December 2026</div>
+    <div><b>Scope</b> Full stack: web app, server functions, database, payments, email</div>
+    <div><b>Audience</b> Client &amp; technical team</div>
+    <div><b>Status</b> Pre-production audit</div>
+  </div>
+</header>
+
+<div class="printnote"><b>To share or archive:</b> open this file in any browser and use Print → Save as PDF. It is fully self-contained.</div>
+
+<h2>1. Executive summary (plain language)</h2>
+<p>The platform is well-built in several important ways: exam grading happens on the server (students cannot grade their own tests), no secret keys are exposed in the browser, and administrative screens are consistently protected. However, the audit found <b>three holes that are exploitable today</b>, several payment-system weaknesses, and an email system that is largely a stub. None of this blocks a launch — but the three critical items should be fixed before any real money or real students touch the system.</p>
+<ul>
+  <li><b>Students can alter their own payment records</b> in the database (free-subscription / invoice fraud vector).</li>
+  <li><b>The contact-form endpoint is completely open</b> to the internet: unauthenticated spam relay, unbounded database writes, and HTML injection into staff emails.</li>
+  <li><b>Answer keys can be downloaded mid-exam</b> — one missing check lets a student fetch all correct answers while the timer runs.</li>
+</ul>
+<p>Beyond those, the payments webhook has verification and replay weaknesses, the exam timer trusts the student's browser clock, and the email/notification system only actually delivers one message type (contact-form → staff). Receipts, welcome mails, guardian-consent notices, and deletion confirmations are logged internally but never sent to anyone.</p>
+
+<h2>2. Findings index</h2>
+<table>
+  <tr><th>#</th><th>Severity</th><th>Area</th><th>Finding</th></tr>
+  <tr><td>1</td><td><span class="sev crit">Critical</span></td><td>Payments / DB</td><td>Students hold write permission on their own transaction rows including status and amount</td></tr>
+  <tr><td>2</td><td><span class="sev crit">Critical</span></td><td>Support / Email</td><td>Contact endpoint unauthenticated, unthrottled, HTML-injectable into staff mail</td></tr>
+  <tr><td>3</td><td><span class="sev crit">Critical</span></td><td>Exam integrity</td><td>Solutions &amp; answer key retrievable for an in-progress attempt</td></tr>
+  <tr><td>4</td><td><span class="sev high">High</span></td><td>Payments</td><td>Webhook secret fallback, non-constant-time compare, replay of payment.failed can overwrite SUCCESS, paid amount never verified</td></tr>
+  <tr><td>5</td><td><span class="sev high">High</span></td><td>Payments</td><td>No post-checkout payment verification; success page shows "pending" forever on error; CANCELLED state unreachable</td></tr>
+  <tr><td>6</td><td><span class="sev high">High</span></td><td>Exam timing</td><td>Timer trusted to client clock; drift in background tabs; no server-side deadline re-check at submit</td></tr>
+  <tr><td>7</td><td><span class="sev high">High</span></td><td>Anti-cheat</td><td>Integrity events and per-question time are browser-supplied and trivially forged</td></tr>
+  <tr><td>8</td><td><span class="sev med">Medium</span></td><td>Accounts</td><td>Account deletion non-atomic, storage cleanup targets wrong paths, no audit trail, financial records destroyed without archival</td></tr>
+  <tr><td>9</td><td><span class="sev med">Medium</span></td><td>Compliance</td><td>Guardian consent self-certified; guardian is never emailed (explicit TODO in code)</td></tr>
+  <tr><td>10</td><td><span class="sev med">Medium</span></td><td>Content</td><td>Unlimited mistake-reattempt mock creation (spam/bloat), biased shuffle, orphan mocks on failure; daily-mock race condition</td></tr>
+  <tr><td>11</td><td><span class="sev med">Medium</span></td><td>Content</td><td>Question import can half-complete silently; "ROLLED_BACK" label applied without rollback; legacy-ID remap can relocate rows to wrong chapter</td></tr>
+  <tr><td>12</td><td><span class="sev low">Low</span></td><td>Database</td><td>12 linter warnings, mostly SECURITY DEFINER functions executable more widely than needed</td></tr>
+</table>
+
+<h2>3. Detailed findings</h2>
+
+<div class="finding crit">
+  <h3><span class="sev crit">Critical</span>&nbsp; 1 — Students can edit their own payment records</h3>
+  <div class="label">What</div>
+  <p>Row-level security on <code>transactions</code> grants the signed-in student UPDATE on every column of their own rows while the row is PENDING. Nothing restricts which columns or which values: the student can set <code>status='SUCCESS'</code>, a chosen amount, plan, and a fabricated payment id directly from the browser.</p>
+  <div class="label">Impact</div>
+  <p>Free-subscription fraud and invoice falsification. Also feeds the client success screen, which reads transactions directly.</p>
+  <div class="label">Fix</div>
+  <p>Remove student UPDATE on <code>transactions</code> entirely (INSERT of a PENDING row is fine); all status transitions must come from the payment webhook via service role. If the success page needs writes, use a narrow SECURITY DEFINER function.</p>
+</div>
+
+<div class="finding crit">
+  <h3><span class="sev crit">Critical</span>&nbsp; 2 — Open contact endpoint and HTML injection into staff mail</h3>
+  <div class="label">What</div>
+  <p><code>support-notify</code> runs with <code>verify_jwt = false</code> and never authenticates the caller. It accepts arbitrary JSON, writes unbounded rows to <code>notification_log</code> with service privileges, and interpolates the caller's name/subject/message into an HTML email template without escaping.</p>
+  <div class="label">Impact</div>
+  <p>An open relay for spamming the staff inbox, a database-filling vector, and a phishing channel: an attacker can inject links into mail that staff believe came from the platform.</p>
+  <div class="label">Fix</div>
+  <p>Require sign-in (verify_jwt = true) unless there is a hard product reason not to; add rate limiting; escape all user text before placing it in HTML; validate payload shape and length; check insert errors.</p>
+</div>
+
+<div class="finding crit">
+  <h3><span class="sev crit">Critical</span>&nbsp; 3 — Answer keys retrievable mid-exam</h3>
+  <div class="label">What</div>
+  <p>The exam function's results branch verifies the attempt belongs to the caller but never verifies <code>status = 'SUBMITTED'</code>. A student can start an attempt and immediately request results for it.</p>
+  <div class="label">Impact</div>
+  <p>Cheating: the full answer key and solutions for a live exam, while the timer runs.</p>
+  <div class="label">Fix</div>
+  <p>One status check in the results branch. Trivial fix, highest value-for-effort in the report.</p>
+</div>
+
+<div class="finding high">
+  <h3><span class="sev high">High</span>&nbsp; 4 — Payment webhook weaknesses</h3>
+  <ul>
+    <li>If <code>RAZORPAY_WEBHOOK_SECRET</code> is unset the code silently falls back to the API key secret — a different credential; verification then misbehaves with no warning.</li>
+    <li>Signature comparison is a plain string compare; use a constant-time comparison.</li>
+    <li>A replayed or late <code>payment.failed</code> event flips an already-SUCCESS transaction back to FAILED (no status guard on that branch).</li>
+    <li>The webhook never checks that the paid amount matches the transaction amount before granting the plan.</li>
+    <li>If the plan lookup fails, the transaction is still marked SUCCESS but no subscription is created — the student paid and received nothing, silently, and the promo usage counter drifts.</li>
+    <li>Refund / dispute events are not handled at all.</li>
+  </ul>
+</div>
+
+<div class="finding high">
+  <h3><span class="sev high">High</span>&nbsp; 5 — No post-checkout payment verification</h3>
+  <p>After paying, the browser redirects to a success page and everything relies on the webhook having already arrived. There is no "verify this payment" server call. A delayed webhook leaves a paid student staring at an unpaid account. The success page also lacks an error state (a bad or missing transaction reference renders as "pending" forever), and the CANCELLED state is unreachable from the real checkout flow.</p>
+</div>
+
+<div class="finding high">
+  <h3><span class="sev high">High</span>&nbsp; 6 — Exam timer trusted to the browser</h3>
+  <p>Time remaining is computed once from the browser clock at page load and then decremented by tick timers that drift — especially in background tabs. The server does not re-check the deadline at submit. Additional logic issues: the current question's answer is only written on "Save &amp; Next" (a reload loses it), and the final submit depends on an arbitrary 100&nbsp;ms sleep for correctness. Recommended: recompute remaining time from the authoritative start timestamp each tick, autosave on every answer change (debounced), and enforce the deadline server-side at submit.</p>
+</div>
+
+<div class="finding high">
+  <h3><span class="sev high">High</span>&nbsp; 7 — Anti-cheat telemetry is self-reported</h3>
+  <p>Integrity events (window-switch counts) and per-question time-spent are inserted by the browser and can be suppressed or forged with devtools. Acceptable as advisory telemetry; must not drive disciplinary action without server corroboration.</p>
+</div>
+
+<div class="finding med">
+  <h3><span class="sev med">Medium</span>&nbsp; 8 — Account deletion flows</h3>
+  <p>Deletion happens in phases (database → storage → auth) with no rollback and no idempotency marker. The storage cleanup builds object paths without the user-folder prefix, so avatars are likely never removed. Admin deletions leave no record of which admin acted, and payment/financial records are destroyed with no archival step — a compliance concern once real GST invoices exist.</p>
+</div>
+
+<div class="finding med">
+  <h3><span class="sev med">Medium</span>&nbsp; 9 — Guardian consent is self-certified</h3>
+  <p>The student types a guardian email and consent is recorded instantly. No email is ever sent to the guardian — the code contains an explicit TODO comment saying so. The minor-age gate is decorative, and arbitrary emails can be stored on profiles.</p>
+</div>
+
+<div class="finding med">
+  <h3><span class="sev med">Medium</span>&nbsp; 10 — Mock-generation abuse and quirks</h3>
+  <p>Mistake-reattempt creates a new stored mock on every call with no cap (spam = database bloat), selects questions with a biased shuffle, copies a nondeterministic marking scheme from "any published mock", and leaves orphan mocks if a step fails partway. Daily-mock has a double-creation race under concurrent calls and parses timezones with a fragile locale-string trick.</p>
+</div>
+
+<div class="finding med">
+  <h3><span class="sev med">Medium</span>&nbsp; 11 — Question import resilience</h3>
+  <p>Imports insert row-by-row with no transactional rollback, yet the batch can be labelled "ROLLED_BACK" without anything rolled back. A legacy chapter-ID remap can silently reassign rows to the wrong chapter. A 5&nbsp;MB file-size limit is enforced in characters, not bytes.</p>
+</div>
+
+<div class="finding low">
+  <h3><span class="sev low">Low</span>&nbsp; 12 — Database linter warnings &amp; misc</h3>
+  <p>Twelve advisor warnings, mostly SECURITY DEFINER functions executable by wider roles than strictly necessary. Also: permissive CORS on every server function, no request logging or persistent audit trail, raw database error messages surfaced to clients in several branches, and manual "deploy v2 / v3" comment markers suggesting version-skew risk between payment functions.</p>
+</div>
+
+<h2>4. Email &amp; notification system — current reality</h2>
+<p>The only real email path in the product is <b>contact form → staff inbox</b>, via the Resend provider. Everything else is a stub:</p>
+<table>
+  <tr><th>Notification</th><th>Intended recipient</th><th>Actually sent?</th></tr>
+  <tr><td>Contact-form message</td><td>Staff</td><td>Yes — but silently dropped if the email key is missing or the send fails</td></tr>
+  <tr><td>Payment receipt</td><td>Student</td><td>No — logged internally only</td></tr>
+  <tr><td>Welcome email</td><td>Student</td><td>No</td></tr>
+  <tr><td>Guardian consent notice</td><td>Guardian</td><td>No — explicit TODO in code</td></tr>
+  <tr><td>Account-deletion confirmation</td><td>Student</td><td>No</td></tr>
+</table>
+<ul>
+  <li>Failures are swallowed: a failed send logs to the console and the caller still sees success. No retry, no dead-letter, no failure record.</li>
+  <li>The internal notification log is write-only — no admin digest or job ever reads it.</li>
+  <li>The sender address uses a hardcoded fallback domain that may not be verified with the email provider (guaranteed silent rejection), and the staff recipient defaults to a guessable address.</li>
+</ul>
+<div class="callout warn"><b>Recommendation:</b> treat email as a feature, not a log. Add a single mail helper with escaped templates, verified sender domain, delivery status recording, and retries; wire receipts and guardian consent into it first.</div>
+
+<h2>5. Missing / required for production</h2>
+<ol>
+  <li>Rate limiting on all public endpoints; per-origin restrictions on server functions.</li>
+  <li>Persistent audit trail for payments and admin actions (who did what, when).</li>
+  <li>Refund / dispute handling and real invoices (PDF with GST breakdown — current "invoice download" is a plain text file without GST).</li>
+  <li>Account page shows the student's real plan (currently hardcoded "Free Plan").</li>
+  <li>Cleanup job for stale PENDING transactions and orphaned generated mocks.</li>
+  <li>Error/empty states on the payment success screen; guard against corrupt stored data on the results screen.</li>
+  <li>Monitoring and CI for server functions (currently manually versioned).</li>
+  <li>Translation coverage for checkout, payment, settings, and portions of exam/account screens (currently hardcoded English despite the two-language system).</li>
+  <li>Decision on whether anti-cheat telemetry may drive disciplinary action; if yes, it needs server corroboration.</li>
+</ol>
+
+<h2>6. Verified clean</h2>
+<ul>
+  <li>No secret keys in browser code; only public, by-design values are shipped.</li>
+  <li>No script/HTML injection sinks in the web app; no unsafe message handling.</li>
+  <li>Exam grading is fully server-side; answers/solutions are not sent to the browser during a test (aside from finding #3's results loophole).</li>
+  <li>Admin screens consistently gated; admin deletion correctly blocks self-deletion and deleting other admins.</li>
+  <li>Question-import parser is hand-rolled but injection-safe; all database values are parameterized.</li>
+</ul>
+
+<h2>7. Recommended remediation order</h2>
+<ol>
+  <li><b>Immediately before any real payments:</b> findings 1, 2, 3 — three small targeted changes closing every exploitable hole.</li>
+  <li><b>Before public launch:</b> findings 4, 5, 6 (webhook hardening, payment verification endpoint, server-side timer enforcement) and the email foundation from section 4.</li>
+  <li><b>First operating month:</b> findings 8–11, audit trails, invoices, rate limiting, i18n coverage, cleanup jobs.</li>
+</ol>
+
+<h2>8. Technical appendix (for the technical team)</h2>
+<h3>8.1 Database specifics</h3>
+<ul>
+  <li><code>transactions</code>: policies <code>student_insert_own_transactions</code> / <code>student_update_own_transactions</code> permit authenticated users INSERT and UPDATE (own rows, PENDING only) — and column privileges confirm UPDATE on <code>status</code>, <code>user_id</code>, <code>amount_inr</code>, <code>original_amount_inr</code>, <code>discount_inr</code>, <code>razorpay_order_id</code>, <code>razorpay_payment_id</code>, <code>invoice_number</code>, <code>plan_id</code>. Revoke UPDATE for students; consider column-restricted INSERT.</li>
+  <li><code>profiles</code>: <code>update_own_profile</code> is column-restricted (role not student-updatable) — verified sound. Admin role changes flow through <code>admin_set_user_role</code> (SECURITY DEFINER).</li>
+  <li><code>user_subscriptions</code>: reads are owner-or-staff; writes staff-only. The home-page subscription-expiry helper counts all users' expiring subscriptions client-side — move behind a definer function.</li>
+  <li>Advisor output: 12 findings — <code>get_public_settings</code> (anon-executable definer), <code>build_custom_practice_test</code>, <code>cancel_account_deletion</code>, <code>get_leaderboard</code>, <code>get_mock_leaderboard</code>, and others executable via RPC. Review each for intended exposure; tighten grants where not.</li>
+</ul>
+<h3>8.2 Server functions (supabase/functions/)</h3>
+<ul>
+  <li><code>exam/index.ts</code> — results branch missing <code>status === 'SUBMITTED'</code> check (~line 318–326); save accepts arbitrary question ids for in-progress attempts; raw DB error messages returned to client.</li>
+  <li><code>razorpay-webhook/index.ts</code> — secret fallback <code>webhookSecret || razorpayKeySecret</code> (~line 23–26); string-compare (~line 29); <code>payment.failed</code> branch lacks status guard (~line 90); plan-lookup null path marks SUCCESS without entitlement (~line 72); no amount verification.</li>
+  <li><code>razorpay-order/index.ts</code> — ₹0 orders sent to gateway when discounts fully offset; promo validated against pre-referral amount; final transaction update result discarded (~line 152).</li>
+  <li><code>support-notify/index.ts</code> — no auth; unescaped interpolation into HTML template (~lines 44–52); send failures swallowed (~line 66); insert error unchecked (~line 34).</li>
+  <li><code>guardian-consent/index.ts</code> — self-certified consent (~lines 48–56); TODO email comment (~lines 63–64); notification insert shape inconsistent.</li>
+  <li><code>mistake-reattempt/index.ts</code> — biased shuffle (~line 57); unbounded mock creation; orphan mock on partial failure (~line 90).</li>
+  <li><code>admin-remove-user/index.ts</code> — storage list/remove path prefix bug (~line 66); no audit record.</li>
+  <li><code>self-delete-user/index.ts</code> — mixed-privilege two-phase flow; failure after data deletion leaves ambiguous state.</li>
+  <li><code>daily-mock/index.ts</code> — creation race; fragile <code>toLocaleString</code> timezone parsing (~line 53); difficulty ignored on existing mock.</li>
+  <li><code>import-questions/index.ts</code> — per-row inserts, no rollback despite "ROLLED_BACK" status (~line 279); legacy-ID silent remap (~lines 216–218); char-based size limit.</li>
+</ul>
+<h3>8.3 Web app (src/)</h3>
+<ul>
+  <li><code>pages/student/ExamPage.tsx</code> — timer computed once at mount (lines ~154–161) then setInterval drift; 100&nbsp;ms sleep before submit (~line 183); save results unchecked (~lines 295, 324).</li>
+  <li><code>pages/student/CheckoutPage.tsx</code> — client-computed discounts/GST display; handler ignores payment id/signature (~lines 224–226); no <code>useTranslation</code>.</li>
+  <li><code>pages/student/PaymentSuccessPage.tsx</code> — reads transactions directly; no error state; poll budget exhausts ~2× under StrictMode; invoice is plain text (~lines 121–144).</li>
+  <li><code>pages/student/AccountPage.tsx</code> — hardcoded "Free Plan" badge (~line 309).</li>
+  <li><code>components/common/MaintenanceGate.tsx</code> — client-side maintenance bypass prefixes including <code>/dev</code>.</li>
+  <li><code>lib/subscription-expiry.ts</code> — cross-user subscription counting from the browser (~lines 8–14).</li>
+</ul>
+
+<footer>Independent practice platform. Not affiliated with NTA. &nbsp;·&nbsp; Prepared as a pre-production technical audit; findings reflect the codebase and database as of 11 December 2026.</footer>
+</div>
+</body>
+</html>

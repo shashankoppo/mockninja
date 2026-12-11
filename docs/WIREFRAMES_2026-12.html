@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock Ninja — Product Wireframes (All Major Screens)</title>
+<style>
+  :root { --ink:#22262b; --muted:#616a76; --line:#c9d0d9; --box:#eef1f5; --acc:#0b5fa5; --okbg:#e9f3ec; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:14px/1.55 Helvetica, Arial, sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width:980px; margin:0 auto; padding:40px 28px; }
+  header.doc { border-bottom:3px solid var(--ink); padding-bottom:20px; margin-bottom:34px; }
+  header.doc h1 { font-size:26px; letter-spacing:-0.4px; }
+  header.doc .sub { color:var(--muted); margin-top:6px; font-size:13px; }
+  .printnote { background:#e8eef8; border:1px solid #b9cbe8; border-radius:6px; padding:10px 14px; margin-bottom:26px; font-size:13px; }
+  .screen { border:2px solid var(--ink); border-radius:8px; margin:0 0 40px; page-break-inside:avoid; overflow:hidden; }
+  .screen-h { background:var(--ink); color:#fff; padding:10px 16px; display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; }
+  .screen-h h2 { font-size:16px; }
+  .screen-h .path { font:12px Consolas, monospace; color:#b9d2ea; }
+  .body { padding:16px; }
+  .wire { border:2px solid var(--muted); border-radius:6px; background:#fff; }
+  .zone { border:1.5px dashed var(--muted); border-radius:4px; background:var(--box); padding:8px 10px; margin:8px; font-size:12px; }
+  .zone b { display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); margin-bottom:2px; }
+  .zone.light { background:#fff; }
+  .row { display:flex; gap:8px; } .row > .zone { flex:1; }
+  .cols-2 > .zone { float:left; width:calc(50% - 12px); }
+  .cols-3 > .zone { float:left; width:calc(33.3% - 12px); }
+  .clear::after { content:""; display:table; clear:both; }
+  .notes { padding:10px 16px 14px; font-size:12.5px; color:var(--muted); border-top:1px solid var(--line); }
+  .notes b { color:var(--ink); }
+  .notes ul { padding-left:18px; margin-top:4px; }
+  .tag { display:inline-block; background:var(--acc); color:#fff; font-size:10px; font-weight:700; border-radius:3px; padding:2px 6px; margin-left:6px; vertical-align:1px; }
+  .tag.auth { background:#8a6116; } .tag.paid { background:#b42318; } .tag.adm { background:#067647; }
+  @media print { body { font-size:12px; } .wrap { padding:0; max-width:100%; } .printnote { display:none; } .screen { page-break-inside:avoid; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="doc">
+  <h1>Mock Ninja — Product Wireframes</h1>
+  <div class="sub">All major screens · Independent practice platform for JEE Main &amp; Advanced. Not affiliated with NTA.</div>
+</header>
+
+<div class="printnote"><b>To share:</b> open in any browser and Print → Save as PDF. Each screen is kept on one page. Tags: <span class="tag">ALL</span>everyone <span class="tag auth">SIGN-IN</span>requires account <span class="tag paid">PAID</span>requires paid plan <span class="tag adm">ADMIN</span>admin only</div>
+
+<!-- HOME -->
+<div class="screen"><div class="screen-h"><h2>1 · Homepage (visitor)</h2><div class="path">/</div></div>
+<div class="body"><div class="wire">
+  <div class="zone"><b>Header</b>Logo · nav links (Mock Tests, DPP, Pricing, Resources) · language switcher · theme toggle · Sign in / Sign up</div>
+  <div class="zone"><b>Announcement bar</b>Scrolling "Latest update" marquee · pause on hover · links to announcement</div>
+  <div class="zone"><b>Hero</b>Headline · subtext · primary CTA "Take a free mock test" · secondary CTA · illustration</div>
+  <div class="row clear"><div class="zone"><b>Trust stats strip</b>Question count · students · tests attempted</div><div class="zone"><b>Ad — wide banner</b>Admin-managed wide banner ad slot</div></div>
+  <div class="zone"><b>Popular mock tests</b>Grid of test cards (subject, duration, questions, attempts)</div>
+  <div class="row clear"><div class="zone"><b>Ad — feature spotlight</b>Large feature tile</div><div class="zone"><b>Exam navigator</b>Choose exam → jump to tests</div></div>
+  <div class="zone"><b>Ad groups by type</b>Test series · Offer · Course · General — grouped sections, admin-controlled</div>
+  <div class="zone"><b>FAQ teaser + footer</b>Links, disclaimer: "Independent practice platform. Not affiliated with NTA."</div>
+</div></div>
+<div class="notes"><b>Notes:</b> Ad sections render only when admins have published them; six ad types with distinct layouts. Maintenance mode replaces the whole page except allowed routes.</div></div>
+
+<!-- SIGN IN / UP -->
+<div class="screen"><div class="screen-h"><h2>2 · Sign in / Sign up / Forgot / Reset</h2><div class="path">/login · /signup · /forgot-password · /reset-password</div></div>
+<div class="body"><div class="wire">
+  <div class="zone"><b>Auth card (centered)</b>Email + password · Google sign-in button · "Forgot password" link · submit</div>
+  <div class="zone"><b>Signup variant</b>+ full name · confirm password · terms checkbox · email verification notice after submit</div>
+  <div class="zone"><b>Reset variant</b>New password + confirm; verification-token handled by link</div>
+</div></div>
+<div class="notes"><b>Notes:</b> Signed-in users are kept off these screens; verify-email screen handles the confirmation flow.</div></div>
+
+<!-- ONBOARDING -->
+<div class="screen"><div class="screen-h"><h2>3 · Onboarding <span class="tag auth">SIGN-IN</span></h2><div class="path">/onboarding</div></div>
+<div class="body"><div class="wire">
+  <div class="zone"><b>Progress header</b>Gradient progress bar with check marks · welcome badge · back button on non-first steps</div>
+  <div class="row clear"><div class="zone"><b>Step 1 — Exam & language</b>Target exam picker · interface language</div><div class="zone"><b>Step 2 — Preferences</b>Daily mock size · timer mode · notification choices</div></div>
+  <div class="zone"><b>Final step</b>Summary · "Start practising" → student dashboard</div>
+</div></div>
+<div class="notes"><b>Notes:</b> Dark glassy theme; choices persist to the student's profile.</div></div>
+
+<!-- STUDENT HOME -->
+<div class="screen"><div class="screen-h"><h2>4 · Student home <span class="tag auth">SIGN-IN</span></h2><div class="path">/dashboard</div></div>
+<div class="body"><div class="wire">
+  <div class="zone"><b>Student header</b>Same header + avatar menu (Account, Settings, Billing, Sign out)</div>
+  <div class="row clear"><div class="zone"><b>Today panel</b>Daily target mock · streak · quick resume</div><div class="zone"><b>Personalized</b>Weak chapters · recommended practice</div></div>
+  <div class="row clear"><div class="zone"><b>Recent results</b>Last attempts with scores and belts</div><div class="zone"><b>Ad slots</b>Admin-managed, signed-in variants</div></div>
+</div></div>
+<div class="notes"><b>Notes:</b> Belt (rank) shown from student's rating; quick links into mock list and analytics.</div></div>
+
+<!-- MOCKS -->
+<div class="screen"><div class="screen-h"><h2>5 · Mock tests list & detail <span class="tag auth">SIGN-IN</span></h2><div class="path">/mocks · /mocks/:id</div></div>
+<div class="body"><div class="wire">
+  <div class="row clear"><div class="zone"><b>Filters</b>Subject · difficulty · free/paid</div><div class="zone"><b>Test cards grid</b>Cards with metadata and start button</div></div>
+  <div class="zone"><b>Detail page</b>Syllabus breakdown · marking scheme · instructions · "Start test" → pre-start flow</div>
+</div></div>
+<div class="notes"><b>Notes:</b> Paid tests show a lock + plan CTA for free-plan students.</div></div>
+
+<!-- EXAM -->
+<div class="screen"><div class="screen-h"><h2>6 · Exam player <span class="tag auth">SIGN-IN</span></h2><div class="path">/exam/:id</div></div>
+<div class="body"><div class="wire">
+  <div class="zone"><b>Top bar</b>Test name · candidate ID watermark · timer (mm:ss, colour warnings) · mode label</div>
+  <div class="row clear"><div class="zone" style="flex:2"><b>Question area</b>Question statement (math rendering) · options (MCQ) or numeric keypad · bookmark · clear response</div><div class="zone"><b>Question palette</b>State-coloured grid: answered / not answered / marked / answered+marked · section tabs</div></div>
+  <div class="zone"><b>Footer</b>Save &amp; Next · Mark for review · Clear · Submit (with confirm dialog)</div>
+</div></div>
+<div class="notes"><b>Notes:</b> Pre-start flow (instructions, self-declaration) gates the timer. Scratchpad available. Anti-cheat telemetry (window switches) recorded. <b>Audit gap: answers autosave only on Save &amp; Next; timer drifts in background tabs — see report findings 6–7.</b></div></div>
+
+<!-- RESULTS -->
+<div class="screen"><div class="screen-h"><h2>7 · Results & solutions <span class="tag auth">SIGN-IN</span></h2><div class="path">/results · /solution/:id</div></div>
+<div class="body"><div class="wire">
+  <div class="row clear"><div class="zone"><b>Score card</b>Total, correct, wrong, unattempted · percentile · belt badge</div><div class="zone"><b>Share card</b>Share dialog · rank predictor link</div></div>
+  <div class="zone"><b>Subject breakdown</b>Per-subject accuracy bars · time analysis</div>
+  <div class="zone"><b>Solutions view</b>Per-question: your answer vs correct answer · full solution with math rendering · report-question link</div>
+</div></div>
+<div class="notes"><b>Notes:</b> <b>Audit gap: solutions must only be available after submit (finding 3).</b></div></div>
+
+<!-- ANALYTICS FAMILY -->
+<div class="screen"><div class="screen-h"><h2>8 · Progress / Analytics / Mastery / Mistake notebook <span class="tag auth">SIGN-IN</span></h2><div class="path">/progress · /analytics · /mastery · /mistake-notebook</div></div>
+<div class="body"><div class="wire">
+  <div class="row clear"><div class="zone"><b>Score trend</b>Line chart across attempts</div><div class="zone"><b>Subject mastery</b>Chapter-level ratings</div></div>
+  <div class="row clear"><div class="zone"><b>Mistake notebook</b>Wrong/skipped questions with re-attempt CTA</div><div class="zone"><b>Study plan & focus</b>Daily tasks · focus session tracker</div></div>
+</div></div>
+<div class="notes"><b>Notes:</b> Mistake notebook feeds the mistake-reattempt generator. <b>Audit gap: re-attempt generation is uncapped (finding 10).</b></div></div>
+
+<!-- SUBSCRIPTIONS -->
+<div class="screen"><div class="screen-h"><h2>9 · Plans, checkout, payment result <span class="tag auth">SIGN-IN</span></h2><div class="path">/subscription-plans · /checkout · /payment/success · /payment/failure</div></div>
+<div class="body"><div class="wire">
+  <div class="zone"><b>Plans page</b>Plan cards (free/paid) · comparison table · FAQ · "Choose plan" CTA</div>
+  <div class="zone"><b>Checkout</b>Order summary · promo code + referral code inputs · price breakdown incl. 18% GST · Pay button (Razorpay) </div>
+  <div class="row clear"><div class="zone"><b>Success page</b>Status polling until webhook confirms · plan granted · text invoice download · "Go to dashboard"</div><div class="zone"><b>Failure page</b>Reason (generic) · retry CTA · support link</div></div>
+</div></div>
+<div class="notes"><b>Notes:</b> <b>Audit gaps: client rows editable (finding 1), no server payment verification (finding 5), success page lacks error state, invoice lacks GST breakdown, screen not translated (i18n gap).</b></div></div>
+
+<!-- ACCOUNT -->
+<div class="screen"><div class="screen-h"><h2>10 · Account & settings <span class="tag auth">SIGN-IN</span></h2><div class="path">/account · /settings · /billing · /notifications</div></div>
+<div class="body"><div class="wire">
+  <div class="row clear"><div class="zone"><b>Account</b>Profile details dialog · plan &amp; billing card · stats summary</div><div class="zone"><b>Settings</b>Notification preferences · exam preferences · password change · MFA card · sign-out other devices</div></div>
+  <div class="zone"><b>Billing</b>Transaction history (own rows) · current plan status</div>
+  <div class="zone"><b>Notifications & support</b>In-app notification list · support inquiry history · browser push opt-in</div>
+</div></div>
+<div class="notes"><b>Notes:</b> <b>Audit gap: plan badge is hardcoded "Free Plan" (finding 5 area / missing-feature list).</b> Self-service deletion with grace period also lives here.</div></div>
+
+<!-- REVISION -->
+<div class="screen"><div class="screen-h"><h2>11 · Revision vault & flashcards <span class="tag paid">PAID</span></h2><div class="path">/revision-notes · /revision-notes/:id · /formula-flashcards</div></div>
+<div class="body"><div class="wire">
+  <div class="row clear"><div class="zone"><b>Notes list</b>Chapter-grouped revision notes with lock icons for unpaid</div><div class="zone"><b>Note reader</b>Formatted note with math rendering · share dialog</div></div>
+  <div class="zone"><b>Flashcards</b>Flip-card formula practice · chapter filter</div>
+</div></div>
+<div class="notes"><b>Notes:</b> Access gate enforces active paid plan server-side (RLS + definer check).</div></div>
+
+<!-- ADMIN -->
+<div class="screen"><div class="screen-h"><h2>12 · Admin dashboard <span class="tag adm">ADMIN</span></h2><div class="path">/admin/*</div></div>
+<div class="body"><div class="wire">
+  <div class="zone"><b>Maintenance toggle</b>Instant-acting site-wide maintenance switch at top of dashboard</div>
+  <div class="row clear"><div class="zone cols-2" style="width:calc(50% - 12px)"><b>Content</b>Questions · Mocks · Topics/chapters · Import (CSV/JSON + rollback) · AI generation · Test series · Homepage manager (six ad types + announcement)</div><div class="zone" style="width:calc(50% - 12px)"><b>Operations</b>Analytics · Reports · Transactions · Subscriptions &amp; user subscriptions · Promo codes · Integrity/proctoring review · Leaderboard settings · Watermark · Pages directory</div></div>
+</div></div>
+<div class="notes"><b>Notes:</b> All admin surfaces re-verify role server-side (definer functions / RLS). Client gating is convenience only.</div></div>
+
+<!-- PUBLIC CONTENT -->
+<div class="screen"><div class="screen-h"><h2>13 · Public content pages</h2><div class="path">/about · /pricing · /faq · /contact · /privacy · /terms · /trust · /chapters · /dpp · /mock-tests · /previous-year-papers · /revision-vault</div></div>
+<div class="body"><div class="wire">
+  <div class="zone"><b>Standard layout</b>Header + announcement bar · content section · footer with disclaimer</div>
+  <div class="zone"><b>Contact page</b>Name · email · subject · message → staff email; copy of inquiry kept in student's support history when signed in</div>
+</div></div>
+<div class="notes"><b>Notes:</b> <b>Audit gap: contact endpoint needs sign-in/rate limiting/HTML escaping (finding 2).</b></div></div>
+
+<footer style="margin-top:44px;border-top:1px solid #c9d0d9;padding-top:14px;color:#616a76;font-size:12.5px">
+Independent practice platform. Not affiliated with NTA. Wireframes are layout-level; final visuals follow the design system (dark graphite + glassmorphism, light theme supported).
+</footer>
+</div>
+</body>
+</html>
