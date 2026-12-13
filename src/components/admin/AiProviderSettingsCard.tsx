@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 
-type ProviderName = 'gemini' | 'openai';
+type ProviderName = 'gemini' | 'openai' | 'ollama';
 
 interface ProviderSettings {
   provider: ProviderName;
@@ -26,6 +26,7 @@ const DEFAULTS: ProviderSettings = {
 const PROVIDER_LABELS: Record<ProviderName, string> = {
   gemini: 'Google Gemini (needs GEMINI_API_KEY)',
   openai: 'OpenAI (needs OPENAI_API_KEY)',
+  ollama: 'Self-hosted Ollama (needs OLLAMA_BASE_URL secret)',
 };
 
 const inputClass =
@@ -34,7 +35,7 @@ const inputClass =
 function parseSettings(value: unknown): ProviderSettings {
   const v = (value ?? {}) as Partial<ProviderSettings>;
   return {
-    provider: v.provider === 'openai' ? 'openai' : 'gemini',
+    provider: v.provider === 'openai' || v.provider === 'ollama' ? v.provider : 'gemini',
     model: typeof v.model === 'string' && v.model.trim() ? v.model : DEFAULTS.model,
     input_paise_per_million: Number.isFinite(v.input_paise_per_million) ? Number(v.input_paise_per_million) : DEFAULTS.input_paise_per_million,
     output_paise_per_million: Number.isFinite(v.output_paise_per_million) ? Number(v.output_paise_per_million) : DEFAULTS.output_paise_per_million,

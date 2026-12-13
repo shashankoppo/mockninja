@@ -1,4 +1,4 @@
-export type ProviderName = "gemini" | "openai";
+export type ProviderName = "gemini" | "openai" | "ollama";
 
 export interface ProviderResult {
   text: string;
@@ -13,7 +13,7 @@ export interface ProviderSettings {
   output_paise_per_million: number;
 }
 
-export const PROVIDER_NAMES: ProviderName[] = ["gemini", "openai"];
+export const PROVIDER_NAMES: ProviderName[] = ["gemini", "openai", "ollama"];
 
 const TIMEOUT_MS = 60_000;
 
@@ -64,8 +64,31 @@ async function callOpenAi(model: string, prompt: string, apiKey: string): Promis
   };
 }
 
+// Self-hosted Ollama: OLLAMA_BASE_URL secret points at your own server
+// (e.g. http://ollama:11434 on the same Docker network or a LAN address).
+// No API key is required; the key parameter is accepted for signature parity.
+async function callOllama(model: string, prompt: string, _apiKey: string): Promise<ProviderResult> {
+  const baseUrl = (Deno.env.get("OLLAMA_BASE_URL") ?? "").replace(/\/+$/, "");
+  if (!baseUrl) throw new Error("OLLAMA_BASE_URL is not configured");
+  const response = await fetch(`${baseUrl}/api/generate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, prompt, stream: false, format: "json" }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`Ollama responded with status ${response.status}`);
+  const body = await response.json();
+  const text = body?.response;
+  if (typeof text !== "string" || text.length === 0) throw new Error("Ollama returned no text");
+  return {
+    text,
+    tokensIn: Number(body?.prompt_eval_count ?? 0),
+    tokensOut: Number(body?.eval_count ?? 0),
+  };
+}
+
 export function providerKeyName(provider: ProviderName): string {
-  return provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY";
+  return provider === "gemini" ? "GEMINI_API_KEY" : provider === "openai" ? "OPENAI_API_KEY" : "OLLAMA_API_KEY";
 }
 
 export function callProvider(
@@ -74,7 +97,11 @@ export function callProvider(
   prompt: string,
   apiKey: string,
 ): Promise<ProviderResult> {
-  return provider === "gemini" ? callGemini(model, prompt, apiKey) : callOpenAi(model, prompt, apiKey);
+  return provider === "gemini"
+    ? callGemini(model, prompt, apiKey)
+    : provider === "openai"
+      ? callOpenAi(model, prompt, apiKey)
+      : callOllama(model, prompt, apiKey);
 }
 
 export function costPaise(tokensIn: number, tokensOut: number, settings: ProviderSettings): number {

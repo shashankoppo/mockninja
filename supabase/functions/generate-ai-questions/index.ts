@@ -107,9 +107,11 @@ Deno.serve(async (req: Request) => {
     if (settingError) throw settingError;
     const settings = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
 
-    const apiKey = Deno.env.get(providerKeyName(settings.provider));
-    if (!apiKey) {
-      return json({ error: `AI provider ${settings.provider} is not configured yet` }, 503);
+    if (settings.provider !== "ollama") {
+      const apiKey = Deno.env.get(providerKeyName(settings.provider));
+      if (!apiKey) {
+        return json({ error: `AI provider ${settings.provider} is not configured yet` }, 503);
+      }
     }
 
     const { data: chapter, error: chapterError } = await admin
@@ -140,7 +142,7 @@ Deno.serve(async (req: Request) => {
     jobId = job.id;
 
     const prompt = buildPrompt(subjectName, chapter.name, type, difficulty, count);
-    const result = await callProvider(settings.provider, settings.model, prompt, apiKey);
+    const result = await callProvider(settings.provider, settings.model, prompt, Deno.env.get(providerKeyName(settings.provider)) ?? "");
     const tokensIn = result.tokensIn;
     const tokensOut = result.tokensOut;
     const cost = costPaise(tokensIn, tokensOut, settings);
