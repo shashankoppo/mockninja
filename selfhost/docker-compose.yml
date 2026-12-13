@@ -395,7 +395,10 @@ services:
       timeout: 5s
       retries: 3
     env_file:
-      - .env.functions
+      # Optional: create from .env.functions.example (Razorpay / AI secrets).
+      # `required: false` means the stack still starts without it.
+      - path: .env.functions
+        required: false
     environment:
       JWT_SECRET: ${JWT_SECRET}
 

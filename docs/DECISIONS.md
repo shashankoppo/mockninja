@@ -203,3 +203,9 @@
 2026-12-13 | Target deployment is fully self-hosted; no runtime dependency on paid clouds | All open-source stack on the user's own server: self-hosted Supabase (Postgres, GoTrue, PostgREST, Storage, EdgeRuntime, Kong) via Coolify, Ollama for AI, self-hosted SMTP for email. Razorpay stays (licensed card rails, cannot be self-hosted). Fonts are vendored locally. DEPLOYMENT-SELFHOSTED.md is the guide. | ACTIVE
 
 2026-12-13 | AI generation supports self-hosted Ollama as a provider | Chosen from the admin AI settings like Gemini/OpenAI; needs only an OLLAMA_BASE_URL secret, no API key. Keeps AI generation usable with zero external AI bills. | ACTIVE
+
+2026-12-13 | Health checks and IP access return the app, not a 301 | The mockninja.in redirect block was first on port 8063 and acted as the implicit nginx default server, so any request without a matching Host (Coolify probes, localhost curls, raw IP) was redirected. The main server block is now the explicit default_server; only real mockninja.in traffic redirects. | ACTIVE
+
+2026-12-13 | The repo ships the full self-hosted Supabase stack, not just the web container | Official Supabase self-hosted release (self-hosted/v0.8.2) is vendored under selfhost/ with the web app added as a 12th service. One Compose deploy brings up database, auth, REST, storage, realtime, functions, gateway, and dashboard. Envoy gateway and the pooler bind to 127.0.0.1 only; the host proxy terminates TLS. | ACTIVE
+
+2026-12-13 | Edge function secrets for self-hosting go in selfhost/.env.functions | The functions container loads it via env_file (optional file, stack starts without it). SUPABASE_URL/ANON_KEY/SERVICE_ROLE_KEY are injected by compose itself; Razorpay, Gemini/OpenAI/Ollama secrets are the user's to fill. The gateway router forwards all container env into function workers, so no code change was needed. | ACTIVE

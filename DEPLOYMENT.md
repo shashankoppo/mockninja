@@ -50,6 +50,12 @@ Set these as Supabase secrets (Dashboard → Edge Functions → Secrets):
 
 Full setup, step by step:
 
+> **Deploying everything at once (website + database + Supabase backend)?**
+> Use the fully self-hosted stack instead — see
+> **DEPLOYMENT-SELFHOSTED.md**. It deploys the official Supabase stack and
+> this web app together from `selfhost/docker-compose.yml`. The steps below
+> are for connecting this container to an existing/cloud Supabase project.
+
 **Step 1 — Push the code to GitHub.** Coolify deploys from a Git
 repository, so commit this project and push it to GitHub (or any Git
 host) first.
@@ -233,5 +239,7 @@ docker logs mock-ninja  # view nginx logs
 **Deploy stuck for ~60 minutes then "Timeout of 3600 seconds exceeded"**: Coolify used the Railpack builder instead of the Docker Compose pack. Look for "Deploying as vite static site" or a Caddy image in the log to confirm. Fix the Build Pack (see Step 2 above), then Redeploy.
 
 **"port is already allocated" on deploy**: A host port got published. This compose file only uses `expose` (internal), so this should not happen — if it does, check that no other resource on the server binds 8063 on the host.
+
+**Everything (or IP access) redirects to https://mockninja.com and health checks fail with 301**: earlier nginx configs listed the `.in` redirect block first, making it the implicit default server — requests with any other Host header (Coolify probes, `curl localhost:8063`, IP access) hit the redirect. Fixed: the main server block is now `listen 8063 default_server`, so only real `mockninja.in` traffic redirects.
 
 **mockninja.in shows the site but mockninja.com does not (or vice versa)**: Both domains must be added in Coolify's Domains field and both must have DNS pointing at the server. The container redirects `.in` traffic to `.com` itself.
