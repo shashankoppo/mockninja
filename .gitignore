@@ -21,3 +21,10 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Self-hosted Supabase stack secrets and data
+selfhost/.env
+selfhost/.env.functions
+selfhost/volumes/db/data
+selfhost/volumes/storage/*
+!selfhost/volumes/storage/.gitkeep
