@@ -49,10 +49,11 @@ Never start the stack with the example secrets still in place.
 
 ## Step 2 — Point DNS and set the Coolify domain
 
-1. DNS: point `mockninja.in`, `www.mockninja.in`, and
-   `supabase.mockninja.in` at the server IP. If you also own
-   `mockninja.com`, point it at the server too — the container redirects
-   it to mockninja.in automatically.
+1. For a direct deployment, point `mockninja.in` and
+   `supabase.mockninja.in` at the server IP. If you use a Cloudflare
+   Tunnel, follow the tunnel subsection below instead of this DNS step.
+   The canonical domain is `mockninja.in`; do not add `www` unless you
+   intentionally create that DNS record.
 2. In Coolify, deploy this repo with build pack **Docker Compose** and
    Base Directory `/` — the root `docker-compose.yml` is found
    automatically (leave the compose-file field at its default).
@@ -60,7 +61,30 @@ Never start the stack with the example secrets still in place.
    - `https://mockninja.in` (plus `https://mockninja.com` if owned — the
      container 301-redirects it to the canonical mockninja.in)
    - `https://supabase.mockninja.in` → port **8000** (the API gateway)
-4. Enable Let's Encrypt for all of them.
+4. For direct DNS, enable Let's Encrypt for both domains. For a
+   Cloudflare Tunnel, use the tunnel instructions below and let Cloudflare
+   terminate HTTPS.
+
+### If you use a Cloudflare Tunnel
+
+The screenshots show a Cloudflare Tunnel terminating HTTPS and forwarding to
+Coolify over plain HTTP at port 80. In this mode, Cloudflare handles HTTPS;
+Coolify must not redirect HTTP to HTTPS or the browser will loop forever.
+
+- In Cloudflare Tunnel **Public hostnames**, create DNS records for
+  `mockninja.in` and `supabase.mockninja.in`. A tunnel route alone is not
+  enough — missing records produce `DNS_PROBE_FINISHED_NXDOMAIN`.
+- Point both public hostnames to the same Coolify origin shown in the tunnel,
+  for example the server's port 80, and preserve the original hostname.
+- In Coolify, turn **HTTP → HTTPS** off for these two domains. Leave the
+  Cloudflare edge connection on HTTPS.
+- Remove the `www.mockninja.in` entry unless its DNS record is intentionally
+  created. The canonical site is `mockninja.in`.
+- Keep the app domain routed to the web service on port **8063** and the
+  Supabase hostname routed to the API gateway on port **8000**.
+
+If you are not using a Cloudflare Tunnel, keep HTTP → HTTPS enabled in Coolify
+and point normal DNS records directly at the server.
 
 ## Step 3 — Set up the database schema (one command)
 

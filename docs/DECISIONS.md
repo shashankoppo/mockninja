@@ -215,3 +215,5 @@
 2026-12-13 | Database schema applies with one script: selfhost/apply-migrations.sh | Avoids hand-running ~90 psql commands; the script applies files in order, fails loudly per file, verifies key tables, and is re-run safe (idempotent migrations). | ACTIVE
 
 2026-12-13 | The deployable compose file is the repo ROOT docker-compose.yml | Coolify's Base Directory was "/" while the old compose sat in selfhost/ and used context: .., which escapes the repo and breaks the build. Root placement makes Coolify's default work with zero path settings; selfhost/docker-compose.yml remains as an include wrapper for manual run.sh/reset.sh management. | ACTIVE
+
+2026-12-13 | Cloudflare Tunnel terminates HTTPS for the public domains | When the tunnel forwards plain HTTP to Coolify port 80, Coolify HTTP→HTTPS redirects cause a loop. Tunnel mode therefore relies on Cloudflare edge HTTPS, requires public DNS records for each hostname, and disables the duplicate Coolify protocol redirect. | ACTIVE
