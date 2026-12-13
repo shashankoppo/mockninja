@@ -2,25 +2,25 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://mockninja.in/</loc>
+    <loc>https://mockninja.com/</loc>
     <lastmod>2026-11-21</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://mockninja.in/images/Mock_Ninja_practice_logo.png</image:loc>
+      <image:loc>https://mockninja.com/images/Mock_Ninja_practice_logo.png</image:loc>
       <image:title>Mock Ninja — JEE Main Practice Platform</image:title>
     </image:image>
   </url>
-  <url><loc>https://mockninja.in/mock-tests</loc><lastmod>2026-11-21</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>
-  <url><loc>https://mockninja.in/previous-year-papers</loc><lastmod>2026-11-21</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://mockninja.in/chapters</loc><lastmod>2026-11-21</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://mockninja.in/dpp</loc><lastmod>2026-11-21</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>
-  <url><loc>https://mockninja.in/revision-vault</loc><lastmod>2026-11-21</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://mockninja.in/pricing</loc><lastmod>2026-11-21</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://mockninja.in/about</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://mockninja.in/trust</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://mockninja.in/faq</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://mockninja.in/contact</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://mockninja.in/privacy</loc><lastmod>2026-11-21</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://mockninja.in/terms</loc><lastmod>2026-11-21</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://mockninja.com/mock-tests</loc><lastmod>2026-11-21</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://mockninja.com/previous-year-papers</loc><lastmod>2026-11-21</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://mockninja.com/chapters</loc><lastmod>2026-11-21</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://mockninja.com/dpp</loc><lastmod>2026-11-21</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://mockninja.com/revision-vault</loc><lastmod>2026-11-21</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://mockninja.com/pricing</loc><lastmod>2026-11-21</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://mockninja.com/about</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://mockninja.com/trust</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://mockninja.com/faq</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://mockninja.com/contact</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://mockninja.com/privacy</loc><lastmod>2026-11-21</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://mockninja.com/terms</loc><lastmod>2026-11-21</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
 </urlset>

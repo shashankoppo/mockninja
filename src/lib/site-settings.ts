@@ -17,7 +17,7 @@ export interface SiteSettings {
 
 const DEFAULT_ANNOUNCEMENT: AnnouncementBarSettings = { enabled: false, text: '', link_label: '', link_url: '', start_at: null, end_at: null };
 
-export const DEFAULT_SUPPORT_EMAIL = 'support@mockninja.in';
+export const DEFAULT_SUPPORT_EMAIL = 'support@mockninja.com';
 
 export function useSupportEmail() {
   return useQuery({

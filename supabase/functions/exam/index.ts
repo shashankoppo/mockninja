@@ -521,6 +521,13 @@ Deno.serve(async (req: Request) => {
         });
       }
 
+      // Answer keys and solutions must never be reachable before submit.
+      if (attempt.status !== 'SUBMITTED') {
+        return new Response(JSON.stringify({ error: 'Results are available after you submit the test.' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
       const { data: mockTest } = await serviceClient
         .from('mock_tests')
         .select('id, title, total_marks, marking_scheme')

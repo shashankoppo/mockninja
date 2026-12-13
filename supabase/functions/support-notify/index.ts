@@ -15,6 +15,21 @@ interface InquiryPayload {
   message: string;
 }
 
+const MAX_LENGTHS = { name: 100, email: 200, subject: 200, message: 5000 } as const;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function clamp(value: unknown, max: number): string {
+  return typeof value === "string" ? value.slice(0, max) : "";
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -33,13 +48,20 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const safeName = escapeHtml(clamp(body.name, MAX_LENGTHS.name));
+    const safeEmail = escapeHtml(clamp(body.email, MAX_LENGTHS.email));
+    const safeSubject = escapeHtml(clamp(body.subject, MAX_LENGTHS.subject) || 'General');
+    const safeMessage = escapeHtml(clamp(body.message, MAX_LENGTHS.message));
+    // Body text also goes into a plain-text subject line; strip angle brackets there.
+    const emailSubject = `New Support Inquiry: ${clamp(body.subject, MAX_LENGTHS.subject) || 'General'}`.replace(/[<>]/g, '');
+
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
 
     // Mark the inquiry as having a notification sent, so the admin inbox
     // can display this state and we avoid duplicate notifications.
     await serviceClient.from('notification_log').insert({
       type: 'SUPPORT_INQUIRY',
-      message: `New inquiry from ${body.name} (${body.email}): ${body.subject}`,
+      message: `New inquiry from ${clamp(body.name, 100)} (${clamp(body.email, 200)}): ${clamp(body.subject, 200)}`,
     });
 
     // Send email via Supabase's built-in email service if configured,
@@ -57,17 +79,17 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           from: 'Mock Ninja Support <noreply@mockninja.com>',
           to: [staffEmail],
-          subject: `New Support Inquiry: ${body.subject || 'General'}`,
+          subject: emailSubject,
           html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
               <h2 style="color: #1e3a5f;">New Support Inquiry</h2>
               <table style="width: 100%; border-collapse: collapse;">
-                <tr><td style="padding: 8px 0; font-weight: bold;">Name:</td><td style="padding: 8px 0;">${body.name}</td></tr>
-                <tr><td style="padding: 8px 0; font-weight: bold;">Email:</td><td style="padding: 8px 0;">${body.email}</td></tr>
-                <tr><td style="padding: 8px 0; font-weight: bold;">Subject:</td><td style="padding: 8px 0;">${body.subject || 'General'}</td></tr>
+                <tr><td style="padding: 8px 0; font-weight: bold;">Name:</td><td style="padding: 8px 0;">${safeName}</td></tr>
+                <tr><td style="padding: 8px 0; font-weight: bold;">Email:</td><td style="padding: 8px 0;">${safeEmail}</td></tr>
+                <tr><td style="padding: 8px 0; font-weight: bold;">Subject:</td><td style="padding: 8px 0;">${safeSubject}</td></tr>
               </table>
               <h3 style="margin-top: 20px;">Message:</h3>
-              <div style="background: #f5f5f5; padding: 16px; border-radius: 8px; white-space: pre-wrap;">${body.message}</div>
+              <div style="background: #f5f5f5; padding: 16px; border-radius: 8px; white-space: pre-wrap;">${safeMessage}</div>
               <p style="margin-top: 20px; color: #666; font-size: 12px;">Review this inquiry in the admin panel under Support.</p>
             </div>
           `,

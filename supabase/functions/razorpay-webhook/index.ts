@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,7 +21,8 @@ Deno.serve(async (req: Request) => {
     const razorpayKeySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
     const webhookSecret = Deno.env.get("RAZORPAY_WEBHOOK_SECRET");
 
-    if (!razorpayKeySecret) {
+    if (!razorpayKeySecret || !webhookSecret) {
+      console.error("Razorpay webhook is not configured: RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET must both be set");
       return new Response(JSON.stringify({ error: "Gateway not configured" }), {
         status: 503,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -32,11 +33,14 @@ Deno.serve(async (req: Request) => {
     const body = JSON.parse(rawBody);
 
     const razorpaySignature = req.headers.get("x-razorpay-signature");
-    const expectedSignature = createHmac("sha256", webhookSecret || razorpayKeySecret)
+    const expectedSignature = createHmac("sha256", webhookSecret)
       .update(rawBody)
       .digest("hex");
 
-    if (!razorpaySignature || razorpaySignature !== expectedSignature) {
+    const signatureOk = typeof razorpaySignature === "string" &&
+      razorpaySignature.length === expectedSignature.length &&
+      timingSafeEqual(Buffer.from(razorpaySignature), Buffer.from(expectedSignature));
+    if (!signatureOk) {
       console.error("Webhook signature verification failed");
       return new Response(JSON.stringify({ error: "Invalid signature" }), {
         status: 401,
@@ -74,6 +78,18 @@ Deno.serve(async (req: Request) => {
     if (event === "payment.captured" || (event === "payment.authorized" && paymentStatus === "captured")) {
       if (txn.status === "SUCCESS") {
         return new Response(JSON.stringify({ received: true, message: "Already processed" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const paidAmountPaise = Number(paymentEntity.amount);
+      if (!Number.isFinite(paidAmountPaise) || paidAmountPaise !== txn.amount_inr * 100) {
+        console.error("Paid amount does not match transaction amount; refusing to activate", {
+          paidAmountPaise,
+          transactionAmountInr: txn.amount_inr,
+          transactionId: txn.id,
+        });
+        return new Response(JSON.stringify({ received: true, message: "Amount mismatch ignored" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
@@ -135,6 +151,11 @@ Deno.serve(async (req: Request) => {
           body: `Your payment of ₹${txn.amount_inr} was successful. Your plan is now active.`,
         });
     } else if (event === "payment.failed") {
+      if (txn.status === "SUCCESS") {
+        return new Response(JSON.stringify({ received: true, message: "Already processed" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       const failReason = paymentEntity.error_description || paymentEntity.error_reason || "Payment failed";
       await supabase
         .from("transactions")

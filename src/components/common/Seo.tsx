@@ -11,7 +11,7 @@ interface SeoProps {
   jsonLd?: Record<string, unknown>;
 }
 
-const SITE_URL = typeof window !== 'undefined' ? window.location.origin : 'https://mockninja.in';
+const SITE_URL = typeof window !== 'undefined' ? window.location.origin : 'https://mockninja.com';
 
 function setMeta(name: string, content: string) {
   let el = document.querySelector(`meta[name="${name}"]`) as HTMLMetaElement | null;
