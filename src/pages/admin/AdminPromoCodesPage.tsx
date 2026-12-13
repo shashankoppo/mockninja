@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
-  Plus, Trash2, Pencil, X, Save, RefreshCw, Tag, Eye, EyeOff,
+  Plus, Trash2, Pencil, X, Save, Tag, Eye, EyeOff,
   Calendar, Percent, IndianRupee, Users, Gift,
 } from 'lucide-react';
 

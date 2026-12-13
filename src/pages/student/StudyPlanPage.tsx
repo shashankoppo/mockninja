@@ -195,7 +195,6 @@ export function StudyPlanPage() {
   const weeklyGoal = 5;
   const goalProgress = Math.min(100, (completedCount / weeklyGoal) * 100);
   const streak = (streakData as { streak: number })?.streak ?? 0;
-  const thisWeek = (streakData as { thisWeek: number })?.thisWeek ?? 0;
 
   const selectedDayPlan = weekPlan.find((d) => d.day === selectedDay);
 
@@ -430,7 +429,7 @@ export function StudyPlanPage() {
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {weakChapters.slice(0, 3).map((ch: any, i: number) => (
+                  {weakChapters.slice(0, 3).map((ch) => (
                     <div key={ch.id} className="rounded-lg border border-white/10 bg-white/5 p-3">
                       <p className="text-sm font-medium text-white">
                         {ch.subject} Practice — {ch.name}

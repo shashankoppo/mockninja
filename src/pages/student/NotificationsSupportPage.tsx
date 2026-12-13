@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Bell, LifeBuoy, Clock, CheckCircle2, AlertCircle, Loader2,
@@ -47,7 +47,6 @@ export function NotificationsSupportPage() {
   const { data: supportEmail = DEFAULT_SUPPORT_EMAIL } = useSupportEmail();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const [showNewTicket, setShowNewTicket] = useState(false);
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketMessage, setTicketMessage] = useState('');

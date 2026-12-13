@@ -12,9 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Math } from '@/components/Math';
-import { useMockTests, useQuestions, useChapters, useSubjects } from '@/lib/queries';
+import { useMockTests, useQuestions, useChapters } from '@/lib/queries';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import type { MockMode, MockAccess, MockStatus, QuestionWithChapter } from '@/lib/types';
 

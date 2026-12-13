@@ -40,7 +40,6 @@ else
 fi
 
 # 5. Bundle must not reference localhost APIs
-bundle="$html"
 bundle=""
 for f in $(curl -s "$BASE_URL/" | grep -oE '/assets/[^"]+\.js' | head -3); do
   bundle="$bundle$(curl -s "$BASE_URL$f")"

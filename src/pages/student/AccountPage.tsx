@@ -107,8 +107,6 @@ export function AccountPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const avatarInitial = (profile?.full_name || user?.email || 'S').charAt(0).toUpperCase();
-
   const stats = [
     { icon: Target, label: 'Tests Taken', value: totalAttempts, color: 'text-govt-300', bg: 'bg-govt-500/15' },
     { icon: TrendingUp, label: 'Avg Score', value: avgScore, color: 'text-emerald-300', bg: 'bg-emerald-500/15' },

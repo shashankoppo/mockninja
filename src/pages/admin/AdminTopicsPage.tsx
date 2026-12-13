@@ -9,8 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/lib/auth';
-import { cn } from '@/lib/utils';
 
 interface Subject {
   id: number;
@@ -28,7 +26,6 @@ interface Chapter {
 export function AdminTopicsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Chapter | null>(null);
   const [adding, setAdding] = useState<number | null>(null);

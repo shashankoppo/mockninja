@@ -59,6 +59,20 @@ host) first.
 2. Select your Git repository and the `main` branch.
 3. Coolify reads the `docker-compose.yml` in the repo root automatically.
 
+> **Important — build pack must be Docker Compose (or Dockerfile).**
+> If Coolify's log says "Deploying as vite static site" or shows a
+> Railpack/Caddy build, it ignored the Compose file and fell back to
+> Railpack. That path downloads base images extremely slowly and can
+> fail with `Timeout of 3600 seconds exceeded` after 60 minutes.
+> Fix: open the app → **General → Build pipeline → Build Pack** and set
+> it to **Docker Compose** (Docker Compose Location: `/docker-compose.yml`).
+> Do not rely on auto-detection.
+
+**Step 2b — Recommended: raise the deploy timeout.** In **Server
+settings → Advanced → Builds**, increase the deployment timeout (for
+example to 7200 seconds). Slow first builds on small VPSes can exceed
+the default 3600s even with the correct build pack.
+
 **Step 3 — Add the two environment variables.** In the app's
 **Environment Variables** section, add:
 - `VITE_SUPABASE_URL` = your Supabase project URL
@@ -70,13 +84,29 @@ at build time — without them the deployed site cannot load any data.
 **Step 4 — Set the port.** In the app settings, find the **Port exposes**
 field and enter `8063`. That is the only port number in the whole setup.
 
-**Step 5 — Set the domain.** In the **Domains** section, enter your
-public address (for example `https://mockninja.in`) and enable **Let's
-Encrypt** so Coolify issues the SSL certificate automatically.
+**Step 4b — Set both domains.** In the **Domains** section, enter
+`https://mockninja.com` as the primary domain. Add `https://mockninja.in`
+as an additional domain — the container itself 301-redirects every
+`mockninja.in` request to `https://mockninja.com`, so visitors and
+search engines always land on the canonical domain. Point DNS for both
+hosts (and `www`) at the server. Enable **Let's Encrypt** so Coolify
+issues SSL certificates for both domains automatically.
 
-**Step 6 — Deploy.** Click **Deploy**. The first build takes a few
+**Step 5 — Deploy.** Click **Deploy**. The first build takes a few
 minutes. When it finishes, Coolify shows the container as healthy and
 your domain serves the app.
+
+**Step 6 — Verify with the smoke test.** Run this from your machine
+(or any shell with `curl`); it exits non-zero on any failure, so a green
+result means the site is genuinely working:
+
+```bash
+./scripts/smoke-test.sh https://mockninja.com
+```
+
+It checks: home page 200, deep links (SPA fallback), the `/healthz`
+endpoint, that the JavaScript bundle actually loads as JavaScript, and
+that no `localhost` URL leaked into the bundle.
 
 Notes:
 - The container never publishes a host port, so it can never clash with
@@ -166,7 +196,8 @@ Current edge functions:
 
 ## Health Check
 
-The Docker container includes a health check at `http://localhost:8063/`. Monitor with:
+The Docker container includes a health check at `http://localhost:8063/healthz`.
+Monitor with:
 
 ```bash
 docker compose ps   # shows health status
@@ -198,3 +229,9 @@ docker logs mock-ninja  # view nginx logs
 **Admin functions fail with "permission denied"**: Ensure the user has ADMIN role in the `profiles` table. The admin functions check `auth.uid()` against the profiles table.
 
 **404 on page refresh**: Ensure your hosting platform is configured for SPA fallback (all routes → index.html). Docker/nginx config already handles this.
+
+**Deploy stuck for ~60 minutes then "Timeout of 3600 seconds exceeded"**: Coolify used the Railpack builder instead of the Docker Compose pack. Look for "Deploying as vite static site" or a Caddy image in the log to confirm. Fix the Build Pack (see Step 2 above), then Redeploy.
+
+**"port is already allocated" on deploy**: A host port got published. This compose file only uses `expose` (internal), so this should not happen — if it does, check that no other resource on the server binds 8063 on the host.
+
+**mockninja.in shows the site but mockninja.com does not (or vice versa)**: Both domains must be added in Coolify's Domains field and both must have DNS pointing at the server. The container redirects `.in` traffic to `.com` itself.

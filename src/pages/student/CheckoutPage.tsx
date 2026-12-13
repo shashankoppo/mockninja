@@ -221,7 +221,7 @@ export function CheckoutPage() {
           email: order.studentEmail,
         },
         theme: { color: '#0f766e' },
-        handler: (_response: RazorpayResponse) => {
+        handler: () => {
           window.location.href = `/payment/success?txn=${order.txnId}`;
         },
         modal: {

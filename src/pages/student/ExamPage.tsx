@@ -51,10 +51,8 @@ function playAlertBeep(frequency: number, duration: number) {
   }
 }
 
-import { QUESTION_STATES, toPaletteStatus, type QuestionState, type PaletteStatus } from '@/exam/questionStates';
+import { type PaletteStatus } from '@/exam/questionStates';
 import { paletteShapeFor } from '@/components/exam/PaletteSymbol';
-
-const STRICT_MODE = true;
 
 export function ExamPage() {
   const { attemptId } = useParams();
@@ -84,7 +82,7 @@ export function ExamPage() {
   const [switchWarning, setSwitchWarning] = useState(false);
   const [switchCount, setSwitchCount] = useState(0);
   const lastSwitchRef = useRef(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [, setIsFullscreen] = useState(false);
   const [timeWarning, setTimeWarning] = useState<string | null>(null);
   const lastAlertedRef = useRef<number | null>(null);
   const questionIds = data?.questions.map((q) => q.id) ?? [];

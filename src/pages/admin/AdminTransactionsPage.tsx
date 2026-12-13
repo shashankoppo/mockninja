@@ -10,7 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
-  RefreshCw, Search, CheckCircle2, XCircle, Clock, AlertCircle,
+  Search, CheckCircle2, XCircle, AlertCircle,
   RotateCcw, TrendingUp, DollarSign, Receipt, X, Eye,
 } from 'lucide-react';
 
@@ -86,7 +86,7 @@ export function AdminTransactionsPage() {
     },
   });
 
-  const { data: refundRequests, isLoading: refundsLoading } = useQuery({
+  const { data: refundRequests } = useQuery({
     queryKey: ['admin-refund-requests'],
     queryFn: async () => {
       const { data, error } = await supabase

@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
 import { Bookmark, Trash2, Search, ChevronRight, SlidersHorizontal, BookOpen, CheckCircle2, Target } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -32,7 +30,6 @@ interface BookmarkWithQuestion {
 }
 
 export function BookmarksPage() {
-  const { t } = useTranslation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -67,7 +64,7 @@ export function BookmarksPage() {
     enabled: !!user,
   });
 
-  const handleRemove = async (bookmarkId: string, questionId: string) => {
+  const handleRemove = async (bookmarkId: string) => {
     const { error } = await supabase
       .from('question_bookmarks')
       .delete()
@@ -217,7 +214,7 @@ export function BookmarksPage() {
                           <ChevronRight className={cn('h-4 w-4 transition-transform', isExpanded && 'rotate-90')} />
                         </button>
                         <button
-                          onClick={() => handleRemove(b.id, q.id)}
+                          onClick={() => handleRemove(b.id)}
                           className="rounded-lg p-2 text-red-400 hover:bg-red-500/10"
                           title="Remove bookmark"
                         >

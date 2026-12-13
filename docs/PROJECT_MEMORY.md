@@ -1350,6 +1350,14 @@ Added ability for admins to enable/disable email OTP verification from the admin
 
 **Still open:** ~120 performance advisor items (mostly auth_rls_initplan and unused indexes), ~150 lint errors. The auth_rls_initplan items require rewriting 52 policies to use `(select auth.uid())` — safe but large, deferred until needed.
 
+## 2026-12-13 Coolify Railpack failure diagnosed; canonical domain mockninja.com enforced at nginx
+
+- Context: A Coolify deploy timed out after 3600s. The log showed Railpack ("Deploying as vite static site", Caddy) ignoring docker-compose.yml and coolify.json; the failure was Coolify's build-pack setting, not code.
+- Built: DEPLOYMENT.md gained a Railpack-fallback warning (set Build Pack to Docker Compose, Docker Compose Location /docker-compose.yml), a deploy-timeout bump note (Server settings → Advanced → Builds), a smoke-test verification step, and troubleshooting entries (Railpack timeout, port clash, one domain up / other down).
+- Built: mockninja.com is canonical, mockninja.in is an alias. docker/nginx.conf now 301-redirects mockninja.in / www hosts to https://mockninja.com from a small server block before the main one on port 8063.
+- Built: Dockerfile and compose health checks now probe /healthz (real nginx health signal) instead of / (the SPA fallback always returns 200, so it proved nothing). Removed a dead line in scripts/smoke-test.sh.
+- Decision: coolify.json stays as best-effort metadata — Coolify v4 does not reliably auto-read it; the build pack chosen in the UI wins. Supabase stays cloud-hosted; nothing self-hosted moves into Coolify.
+
 ## Decisions
 
 - 2026-12-11: Added client-shareable audit report (docs/AUDIT_REPORT_2026-12.html) and full wireframe pack (docs/WIREFRAMES_2026-12.html). Both self-contained HTML, print-to-PDF ready. No code, routes, auth, RLS, grading, or timing changes.

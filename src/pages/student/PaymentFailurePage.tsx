@@ -22,7 +22,7 @@ export function PaymentFailurePage() {
   const txnId = searchParams.get('txn') || '';
   const isCancelled = searchParams.get('state') === 'cancelled';
 
-  const { data: txn, isLoading } = useQuery({
+  const { data: txn } = useQuery({
     queryKey: ['checkout-txn-fail', txnId],
     queryFn: async () => {
       const { data, error } = await supabase

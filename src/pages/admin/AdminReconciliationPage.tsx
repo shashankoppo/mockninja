@@ -11,7 +11,7 @@ import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
   RefreshCw, AlertCircle, Clock, CheckCircle2, XCircle, Search,
-  TrendingUp, DollarSign, Ban, Activity, Zap, Eye, X, ArrowRight,
+  TrendingUp, DollarSign, Ban, Activity, Zap, Eye, X,
 } from 'lucide-react';
 
 interface ReconciliationTxn {

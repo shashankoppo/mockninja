@@ -48,7 +48,7 @@ export function ResultsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'correct' | 'wrong' | 'unattempted'>('all');
-  const [showSolutions, setShowSolutions] = useState(false);
+  const [showSolutions] = useState(false);
   const [feedbackRating, setFeedbackRating] = useState(0);
   const [feedbackReview, setFeedbackReview] = useState('');
   const [feedbackComment, setFeedbackComment] = useState('');
@@ -329,12 +329,6 @@ export function ResultsPage() {
     { key: 'unattempted', label: t('exam.filter_unattempted'), count: stats.unattempted, color: 'bg-gray-100 text-gray-600' },
   ];
 
-  const difficultyColors: Record<string, { bar: string; text: string; bg: string }> = {
-    EASY: { bar: 'bg-emerald-500', text: 'text-emerald-600', bg: 'bg-emerald-50' },
-    MEDIUM: { bar: 'bg-amber-500', text: 'text-amber-600', bg: 'bg-amber-50' },
-    HARD: { bar: 'bg-red-500', text: 'text-red-600', bg: 'bg-red-50' },
-  };
-
   const difficultyLabels: Record<string, string> = {
     EASY: t('results.easy'),
     MEDIUM: t('results.medium'),
@@ -557,7 +551,6 @@ export function ResultsPage() {
             <CardContent>
               <div className="space-y-4">
                 {Object.entries(stats.difficultyMap).map(([diff, ds]) => {
-                  const dc = difficultyColors[diff] || difficultyColors.MEDIUM;
                   const acc = ds.correct + ds.wrong > 0 ? Math.round((ds.correct / (ds.correct + ds.wrong)) * 100) : 0;
                   return (
                     <div key={diff}>

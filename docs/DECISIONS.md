@@ -196,3 +196,6 @@
 2026-11-15 | Container listens on fixed port 8063; PORT variable removed | A single fixed port removes a whole class of deploy mistakes (empty build vars, proxy clashes). The container exposes internally only, so Coolify's proxy never conflicts. | ACTIVE
 2026-11-21 | AI-generated DPPs and mock tests enter as draft AI_STUDIO tests | Generated tests use kind=AI_STUDIO, status=DRAFT, and link the generated questions. They must be reviewed and published from the mock builder before students see them. | ACTIVE
 2026-11-21 | AI edge function is mode-driven, not separate functions | One function handles questions, DPP, and mock_test modes via a body field, keeping the provider logic and job tracking in one place. | ACTIVE
+
+2026-12-13 | mockninja.com is canonical; mockninja.in 301-redirects inside nginx | One canonical host for SEO and cookies. The redirect lives in the container so it works on any host, not just Coolify. | ACTIVE
+2026-12-13 | Coolify must use the Docker Compose build pack, port exposes 8063 | The Railpack fallback builds Vite static sites slowly and timed out at 3600s. The Compose pack uses our pinned Dockerfile images and build args. coolify.json is advisory only — the UI setting wins. | ACTIVE

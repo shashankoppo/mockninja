@@ -316,8 +316,6 @@ export function SettingsPage() {
     toast.success(t('settings.exportDone'));
   };
 
-  const avatarInitial = (profile?.full_name || user?.email || 'S').charAt(0).toUpperCase();
-
   const profileCompletion = useMemo(() => {
     let filled = 0;
     const total = 4;
