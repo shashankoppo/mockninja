@@ -53,7 +53,7 @@ Full setup, step by step:
 > **Deploying everything at once (website + database + Supabase backend)?**
 > Use the fully self-hosted stack instead — see
 > **DEPLOYMENT-SELFHOSTED.md**. It deploys the official Supabase stack and
-> this web app together from `selfhost/docker-compose.yml`. The steps below
+> this web app together from the root `docker-compose.yml`. The steps below
 > are for connecting this container to an existing/cloud Supabase project.
 
 **Step 1 — Push the code to GitHub.** Coolify deploys from a Git

@@ -213,3 +213,5 @@
 2026-12-13 | mockninja.in is the canonical domain (user owns only the .in) | The earlier .com-canonical assumption was wrong; the .in is primary and any .com is the alias. nginx, CSP, stack env URLs, and email fallbacks all use .in; supabase.mockninja.in is the API gateway domain. | ACTIVE
 
 2026-12-13 | Database schema applies with one script: selfhost/apply-migrations.sh | Avoids hand-running ~90 psql commands; the script applies files in order, fails loudly per file, verifies key tables, and is re-run safe (idempotent migrations). | ACTIVE
+
+2026-12-13 | The deployable compose file is the repo ROOT docker-compose.yml | Coolify's Base Directory was "/" while the old compose sat in selfhost/ and used context: .., which escapes the repo and breaks the build. Root placement makes Coolify's default work with zero path settings; selfhost/docker-compose.yml remains as an include wrapper for manual run.sh/reset.sh management. | ACTIVE

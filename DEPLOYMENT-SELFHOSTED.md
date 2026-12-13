@@ -3,7 +3,7 @@
 Everything runs on your own server via Docker — the website, the database,
 auth, the REST API, file storage, realtime, all edge functions, and the
 Supabase dashboard — from **one Compose file checked into this repo**
-(`selfhost/docker-compose.yml`). It is the official Supabase self-hosted
+(the root `docker-compose.yml`). It is the official Supabase self-hosted
 stack (release `self-hosted/v0.8.2`) with the Mock Ninja web app added as
 another service. There is nothing left to provision on any cloud.
 
@@ -11,7 +11,7 @@ another service. There is nothing left to provision on any cloud.
 
 ```
 Your server (Coolify, Debian/Ubuntu)
-└── Mock Ninja stack — selfhost/docker-compose.yml  (12 services, one deploy)
+└── Mock Ninja stack — docker-compose.yml  (12 services, one deploy)
     ├── web              Mock Ninja site, nginx, port 8063
     ├── api-gw (Envoy)   public API entry — https://supabase.mockninja.in
     ├── auth (GoTrue)    sign-up / sign-in / sessions
@@ -33,12 +33,12 @@ Requirements: **4 GB RAM minimum** (8 GB if you also run Ollama locally),
 On the server, from the `selfhost/` directory of this repo:
 
 ```bash
-cp .env.example .env
-sh utils/generate-keys.sh     # fills every password/secret/key in .env
+cp selfhost/.env.example selfhost/.env
+sh selfhost/utils/generate-keys.sh   # fills every password/secret/key in selfhost/.env
 ```
 
-Then check these lines in `.env` (production values are pre-filled for the
-mockninja.in domains — only secrets need generating):
+Then check these lines in `selfhost/.env` (production values are pre-filled
+for the mockninja.in domains — only secrets need generating):
 
 - `SUPABASE_PUBLIC_URL=https://supabase.mockninja.in`
 - `API_EXTERNAL_URL=https://supabase.mockninja.in/auth/v1`
@@ -54,7 +54,8 @@ Never start the stack with the example secrets still in place.
    `mockninja.com`, point it at the server too — the container redirects
    it to mockninja.in automatically.
 2. In Coolify, deploy this repo with build pack **Docker Compose** and
-   compose file `/selfhost/docker-compose.yml`.
+   Base Directory `/` — the root `docker-compose.yml` is found
+   automatically (leave the compose-file field at its default).
 3. In **Domains**, add BOTH:
    - `https://mockninja.in` (plus `https://mockninja.com` if owned — the
      container 301-redirects it to the canonical mockninja.in)
@@ -80,7 +81,7 @@ automatically; already-applied files don't duplicate anything).
 ## Step 4 — Secrets for the edge functions
 
 ```bash
-cp .env.functions.example .env.functions
+cp selfhost/.env.functions.example selfhost/.env.functions
 ```
 
 Fill in what you use:
@@ -94,12 +95,12 @@ Fill in what you use:
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are
 injected automatically from the stack `.env` — do not duplicate them.
 
-Then: `sh run.sh recreate functions`.
+Then: `docker compose restart functions`.
 
 ## Step 5 — Verify
 
 ```bash
-sh run.sh start                 # waits until every service is healthy
+docker compose up -d --wait     # waits until every service is healthy
 docker compose ps               # all 12 services "Up (healthy)"
 curl http://localhost:8063/healthz        # → ok
 curl http://localhost:8000/auth/v1/health # → {"version":...}
@@ -139,7 +140,7 @@ profile's role to `ADMIN`.
 
 ```bash
 # nightly (schedule in Coolify)
-docker compose -f selfhost/docker-compose.yml exec db \
+docker compose exec db \
   pg_dump -U postgres postgres | gzip > backups/db-$(date +%F).sql.gz
 tar czf backups/storage-$(date +%F).tar.gz selfhost/volumes/storage
 ```
@@ -149,7 +150,7 @@ Test a restore before going live.
 ## Updating
 
 1. Push code to GitHub; Coolify → Redeploy (rebuilds web + updates
-   function files in `volumes/functions/`).
+   function files in `selfhost/volumes/functions/`).
 2. Re-run `sh selfhost/apply-migrations.sh` if the update added migration
    files (it applies only the new ones).
-3. `sh run.sh recreate functions` if function secrets changed.
+3. `docker compose restart functions` if function secrets changed.

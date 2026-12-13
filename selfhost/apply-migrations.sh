@@ -4,6 +4,7 @@
 #
 # Run from the repo root on the server AFTER the stack is up:
 #   sh selfhost/apply-migrations.sh
+# (uses the repo-root docker-compose.yml — the same file Coolify deploys)
 #
 # Safe to re-run: every migration file is idempotent (IF NOT EXISTS /
 # DROP POLICY IF EXISTS), so re-applying never loses or duplicates data.
@@ -24,7 +25,7 @@ echo "Applying $COUNT migration files to the self-hosted database..."
 for f in "$MIG_DIR"/*.sql; do
   name=$(basename "$f")
   printf '  %-70s' "$name"
-  if docker compose -f selfhost/docker-compose.yml exec -T db \
+  if docker compose -f docker-compose.yml exec -T db \
       psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$f" > /tmp/mn-mig.log 2>&1; then
     echo "ok"
   else

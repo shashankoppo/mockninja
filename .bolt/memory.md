@@ -5,8 +5,8 @@
 - Independent JEE Main & Advanced practice platform (not affiliated with NTA). Users are exam aspirants; admins manage content, payments, and site settings.
 - Core features: NTA-style mock tests with server-side grading, weak-topic tracking, daily target mocks, mistake re-attempts, custom practice, subscriptions (Razorpay), contact/support form, homepage ads, announcements, onboarding, maintenance mode.
 - Full-stack Vite + React client, server-side edge functions, PostgreSQL with RLS, Resend email; docs/ folder is authoritative workflow reference.
-- Deployment: fully self-hosted open-source stack via `selfhost/docker-compose.yml` in Coolify — ~12 containers: Postgres 17, auth, REST API, storage, realtime, all server functions, API gateway, Supabase admin dashboard, plus nginx-served site. Not hosted cloud Supabase.
-- Canonical domain is **mockninja.in** (not .com); support-form function emails updated to .in addresses.
+- Fully self-hosted open-source Supabase stack (12 containers: Postgres 17, auth, REST API, storage, realtime, functions, gateway, admin dashboard, nginx-served site) via Docker Compose in Coolify. No hosted/Bolt database or API is used anywhere in the deployed app — the client address is injected at build time.
+- Canonical domain is **mockninja.in** (not .com); support-form function emails use .in addresses.
 
 ## Brand personality & voice
 
@@ -19,38 +19,34 @@
 - Fonts: Manrope and Plus Jakarta Sans, self-hosted (nginx, permanent caching); zero third-party browser requests except Razorpay checkout.
 - Announcement bar: marquee loop, fade edges, hover-pause, "Latest update" pill, respects `prefers-reduced-motion`.
 - Onboarding: dark glassy theme, gradient progress bar with checks, slide animations, back buttons on non-first steps.
-- Homepage ads: six admin-selectable types with distinct layouts grouped by type.
+- Homepage ads: six admin-selectable types with distinct layouts.
 - Shared design system in `docs/DESIGN_REFERENCE.md`; locked areas in `docs/LOCKED_UI.md`.
 
 ## Decisions, constraints & rationale
 
 - Locked invariants (per `.bolt/prompt`): routes, auth, RLS, grading, exam timing, server authorization unchanged during visual work; old migrations never edited.
-- Canonical domain fixed to mockninja.in across site, configs, and docs (earlier .com assumption corrected).
-- Self-hosting completed repo-side (typecheck, build, 39 Playwright tests green):
-  - Fonts self-hosted; security headers tightened accordingly.
-  - AI question generator supports self-hosted Ollama (no API key) alongside Google/OpenAI providers, configured in admin AI settings.
-  - Full Supabase docker-compose stack in repo; `selfhost/apply-migrations.sh` added: applies ~90 schema files in order, idempotent/re-runnable, clear per-file errors, verifies tables at end.
-  - Functions env file missing no longer hard-fails the whole stack.
-  - Fixed 301-on-everything bug (web container catch-all listener); health checks now return "ok".
-  - `scripts/smoke-test.sh` added for post-deploy verification against the live URL.
-  - Self-hosting guide covers Coolify setup, Supabase service, migrations, functions, email, Ollama, backups, health checks.
-- Razorpay cannot be self-hosted; without keys checkout shows a clean error while other features work.
-- Backups are user's responsibility (nightly DB dumps + file-storage copies; commands in guide).
-- Admin bootstrap flow: first signup becomes admin by setting profile role to `ADMIN` via Supabase dashboard.
-- Full-stack audit top findings (unfixed): students can edit own transaction rows (lock money writes to webhook); contact endpoint open (sign-in, rate limit, escape email HTML); answer keys downloadable pre-submit (add submitted-status check).
-- Other confirmed gaps: webhook secret fallback, no amount check, no constant-time compare, no post-checkout verification; exam timer client-trusted; anti-cheat telemetry forgeable; non-atomic account deletion without financial-record archival; guardian consent self-certified; unlimited mistake-mock generation; CSV import half-completes silently; 12 db-linter warnings on SECURITY DEFINER functions.
-- Mail: only contact-form→staff email sends; receipts/welcome/consent/deletion notifications log but never send; silent failures, no retries, hardcoded sender domain.
-- Missing for production: rate limiting, audit trails, refunds/invoices (GST), real plan display on account page, stale-transaction cleanup, monitoring/CI for functions, i18n coverage for checkout/payment/settings/exam screens.
+- Canonical domain fixed to mockninja.in across site, configs, and docs.
+- Coolify deploy fixed (user had failing deploys):
+  - Full 12-service stack definition moved to **repo root compose file** so Coolify Base Directory `/` works; the self-hosted folder compose is now a thin pointer to it (single stack definition, no drift).
+  - Root compose paths fixed for repo-root context; env-file reference corrected; stale duplicate compose files removed.
+  - Website domain `mockninja.in` → port **8063** (was wrongly 8000); API gateway `supabase.mockninja.in` → port **8000**; Let's Encrypt on both.
+- Fonts self-hosted; security headers tightened. AI question generator supports self-hosted Ollama (no API key) alongside Google/OpenAI providers.
+- `selfhost/apply-migrations.sh`: applies ~90 schema files in order, idempotent, verifies tables at end. `scripts/smoke-test.sh` verifies post-deploy. Missing functions env file no longer hard-fails the stack. Health checks return "ok" (fixed 301-on-everything bug). Guide covers Coolify, migrations, functions, email, Ollama, backups, health checks.
+- Razorpay cannot be self-hosted; without keys checkout shows a clean error while other features work. Backups are user's responsibility. Admin bootstrap: first signup's profile role set to `ADMIN` via dashboard.
+- Full-stack audit top findings (unfixed): students can edit own transaction rows; contact endpoint open (needs sign-in, rate limit, HTML escaping); answer keys downloadable pre-submit.
+- Other confirmed gaps: webhook secret fallback/no amount check/no constant-time compare, exam timer client-trusted, forgeable anti-cheat telemetry, non-atomic account deletion, self-certified guardian consent, unlimited mistake-mock generation, silent partial CSV import, 12 SECURITY DEFINER linter warnings.
+- Mail: only contact-form→staff sends; other notifications log but never send, no retries, hardcoded sender domain.
+- Missing for production: rate limiting, audit trails, refunds/invoices (GST), real plan display, stale-transaction cleanup, monitoring/CI for functions, i18n coverage for checkout/payment/settings/exam screens.
 - Verified clean: no client secrets, no injection sinks, grading stays server-side, admin route gating, injection-safe CSV parser.
 
 ## Open questions & assumptions
 
-- Deployment steps for user: Coolify Docker Compose pack at `selfhost/docker-compose.yml`; domains `mockninja.in` + `supabase.mockninja.in` (port 8000); run `sh utils/generate-keys.sh` before first start; migrations via `sh selfhost/apply-migrations.sh`; Razorpay/AI keys later in `selfhost/.env.functions`. May return with container logs for debugging.
-- `supabase.mockninja.in` (not .com) is the correct API gateway domain — confirm DNS records are updated to .in subdomain.
-- Payment fixes (top audit findings) proposed but not yet implemented; awaiting user approval.
-- Whether user has actually run first deploy/migration yet — no real server deploy confirmed; first real deploy is final proof.
-- Whether GitHub push/deploy cadence is handled by user (last deploy was on an older commit).
+- User deployment steps: Coolify Base Directory `/`, domains mockninja.in (8063) + supabase.mockninja.in (8000), redeploy; then `cp selfhost/.env.example selfhost/.env`, `sh selfhost/utils/generate-keys.sh`, after stack up `sh selfhost/apply-migrations.sh`; Razorpay/AI keys later in `selfhost/.env.functions`. May return with container logs.
+- Confirm DNS for `supabase.mockninja.in` points to the .in subdomain.
+- Payment fixes proposed but not yet implemented; awaiting user approval.
+- No confirmed successful real deploy yet; user was actively debugging Coolify deploys (screenshots showed wrong folder/port).
+- GitHub push/deploy cadence handled by user.
 - Whether anti-cheat telemetry will ever drive disciplinary action (currently advisory only).
 - Refund/dispute workflow and GST invoicing requirements undefined.
 - Whether webhook events are at-least-once (affects replay guards) and whether email sender domain will be verified.
-- Ollama model choice and hardware capacity (4–8 GB RAM suggested for Supabase stack alone) unconfirmed.
+- Ollama model choice and hardware capacity unconfirmed (4–8 GB RAM suggested for Supabase stack alone).
