@@ -1381,3 +1381,9 @@ Added ability for admins to enable/disable email OTP verification from the admin
 - Docs: DEPLOYMENT-SELFHOSTED.md rewritten to match the actual stack (12-service architecture, generate-keys step, DNS/domains incl. supabase.mockninja.com → port 8000, psql migration loop, smoke test, backups); DEPLOYMENT.md Option A now points to the self-hosted guide and documents the 301 default-server fix in troubleshooting.
 - Verified: stack compose parses (12 services, optional env_file), shell scripts syntax-checked, typecheck + production build clean. Not verified against a running Docker host (none available in this environment); first real deploy may surface image-pull or kernel issues on the user's server.
 - Coolify usage: one Docker Compose resource, compose file /selfhost/docker-compose.yml, domains https://mockninja.com (+ alias .in) and https://supabase.mockninja.com → port 8000, Let's Encrypt on.
+
+## 2026-12-13 (final) mockninja.in is canonical; one-command schema setup
+
+- Correction (user): they own ONLY mockninja.in — .com references were wrong. Canonical domain switched everywhere: docker/nginx.conf (redirect now .com→.in, main block serves .in), CSP connect-src (supabase.mockninja.in), selfhost/.env.example (SUPABASE_PUBLIC_URL/API_EXTERNAL_URL/SITE_URL on .in), selfhost/docker-compose.yml web build-arg default, support-notify email fallbacks (both copies), DEPLOYMENT.md + DEPLOYMENT-SELFHOSTED.md.
+- Schema setup made one command: new selfhost/apply-migrations.sh applies all ~90 migration files in filename order via docker compose exec db psql, stops with a clear per-file error, prints the four verified key tables at the end; idempotent so re-runs after updates are safe.
+- Verified: typecheck + production build clean, script syntax-checked.

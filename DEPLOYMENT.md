@@ -91,12 +91,13 @@ at build time — without them the deployed site cannot load any data.
 field and enter `8063`. That is the only port number in the whole setup.
 
 **Step 4b — Set both domains.** In the **Domains** section, enter
-`https://mockninja.com` as the primary domain. Add `https://mockninja.in`
-as an additional domain — the container itself 301-redirects every
-`mockninja.in` request to `https://mockninja.com`, so visitors and
-search engines always land on the canonical domain. Point DNS for both
-hosts (and `www`) at the server. Enable **Let's Encrypt** so Coolify
-issues SSL certificates for both domains automatically.
+`https://mockninja.in` as the primary domain. If you also own
+`https://mockninja.com`, add it as an additional domain — the container
+itself 301-redirects every `mockninja.com` request to
+`https://mockninja.in`, so visitors and search engines always land on
+the canonical domain. Point DNS for both hosts (and `www`) at the
+server. Enable **Let's Encrypt** so Coolify issues SSL certificates for
+both domains automatically.
 
 **Step 5 — Deploy.** Click **Deploy**. The first build takes a few
 minutes. When it finishes, Coolify shows the container as healthy and
@@ -107,7 +108,7 @@ your domain serves the app.
 result means the site is genuinely working:
 
 ```bash
-./scripts/smoke-test.sh https://mockninja.com
+./scripts/smoke-test.sh https://mockninja.in
 ```
 
 It checks: home page 200, deep links (SPA fallback), the `/healthz`
@@ -240,6 +241,6 @@ docker logs mock-ninja  # view nginx logs
 
 **"port is already allocated" on deploy**: A host port got published. This compose file only uses `expose` (internal), so this should not happen — if it does, check that no other resource on the server binds 8063 on the host.
 
-**Everything (or IP access) redirects to https://mockninja.com and health checks fail with 301**: earlier nginx configs listed the `.in` redirect block first, making it the implicit default server — requests with any other Host header (Coolify probes, `curl localhost:8063`, IP access) hit the redirect. Fixed: the main server block is now `listen 8063 default_server`, so only real `mockninja.in` traffic redirects.
+**Everything (or IP access) redirects to https://mockninja.in and health checks fail with 301**: earlier nginx configs listed the redirect block first, making it the implicit default server — requests with any other Host header (Coolify probes, `curl localhost:8063`, IP access) hit the redirect. Fixed: the main server block is now `listen 8063 default_server`, so only real `mockninja.com` traffic redirects.
 
-**mockninja.in shows the site but mockninja.com does not (or vice versa)**: Both domains must be added in Coolify's Domains field and both must have DNS pointing at the server. The container redirects `.in` traffic to `.com` itself.
+**mockninja.in shows the site but mockninja.com does not (or vice versa)**: Both domains must be added in Coolify's Domains field and both must have DNS pointing at the server. The container redirects `.com` traffic to `.in` itself.

@@ -31,7 +31,7 @@ services:
       dockerfile: Dockerfile
       args:
         # Public URL of this stack's API gateway — the browser talks to this.
-        VITE_SUPABASE_URL: ${SUPABASE_PUBLIC_URL:-https://supabase.mockninja.com}
+        VITE_SUPABASE_URL: ${SUPABASE_PUBLIC_URL:-https://supabase.mockninja.in}
         VITE_SUPABASE_ANON_KEY: ${ANON_KEY}
     expose:
       - "8063"
@@ -103,7 +103,7 @@ services:
 
   # Envoy is the default API gateway.
   # This is the ONLY Supabase service that must be reachable from the
-  # browser (https://supabase.mockninja.com → this container's port 8000).
+  # browser (https://supabase.mockninja.in → this container's port 8000).
   api-gw:
     container_name: supabase-envoy
     image: envoyproxy/envoy:v1.39.1

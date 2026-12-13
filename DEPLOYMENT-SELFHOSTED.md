@@ -13,7 +13,7 @@ another service. There is nothing left to provision on any cloud.
 Your server (Coolify, Debian/Ubuntu)
 └── Mock Ninja stack — selfhost/docker-compose.yml  (12 services, one deploy)
     ├── web              Mock Ninja site, nginx, port 8063
-    ├── api-gw (Envoy)   public API entry — https://supabase.mockninja.com
+    ├── api-gw (Envoy)   public API entry — https://supabase.mockninja.in
     ├── auth (GoTrue)    sign-up / sign-in / sessions
     ├── rest (PostgREST) auto REST API over the database
     ├── db               Postgres 17 (all app data; app migrations apply here)
@@ -38,43 +38,44 @@ sh utils/generate-keys.sh     # fills every password/secret/key in .env
 ```
 
 Then check these lines in `.env` (production values are pre-filled for the
-mockninja.com domains — only secrets need generating):
+mockninja.in domains — only secrets need generating):
 
-- `SUPABASE_PUBLIC_URL=https://supabase.mockninja.com`
-- `API_EXTERNAL_URL=https://supabase.mockninja.com/auth/v1`
-- `SITE_URL=https://mockninja.com`
+- `SUPABASE_PUBLIC_URL=https://supabase.mockninja.in`
+- `API_EXTERNAL_URL=https://supabase.mockninja.in/auth/v1`
+- `SITE_URL=https://mockninja.in`
 - `DASHBOARD_PASSWORD` — your Supabase dashboard login (letters, not only numbers)
 
 Never start the stack with the example secrets still in place.
 
 ## Step 2 — Point DNS and set the Coolify domain
 
-1. DNS: point `mockninja.com`, `www`, `mockninja.in`, and
-   `supabase.mockninja.com` at the server IP.
+1. DNS: point `mockninja.in`, `www.mockninja.in`, and
+   `supabase.mockninja.in` at the server IP. If you also own
+   `mockninja.com`, point it at the server too — the container redirects
+   it to mockninja.in automatically.
 2. In Coolify, deploy this repo with build pack **Docker Compose** and
    compose file `/selfhost/docker-compose.yml`.
 3. In **Domains**, add BOTH:
-   - `https://mockninja.com` (plus `https://mockninja.in` — the container
-     301-redirects the alias to the canonical domain)
-   - `https://supabase.mockninja.com` → port **8000** (the API gateway)
+   - `https://mockninja.in` (plus `https://mockninja.com` if owned — the
+     container 301-redirects it to the canonical mockninja.in)
+   - `https://supabase.mockninja.in` → port **8000** (the API gateway)
 4. Enable Let's Encrypt for all of them.
 
-## Step 3 — Apply the database schema
+## Step 3 — Set up the database schema (one command)
 
-The repo's `supabase/migrations/` folder (~90 files, in filename order) is
-the complete database definition. With the stack running, apply them once
-from the server:
+The repo's `supabase/migrations/` folder (~90 files, applied in filename
+order) is the complete database definition — all tables, security rules,
+and starter data. Once the stack is running, apply them all with:
 
 ```bash
-cd selfhost
-for f in ../supabase/migrations/*.sql; do
-  docker compose exec -T db psql -U postgres -d postgres < "$f"
-done
+# from the repo root on the server
+sh selfhost/apply-migrations.sh
 ```
 
-Each file runs inside Supabase's own migration tracking if applied via
-Studio; via psql they are idempotent enough to re-run safely. Verify in
-Studio (Step 5) that the `mocks`, `questions`, and `profiles` tables exist.
+It prints one line per file, stops with a clear error if any file fails,
+and finishes by listing the four key tables it verifies. It is safe to
+re-run at any time (including after updates — new files are picked up
+automatically; already-applied files don't duplicate anything).
 
 ## Step 4 — Secrets for the edge functions
 
@@ -108,11 +109,11 @@ curl http://localhost:8000/rest/v1/       # → OpenAPI JSON (not 401)
 Then from any machine:
 
 ```bash
-./scripts/smoke-test.sh https://mockninja.com
+./scripts/smoke-test.sh https://mockninja.in
 ```
 
 Create your admin account by signing up in the app, then in Studio
-(`https://supabase.mockninja.com`, basic-auth from `.env`) set your
+(`https://supabase.mockninja.in`, basic-auth from `.env`) set your
 profile's role to `ADMIN`.
 
 ## Step 6 — Self-hosted email and AI
@@ -149,5 +150,6 @@ Test a restore before going live.
 
 1. Push code to GitHub; Coolify → Redeploy (rebuilds web + updates
    function files in `volumes/functions/`).
-2. Apply any new migration files (Step 3 loop).
+2. Re-run `sh selfhost/apply-migrations.sh` if the update added migration
+   files (it applies only the new ones).
 3. `sh run.sh recreate functions` if function secrets changed.

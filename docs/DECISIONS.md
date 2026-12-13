@@ -209,3 +209,7 @@
 2026-12-13 | The repo ships the full self-hosted Supabase stack, not just the web container | Official Supabase self-hosted release (self-hosted/v0.8.2) is vendored under selfhost/ with the web app added as a 12th service. One Compose deploy brings up database, auth, REST, storage, realtime, functions, gateway, and dashboard. Envoy gateway and the pooler bind to 127.0.0.1 only; the host proxy terminates TLS. | ACTIVE
 
 2026-12-13 | Edge function secrets for self-hosting go in selfhost/.env.functions | The functions container loads it via env_file (optional file, stack starts without it). SUPABASE_URL/ANON_KEY/SERVICE_ROLE_KEY are injected by compose itself; Razorpay, Gemini/OpenAI/Ollama secrets are the user's to fill. The gateway router forwards all container env into function workers, so no code change was needed. | ACTIVE
+
+2026-12-13 | mockninja.in is the canonical domain (user owns only the .in) | The earlier .com-canonical assumption was wrong; the .in is primary and any .com is the alias. nginx, CSP, stack env URLs, and email fallbacks all use .in; supabase.mockninja.in is the API gateway domain. | ACTIVE
+
+2026-12-13 | Database schema applies with one script: selfhost/apply-migrations.sh | Avoids hand-running ~90 psql commands; the script applies files in order, fails loudly per file, verifies key tables, and is re-run safe (idempotent migrations). | ACTIVE

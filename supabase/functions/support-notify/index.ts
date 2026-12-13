@@ -67,7 +67,7 @@ Deno.serve(async (req: Request) => {
     // Send email via Supabase's built-in email service if configured,
     // otherwise log for the admin to pick up in the notification log.
     const resendApiKey = Deno.env.get('RESEND_API_KEY');
-    const staffEmail = Deno.env.get('STAFF_SUPPORT_EMAIL') || 'support@mockninja.com';
+    const staffEmail = Deno.env.get('STAFF_SUPPORT_EMAIL') || 'support@mockninja.in';
 
     if (resendApiKey) {
       const emailResponse = await fetch('https://api.resend.com/emails', {
@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'Mock Ninja Support <noreply@mockninja.com>',
+          from: 'Mock Ninja Support <noreply@mockninja.in>',
           to: [staffEmail],
           subject: emailSubject,
           html: `
