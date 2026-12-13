@@ -199,3 +199,7 @@
 
 2026-12-13 | mockninja.com is canonical; mockninja.in 301-redirects inside nginx | One canonical host for SEO and cookies. The redirect lives in the container so it works on any host, not just Coolify. | ACTIVE
 2026-12-13 | Coolify must use the Docker Compose build pack, port exposes 8063 | The Railpack fallback builds Vite static sites slowly and timed out at 3600s. The Compose pack uses our pinned Dockerfile images and build args. coolify.json is advisory only — the UI setting wins. | ACTIVE
+
+2026-12-13 | Target deployment is fully self-hosted; no runtime dependency on paid clouds | All open-source stack on the user's own server: self-hosted Supabase (Postgres, GoTrue, PostgREST, Storage, EdgeRuntime, Kong) via Coolify, Ollama for AI, self-hosted SMTP for email. Razorpay stays (licensed card rails, cannot be self-hosted). Fonts are vendored locally. DEPLOYMENT-SELFHOSTED.md is the guide. | ACTIVE
+
+2026-12-13 | AI generation supports self-hosted Ollama as a provider | Chosen from the admin AI settings like Gemini/OpenAI; needs only an OLLAMA_BASE_URL secret, no API key. Keeps AI generation usable with zero external AI bills. | ACTIVE

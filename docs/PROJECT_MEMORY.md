@@ -1358,6 +1358,14 @@ Added ability for admins to enable/disable email OTP verification from the admin
 - Built: Dockerfile and compose health checks now probe /healthz (real nginx health signal) instead of / (the SPA fallback always returns 200, so it proved nothing). Removed a dead line in scripts/smoke-test.sh.
 - Decision: coolify.json stays as best-effort metadata — Coolify v4 does not reliably auto-read it; the build pack chosen in the UI wins. Supabase stays cloud-hosted; nothing self-hosted moves into Coolify.
 
+## 2026-12-13 Full self-hosting support (user decision: all-open-source stack on own server)
+
+- Context: User requires zero external service dependencies — frontend, backend, database, Supabase (self-hosted open-source), AI, and email all on their own Coolify/Debian server.
+- Built: DEPLOYMENT-SELFHOSTED.md — full architecture (self-hosted Supabase stack via Coolify: Postgres, GoTrue, PostgREST, Storage/minio, EdgeRuntime, Kong, Studio), migration/function deployment steps, Ollama AI setup, self-hosted SMTP guidance, backup requirements, and the honest list of what cannot be self-hosted (Razorpay card rails; user-clicked share links).
+- Built: AI provider "ollama" added end-to-end. supabase/functions/generate-ai-questions/providers.ts gained callOllama (OLLAMA_BASE_URL secret, /api/generate, json format, token counts from prompt_eval_count/eval_count); index.ts skips the API-key check for ollama; the admin AI settings dropdown offers "Self-hosted Ollama". Supabase cloud edge functions redeployed (exam, generate-ai-questions, razorpay-webhook, support-notify).
+- Built: Google Fonts eliminated. Manrope + Plus Jakarta Sans variable woff2 (latin subset) vendored into public/fonts/, served by nginx with immutable caching; CSP narrowed (style-src/font-src no longer include Google origins); index.html font preconnects removed. Site makes no third-party font requests.
+- Verified: typecheck clean, production build clean, Playwright 39/39 after a chromium cache reinstall (the interim 29-failure run was a missing browser binary, not app regressions).
+
 ## Decisions
 
 - 2026-12-11: Added client-shareable audit report (docs/AUDIT_REPORT_2026-12.html) and full wireframe pack (docs/WIREFRAMES_2026-12.html). Both self-contained HTML, print-to-PDF ready. No code, routes, auth, RLS, grading, or timing changes.
