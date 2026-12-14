@@ -39,7 +39,7 @@ done
 
 echo ""
 echo "All migrations applied. Verifying key tables exist..."
-docker compose -f selfhost/docker-compose.yml exec -T db psql -U postgres -d postgres -tA -c \
-  "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('profiles','questions','mocks','subscription_plans') ORDER BY 1;"
+docker compose -f docker-compose.yml exec -T db psql -U postgres -d postgres -tA -c \
+  "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('profiles','questions','mock_tests','subscription_plans') ORDER BY 1;"
 echo ""
 echo "Done. If the four tables above are listed, the database is fully set up."

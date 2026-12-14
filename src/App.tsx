@@ -40,19 +40,30 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
   '/terms': { title: 'Terms of Service — Mock Ninja', description: 'The terms and conditions for using Mock Ninja.' },
 };
 
-function getRouteMeta(pathname: string) {
-  if (ROUTE_META[pathname]) return ROUTE_META[pathname];
-  if (pathname.startsWith('/login')) return { title: 'Sign In — Mock Ninja', description: 'Sign in to your Mock Ninja account.' };
-  if (pathname.startsWith('/signup')) return { title: 'Sign Up — Mock Ninja', description: 'Create a Mock Ninja account and start practising.' };
-  if (pathname.startsWith('/admin')) return { title: 'Admin — Mock Ninja', description: '' };
-  if (pathname.startsWith('/dashboard')) return { title: 'Dashboard — Mock Ninja', description: '' };
-  if (pathname.startsWith('/mocks')) return { title: 'Mock Tests — Mock Ninja', description: '' };
-  if (pathname.startsWith('/exam')) return { title: 'Exam — Mock Ninja', description: '' };
-  if (pathname.startsWith('/results')) return { title: 'Results — Mock Ninja', description: '' };
-  if (pathname.startsWith('/leaderboard')) return { title: 'Leaderboard — Mock Ninja', description: '' };
-  if (pathname.startsWith('/progress') || pathname.startsWith('/performance')) return { title: 'Progress — Mock Ninja', description: '' };
-  if (pathname.startsWith('/mastery')) return { title: 'Mastery — Mock Ninja', description: '' };
-  return { title: 'Mock Ninja', description: '' };
+function getRouteMeta(pathname: string): { title: string; description: string; noindex: boolean } {
+  // Everything behind sign-in must stay out of search indexes.
+  const noindex =
+    pathname.startsWith('/dashboard') || pathname.startsWith('/mocks') ||
+    pathname.startsWith('/exam') || pathname.startsWith('/results') ||
+    pathname.startsWith('/solution') || pathname.startsWith('/rank-predictor') ||
+    pathname.startsWith('/admin') || pathname.startsWith('/account') ||
+    pathname.startsWith('/settings') || pathname.startsWith('/billing') ||
+    pathname.startsWith('/checkout') || pathname.startsWith('/payment') ||
+    pathname.startsWith('/subscription') || pathname === '/onboarding' ||
+    pathname.startsWith('/leaderboard') || pathname.startsWith('/progress') ||
+    pathname.startsWith('/performance') || pathname.startsWith('/mastery') ||
+    pathname.startsWith('/study-plan') || pathname.startsWith('/mistake-notebook') ||
+    pathname.startsWith('/focus') || pathname.startsWith('/resources') ||
+    pathname.startsWith('/bookmarks') || pathname.startsWith('/notifications') ||
+    pathname.startsWith('/report-question') || pathname.startsWith('/series') ||
+    pathname.startsWith('/test-series') || pathname.startsWith('/analytics') ||
+    pathname.startsWith('/dpp') || pathname.startsWith('/reset-password') ||
+    pathname.startsWith('/forgot-password') || pathname.startsWith('/verify-email') ||
+    pathname.startsWith('/revision-vault/notes') || pathname.startsWith('/revision-vault/flashcards');
+  if (ROUTE_META[pathname]) return { ...ROUTE_META[pathname], noindex };
+  if (pathname.startsWith('/login')) return { title: 'Sign In — Mock Ninja', description: 'Sign in to your Mock Ninja account.', noindex: true };
+  if (pathname.startsWith('/signup')) return { title: 'Sign Up — Mock Ninja', description: 'Create a Mock Ninja account and start practising.', noindex: true };
+  return { title: 'Mock Ninja', description: '', noindex };
 }
 
 function RouteMetaManager() {
@@ -63,7 +74,7 @@ function RouteMetaManager() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [pathname]);
 
-  return <Seo title={meta.title} description={meta.description} path={pathname} />;
+  return <Seo title={meta.title} description={meta.description} path={pathname} noindex={meta.noindex} />;
 }
 
 function AppRoutes() {

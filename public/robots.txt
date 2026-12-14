@@ -24,6 +24,6 @@ Disallow: /*/results
 Disallow: /*/solutions
 
 Crawl-delay: 1
-Host: https://mockninja.com
+Host: https://mockninja.in
 
-Sitemap: https://mockninja.com/sitemap.xml
+Sitemap: https://mockninja.in/sitemap.xml

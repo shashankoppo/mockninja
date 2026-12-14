@@ -11,7 +11,7 @@ interface SeoProps {
   jsonLd?: Record<string, unknown>;
 }
 
-const SITE_URL = typeof window !== 'undefined' ? window.location.origin : 'https://mockninja.com';
+const SITE_URL = typeof window !== 'undefined' ? window.location.origin : 'https://mockninja.in';
 
 function setMeta(name: string, content: string) {
   let el = document.querySelector(`meta[name="${name}"]`) as HTMLMetaElement | null;
@@ -61,13 +61,15 @@ export function Seo({ title, description, path = '', image, keywords, type = 'we
     const fullTitle = title.includes('Mock Ninja') ? title : `${title} — Mock Ninja`;
     document.title = fullTitle;
 
-    if (description) setMeta('description', description);
+    // Always overwrite description/og:description — leaving the previous
+    // route's copy in place makes private pages inherit landing-page meta.
+    setMeta('description', description || 'Mock Ninja — independent JEE Main & Advanced practice platform. Not affiliated with NTA.');
     if (keywords) setMeta('keywords', keywords);
 
     setMeta('robots', noindex ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large');
 
     setOg('og:title', fullTitle);
-    if (description) setOg('og:description', description);
+    setOg('og:description', description || 'Independent JEE Main & Advanced practice platform. Not affiliated with NTA.');
     setOg('og:type', type);
     setOg('og:url', `${SITE_URL}${path}`);
     setOg('og:site_name', 'Mock Ninja');
@@ -76,7 +78,7 @@ export function Seo({ title, description, path = '', image, keywords, type = 'we
     if (image) setOg('og:image', image);
 
     setMeta('twitter:title', fullTitle);
-    if (description) setMeta('twitter:description', description);
+    setMeta('twitter:description', description || 'Independent JEE Main & Advanced practice platform. Not affiliated with NTA.');
     setMeta('twitter:card', 'summary_large_image');
     if (image) setMeta('twitter:image', image);
 
