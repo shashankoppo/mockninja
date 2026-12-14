@@ -5,7 +5,7 @@
 - Independent JEE Main & Advanced practice platform (not affiliated with NTA). Users are exam aspirants; admins manage content, payments, and site settings.
 - Core features: NTA-style mock tests with server-side grading, weak-topic tracking, daily target mocks, mistake re-attempts, custom practice, subscriptions (Razorpay), contact/support form, homepage ads, announcements, onboarding, maintenance mode.
 - Full-stack Vite + React client, server-side edge functions, PostgreSQL with RLS, Resend email; docs/ folder is authoritative workflow reference.
-- Fully self-hosted open-source Supabase stack (12 containers: Postgres 17, auth, REST API, storage, realtime, functions, gateway, admin dashboard, nginx-served site) via Docker Compose in Coolify. No hosted/Bolt database or API is used anywhere in the deployed app — client address injected at build time; Bolt-side Supabase is preview-only.
+- Fully self-hosted open-source Supabase stack (12 containers) via Docker Compose in Coolify; no hosted/Bolt database or API used in deployed app — client address injected at build time; Bolt-side Supabase is preview-only.
 - Canonical domain is **mockninja.in** (not .com); support-form function emails use .in addresses.
 
 ## Brand personality & voice
@@ -26,14 +26,16 @@
 
 - Locked invariants (per `.bolt/prompt`): routes, auth, RLS, grading, exam timing, server authorization unchanged during visual work; old migrations never edited.
 - Canonical domain fixed to mockninja.in across site, configs, and docs.
-- Coolify deploy fixed (user had failing deploys):
-  - Full 12-service stack definition moved to **repo root compose file** so Coolify Base Directory `/` works; selfhost folder compose is a thin pointer (single stack definition, no drift); stale duplicates removed.
-  - Website domain `mockninja.in` → port **8063**; API gateway `supabase.mockninja.in` → port **8000**; Let's Encrypt on both.
-- Cloudflare Tunnel diagnosis (latest): stack and Coolify ports were correct; failures were Tunnel/proxy config — Cloudflare terminating HTTPS then sending plain HTTP to origin caused `ERR_TOO_MANY_REDIRECTS` on mockninja.in; `www` and `supabase` hostnames showed NXDOMAIN (no DNS records). Fix documented: create Tunnel hostnames for both domains, route to `192.168.1.139:80`, disable Coolify HTTP→HTTPS redirect on mockninja.in, remove `www` unless DNS added. Guide updated with Cloudflare-specific section; no app/DB changes.
+- **Coolify deploy root cause confirmed via user logs (2026-12-14):** every env variable ("POSTGRES_PASSWORD not set… blank string") — Coolify never reads env files from the repo; it only uses variables pasted into its Environment Variables screen. Blank DB password → db container unhealthy → "dependency failed to start" for all dependents. Fixes shipped repo-side:
+  - Safe defaults baked in for all non-secret settings (domains, ports, mail paths, pool sizes, toggles), pre-pointed at mockninja.in; only 12 true secrets must be pasted into Coolify UI.
+  - New helper `selfhost/utils/coolify-env.sh` generates secrets (incl. signed API keys) and prints a paste-ready block for Coolify → Environment Variables.
+  - `apply-migrations.sh` made Coolify-compatible (finds DB container despite Coolify-renamed service names, verifies correct table names).
+  - Ports: mockninja.in → 8063 (web), supabase.mockninja.in → 8000 (gateway); repo-root compose is single stack definition for Base Directory `/`.
+- Cloudflare Tunnel diagnosis (earlier): stack/ports were correct; failures were Tunnel config — Cloudflare terminating HTTPS then plain HTTP to origin caused redirect loop on mockninja.in; `www` and `supabase` hostnames NXDOMAIN. Fix: Tunnel public hostnames for both domains routed to `192.168.1.139:80`, Coolify HTTP→HTTPS redirect off on mockninja.in, drop `www` unless DNS added. **Unconfirmed whether user applied these.**
 - Fonts self-hosted; security headers tightened. AI question generator supports self-hosted Ollama (no API key) alongside Google/OpenAI providers.
-- `selfhost/apply-migrations.sh`: applies ~90 schema files in order, idempotent, verifies tables. `scripts/smoke-test.sh` verifies post-deploy. Missing functions env file no longer hard-fails stack. Health checks return "ok". Guide covers Coolify, Cloudflare Tunnel, migrations, functions, email, Ollama, backups, health checks.
+- `scripts/smoke-test.sh` verifies post-deploy. Missing functions env file no longer hard-fails stack. Health checks return "ok". Guide covers Coolify, Cloudflare Tunnel, migrations, functions, email, Ollama, backups, health checks.
 - Razorpay cannot be self-hosted; without keys checkout shows a clean error while other features work. Backups are user's responsibility. Admin bootstrap: first signup's profile role set to `ADMIN` via dashboard.
-- Full-stack audit top findings (unfixed): students can edit own transaction rows; contact endpoint open (needs sign-in, rate limit, HTML escaping); answer keys downloadable pre-submit.
+- Security audit top findings (unfixed): students can edit own transaction rows; contact endpoint open (needs sign-in, rate limit, HTML escaping); answer keys downloadable pre-submit.
 - Other confirmed gaps: webhook secret fallback/no amount check/no constant-time compare, exam timer client-trusted, forgeable anti-cheat telemetry, non-atomic account deletion, self-certified guardian consent, unlimited mistake-mock generation, silent partial CSV import, 12 SECURITY DEFINER linter warnings.
 - Mail: only contact-form→staff sends; other notifications log but never send, no retries, hardcoded sender domain.
 - Missing for production: rate limiting, audit trails, refunds/invoices (GST), real plan display, stale-transaction cleanup, monitoring/CI for functions, i18n coverage for checkout/payment/settings/exam screens.
@@ -41,11 +43,10 @@
 
 ## Open questions & assumptions
 
-- User deployment steps: Coolify Base Directory `/`, domains mockninja.in (8063) + supabase.mockninja.in (8000), redeploy; then `cp selfhost/.env.example selfhost/.env`, `sh selfhost/utils/generate-keys.sh`, after stack up `sh selfhost/apply-migrations.sh`; Razorpay/AI keys later in `selfhost/.env.functions`. May return with container logs or screenshots.
-- User is behind Cloudflare Tunnel (origin `192.168.1.139`); whether the Tunnel fixes have been applied and whether redirect loop/NXDOMAIN issues are resolved is unconfirmed — likely next check-in topic.
-- Confirm DNS for `supabase.mockninja.in` (and decide on `www`).
-- Payment fixes proposed but not yet implemented; awaiting user approval.
+- Expected user flow now: run `coolify-env.sh` → paste block into Coolify Environment Variables → redeploy → `apply-migrations.sh` → `smoke-test.sh`; Razorpay/AI keys later in functions env. May return with new logs or screenshots.
+- Cloudflare Tunnel fixes (public hostnames, redirect off, DNS for supabase.mockninja.in / www) still unconfirmed — likely next check-in topic.
 - No confirmed successful real deploy yet.
+- Payment fixes proposed but not yet implemented; awaiting user approval.
 - GitHub push/deploy cadence handled by user.
 - Whether anti-cheat telemetry will ever drive disciplinary action (currently advisory only).
 - Refund/dispute workflow and GST invoicing requirements undefined.

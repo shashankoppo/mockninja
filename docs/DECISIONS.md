@@ -226,3 +226,11 @@
 - SEO noindex: App.tsx route meta now returns noindex for every private/auth surface (dashboard, mocks, exam, results, solutions, admin, account, settings, billing, checkout, payment, subscription, dpp, leaderboards, revision gated pages, reset/forgot/verify); Seo.tsx always overwrites description/og:description/twitter:description (stale carryover bug) with brand-default fallback.
 - Build verified green after changes.
 - Still open (deployment-side): db crash-loop needs db container runtime logs; Coolify must load selfhost/.env (UI env vars or --env-file); Cloudflare Tunnel DNS/redirect fixes from prior entry still user-side.
+
+## 2026-12-14 — Coolify deployment root cause fixed (blank env)
+- Coolify log showed EVERY compose variable blank ("variable is not set. Defaulting to a blank string") → db crash-loop with empty password → "dependency failed to start: container db is unhealthy". Root cause: Coolify builds env only from its Environment Variables screen and never reads selfhost/.env inside the git checkout (also: env_file selfhost/.env.functions skipped with a warning when absent).
+- Fix repo-side: docker-compose.yml now carries safe defaults for every non-secret variable (hosts, ports, DB name, JWT expiry, mailer paths, auth toggles, pool sizes, storage stubs, studio labels, FUNCTIONS_VERIFY_JWT=true + VERIFY_JWT mapping default true, SUPABASE_PUBLIC_URL/API_EXTERNAL_URL/SITE_URL/ADDITIONAL_REDIRECT_URLS default to mockninja.in domains). Only 12 true secrets remain undefaulted.
+- New selfhost/utils/coolify-env.sh: generates all secrets + signs anon/service_role keys with JWT_SECRET, prints a paste-ready Coolify Environment Variables block.
+- apply-migrations.sh now works under Coolify: auto-detects the supabase-db container (Coolify prefixes compose service names), with MN_DB_CONTAINER/MN_COMPOSE overrides.
+- DEPLOYMENT-SELFHOSTED.md Step 1 rewritten: explains Coolify env behavior; coolify-env.sh is the primary path.
+- User action required: run coolify-env.sh once, paste output into Coolify Environment Variables, redeploy. Database then starts with a real password.

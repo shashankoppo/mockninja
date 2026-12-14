@@ -30,15 +30,40 @@ Requirements: **4 GB RAM minimum** (8 GB if you also run Ollama locally),
 
 ## Step 1 — Configure secrets (one time)
 
-On the server, from the `selfhost/` directory of this repo:
+**Important (Coolify):** Coolify deploys a fresh copy of this repo from
+GitHub and builds its own environment from what you paste into
+**Environment Variables**. It does **not** read `selfhost/.env` from the
+checkout — every variable in the Compose file must exist as a Coolify
+Environment Variable, or the database starts with a blank password and
+crash-loops (the "dependency failed to start: container db is unhealthy"
+error).
+
+Easiest path — generate everything and paste once. On any machine with
+openssl + node:
+
+```bash
+sh selfhost/utils/coolify-env.sh
+```
+
+Copy the printed block into Coolify → your app → **Environment Variables**,
+save, and deploy. All non-secret settings (domains, ports, pool sizes,
+mailer paths) already have safe defaults in the Compose file, so this
+block is the only thing you must supply.
+
+Manual path — on the server, from a full checkout:
 
 ```bash
 cp selfhost/.env.example selfhost/.env
 sh selfhost/utils/generate-keys.sh   # fills every password/secret/key in selfhost/.env
 ```
 
-Then check these lines in `selfhost/.env` (production values are pre-filled
-for the mockninja.in domains — only secrets need generating):
+then copy the same variable names (all secrets: POSTGRES_PASSWORD,
+JWT_SECRET, ANON_KEY, SERVICE_ROLE_KEY, SECRET_KEY_BASE, VAULT_ENC_KEY,
+PG_META_CRYPTO_KEY, DASHBOARD_USERNAME, DASHBOARD_PASSWORD) into Coolify's
+Environment Variables as well.
+
+Check these values in whatever source you used (production values
+pre-filled for mockninja.in — only secrets need generating):
 
 - `SUPABASE_PUBLIC_URL=https://supabase.mockninja.in`
 - `API_EXTERNAL_URL=https://supabase.mockninja.in/auth/v1`
