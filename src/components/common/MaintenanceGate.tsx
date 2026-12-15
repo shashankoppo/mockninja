@@ -13,10 +13,10 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
 
   if (!isDbConfigured) return <>{children}</>;
   if (BYPASS_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return <>{children}</>;
-  if (authLoading) return null;
   if (profile?.role === 'ADMIN') return <>{children}</>;
-  if (isLoading) return null;
-  if (!settings?.maintenanceMode) return <>{children}</>;
+  // A dark page with nothing in it is what users see when auth or settings
+  // never answer. Show the site until maintenance is confirmed.
+  if (authLoading || isLoading || !settings?.maintenanceMode) return <>{children}</>;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#0b1220] px-4 py-16">

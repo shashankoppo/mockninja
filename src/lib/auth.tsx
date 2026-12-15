@@ -74,16 +74,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       };
     }
 
+    const stopWaiting = window.setTimeout(() => {
+      if (mounted) setLoading(false);
+    }, 4000);
+
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return;
       setSession(data.session);
       if (data.session?.user?.id) {
-        Promise.all([fetchProfile(data.session.user.id), refreshMfaStatus()]).then(() => {
+        Promise.all([fetchProfile(data.session.user.id), refreshMfaStatus()]).finally(() => {
           if (mounted) setLoading(false);
         });
       } else {
         setLoading(false);
       }
+    }).catch(() => {
+      if (mounted) setLoading(false);
+    }).finally(() => {
+      window.clearTimeout(stopWaiting);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
@@ -103,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       mounted = false;
+      window.clearTimeout(stopWaiting);
       listener.subscription.unsubscribe();
     };
   }, []);

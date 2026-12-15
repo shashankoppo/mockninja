@@ -436,7 +436,10 @@ services:
   # ───────────────────────────────────────────────────────────────────────
   db:
     container_name: supabase-db
-    image: supabase/postgres:17.6.1.136
+    build:
+      context: .
+      dockerfile: docker/db.Dockerfile
+    image: mockninja-db
     restart: unless-stopped
     volumes:
       - ./selfhost/volumes/db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:Z
@@ -470,14 +473,6 @@ services:
       PGDATABASE: ${POSTGRES_DB:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
       JWT_EXP: ${JWT_EXPIRY:-3600}
-    command:
-      [
-        "postgres",
-        "-c",
-        "config_file=/etc/postgresql/postgresql.conf",
-        "-c",
-        "log_min_messages=fatal"
-      ]
 
   # ───────────────────────────────────────────────────────────────────────
   # Supabase — connection pooler (Supavisor)
