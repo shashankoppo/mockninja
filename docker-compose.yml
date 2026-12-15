@@ -213,8 +213,10 @@ services:
       GOTRUE_MAILER_URLPATHS_RECOVERY: ${MAILER_URLPATHS_RECOVERY:-/auth/v1/verify}
       GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: ${MAILER_URLPATHS_EMAIL_CHANGE:-/auth/v1/verify}
 
-      GOTRUE_EXTERNAL_PHONE_ENABLED: ${ENABLE_PHONE_SIGNUP:-true}
-      GOTRUE_SMS_AUTOCONFIRM: ${ENABLE_PHONE_AUTOCONFIRM:-true}
+      # Phone login needs a real SMS provider. On with no provider makes
+      # GoTrue exit immediately, so signup and checkout never come up.
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_SMS_AUTOCONFIRM: "false"
 
   # ───────────────────────────────────────────────────────────────────────
   # Supabase — REST API (PostgREST)
@@ -385,17 +387,18 @@ services:
 
   # ───────────────────────────────────────────────────────────────────────
   # Supabase — edge functions runtime.
-  # App functions are mounted from volumes/functions/ (checked into the
-  # repo). Secrets they read (Razorpay, AI providers, Ollama) go in
-  # .env.functions — see .env.functions.example.
+  # Function source is baked into mockninja-functions. Razorpay keys are
+  # read from Coolify environment variables.
   # ───────────────────────────────────────────────────────────────────────
   functions:
     container_name: supabase-edge-functions
-    image: supabase/edge-runtime:v1.76.2
+    build:
+      context: .
+      dockerfile: docker/functions.Dockerfile
+    image: mockninja-functions
     restart: unless-stopped
     mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-2g}
     volumes:
-      - ./selfhost/volumes/functions:/home/deno/functions:z
       - deno-cache:/root/.cache/deno
     depends_on:
       api-gw:
@@ -424,6 +427,10 @@ services:
       # edge-runtime reads VERIFY_JWT (not FUNCTIONS_VERIFY_JWT); without this
       # the gateway-side JWT check is silently disabled.
       VERIFY_JWT: "${FUNCTIONS_VERIFY_JWT:-true}"
+      # Coolify env. The optional selfhost/.env.functions file is not on the server.
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
     command:
       [
         "start",

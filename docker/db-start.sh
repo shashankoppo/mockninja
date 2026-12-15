@@ -36,9 +36,53 @@ ALTER USER supabase_storage_admin WITH PASSWORD :'pass';
 ALTER USER supabase_admin WITH PASSWORD :'pass';
 SQL
   exists=$(psql -U postgres -h 127.0.0.1 -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '_supabase'" || true)
+  exists=$(printf '%s' "$exists" | tr -d '[:space:]')
   if [ "$exists" != "1" ]; then
     psql -U postgres -h 127.0.0.1 -d postgres -c "CREATE DATABASE _supabase WITH OWNER postgres" || true
   fi
+  psql -U postgres -h 127.0.0.1 -d postgres -c "CREATE SCHEMA IF NOT EXISTS _realtime AUTHORIZATION postgres" || true
+  psql -U postgres -h 127.0.0.1 -d _supabase -c "CREATE SCHEMA IF NOT EXISTS _supavisor AUTHORIZATION postgres" || true
+fi
+
+# App SQL needs the auth schema, which GoTrue creates after this database
+# is healthy. Apply files in the background so login can start first.
+if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
+  (
+    i=0
+    ok=""
+    while [ "$i" -lt 90 ]; do
+      ok=$(psql -U postgres -h 127.0.0.1 -d postgres -tAc "SELECT 1 FROM information_schema.schemata WHERE schema_name = 'auth'" 2>/dev/null || true)
+      ok=$(printf '%s' "$ok" | tr -d '[:space:]')
+      if [ "$ok" = "1" ]; then
+        break
+      fi
+      i=$((i + 1))
+      sleep 2
+    done
+    if [ "$ok" != "1" ]; then
+      echo "app migrations skipped: auth schema is not ready"
+      exit 0
+    fi
+    psql -U postgres -h 127.0.0.1 -d postgres -c "CREATE TABLE IF NOT EXISTS public.mockninja_schema_migrations (filename text PRIMARY KEY, applied_at timestamptz DEFAULT now())" || exit 0
+    for f in /migrations/*.sql; do
+      [ -f "$f" ] || continue
+      name=$(basename "$f")
+      applied=$(psql -U postgres -h 127.0.0.1 -d postgres -tAc "SELECT 1 FROM public.mockninja_schema_migrations WHERE filename = '$name'" 2>/dev/null || true)
+      applied=$(printf '%s' "$applied" | tr -d '[:space:]')
+      if [ "$applied" = "1" ]; then
+        continue
+      fi
+      if psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 -f "$f" >/tmp/mn-mig.log 2>&1; then
+        psql -U postgres -h 127.0.0.1 -d postgres -c "INSERT INTO public.mockninja_schema_migrations (filename) VALUES ('$name') ON CONFLICT DO NOTHING" >/dev/null
+        echo "migration ok: $name"
+      else
+        echo "migration failed: $name"
+        tail -20 /tmp/mn-mig.log
+        exit 0
+      fi
+    done
+    echo "app migrations complete"
+  ) &
 fi
 
 wait "$pid"
