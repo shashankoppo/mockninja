@@ -4,6 +4,7 @@ import { PublicLayout } from '@/layouts/PublicLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { homePathForRole, useAuth } from '@/lib/auth';
 
 const values = [
   { icon: ShieldCheck, title: 'Honest by default', text: 'No fake badges, no inflated scores. Server-side grading shows exactly where you stand.' },
@@ -20,6 +21,7 @@ const milestones = [
 ];
 
 export function AboutPage() {
+  const { session, profile } = useAuth();
   return (
     <PublicLayout>
       <div className="container-app py-12 sm:py-16">
@@ -34,7 +36,7 @@ export function AboutPage() {
             Mock Ninja is an independent JEE Main and Advanced practice platform. It is not affiliated with NTA or any government body. The goal is simple: give students a realistic, honest, and data-driven way to prepare.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link to="/signup">
+            <Link to={session ? homePathForRole(profile?.role) : '/signup'}>
               <Button variant="primary">Start practising <ChevronRight className="h-4 w-4" /></Button>
             </Link>
             <Link to="/mock-tests">

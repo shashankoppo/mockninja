@@ -4,6 +4,8 @@ export default {
   'app.independent': 'Independent practice platform. Not affiliated with NTA.',
 
   'nav.home': 'Home',
+  'nav.website': 'Website',
+  'nav.yourPortal': 'Your portal',
   'nav.mocks': 'Mocks',
   'nav.attemptedTests': 'Attempted Tests',
   'nav.savedQuestions': 'Saved Questions',

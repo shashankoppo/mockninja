@@ -4,6 +4,8 @@ export default {
   'app.independent': 'स्वतंत्र अभ्यास प्लेटफ़ॉर्म। NTA से संबद्ध नहीं।',
 
   'nav.home': 'होम',
+  'nav.website': 'वेबसाइट',
+  'nav.yourPortal': 'आपका पोर्टल',
   'nav.mocks': 'मॉक',
   'nav.attemptedTests': 'दिए गए टेस्ट',
   'nav.savedQuestions': 'सहेजे प्रश्न',

@@ -168,9 +168,9 @@ body, button, input, textarea, select { transition: background-color .2s ease, b
   .hero-glow-amber { right: -2%; bottom: 40px; width: 260px; height: 140px; background: rgba(245, 158, 11, .13); }
   .hero-badge { border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(232, 121, 249, .2), 0 0 20px rgba(168, 85, 247, .12); }
   .hero-title-gradient { background: linear-gradient(100deg, #b25cff 5%, #ef8cff 52%, #ffd093 100%); background-clip: text; color: transparent; }
-  .hero-primary-button { background: linear-gradient(100deg, #a855f7 0%, #d946ef 52%, #f08bb5 100%); border: 1px solid rgba(248, 198, 255, .42); box-shadow: 0 10px 28px rgba(168, 85, 247, .34), inset 0 1px rgba(255, 255, 255, .28); }
+  .hero-primary-button { background: linear-gradient(100deg, #a855f7 0%, #d946ef 52%, #f08bb5 100%); color: #fff !important; border: 1px solid rgba(248, 198, 255, .42); box-shadow: 0 10px 28px rgba(168, 85, 247, .34), inset 0 1px rgba(255, 255, 255, .28); }
   .hero-primary-button:hover { background: linear-gradient(100deg, #b66cff 0%, #e05af1 52%, #f6a4c4 100%); transform: translateY(-1px); }
-  .hero-secondary-button { border-color: rgba(255, 255, 255, .22); background: rgba(10, 11, 18, .48); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .03); }
+  .hero-secondary-button { color: #fff !important; border-color: rgba(255, 255, 255, .22); background: rgba(10, 11, 18, .48); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .03); }
   .hero-secondary-button:hover { border-color: rgba(255, 255, 255, .48); background: rgba(255, 255, 255, .06); }
   .hero-assurance-row { max-width: 620px; }
   .hero-assurance-item { display: flex; align-items: center; gap: 10px; min-height: 42px; padding-right: 16px; border-right: 1px solid rgba(255, 255, 255, .14); line-height: 1.35; }
@@ -349,16 +349,16 @@ html[data-theme='light'] .brand-tagline { color: #0b0c14 !important; }
 .final-cta-section { position: relative; overflow: hidden; background: linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 55%, #f0f9ff 100%); border-top: 1px solid #d1fae5; }
 .final-cta-title { color: #0b1f2e; }
 .final-cta-sub { color: #334155; max-width: 32rem; }
-.final-cta-section .final-cta-primary { background: #0f766e; color: #ffffff; box-shadow: 0 10px 24px -12px rgba(15, 118, 110, .55); }
+.final-cta-section .final-cta-primary { background: #0f766e; color: #ffffff !important; box-shadow: 0 10px 24px -12px rgba(15, 118, 110, .55); }
 .final-cta-section .final-cta-primary:hover { background: #115e59; }
-.final-cta-section .final-cta-outline { background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; }
+.final-cta-section .final-cta-outline { background: #ffffff; color: #0f172a !important; border: 1px solid #cbd5e1; }
 .final-cta-section .final-cta-outline:hover { background: #f8fafc; border-color: #0f766e; color: #0f766e; }
 html[data-theme='dark'] .final-cta-section { background: linear-gradient(135deg, #0f1a3a 0%, #0c2a4a 50%, #14273f 100%); border-top-color: rgba(255, 255, 255, .08); }
 html[data-theme='dark'] .final-cta-title { color: #ffffff; }
 html[data-theme='dark'] .final-cta-sub { color: #a7f3d0; }
-html[data-theme='dark'] .final-cta-section .final-cta-primary { background: #ffffff; color: #0b3b5c; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .5); }
+html[data-theme='dark'] .final-cta-section .final-cta-primary { background: #ffffff; color: #0b3b5c !important; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .5); }
 html[data-theme='dark'] .final-cta-section .final-cta-primary:hover { background: #e2e8f0; }
-html[data-theme='dark'] .final-cta-section .final-cta-outline { background: transparent; color: #ffffff; border: 1px solid rgba(255, 255, 255, .35); }
+html[data-theme='dark'] .final-cta-section .final-cta-outline { background: transparent; color: #ffffff !important; border: 1px solid rgba(255, 255, 255, .35); }
 html[data-theme='dark'] .final-cta-section .final-cta-outline:hover { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .6); color: #ffffff; }
 .free-mock-glow { background: radial-gradient(circle at 18% 28%, rgba(20, 184, 166, .14), transparent 45%), radial-gradient(circle at 82% 72%, rgba(59, 130, 246, .10), transparent 45%); pointer-events: none; }
 .free-mock-kicker { background: #ffffff; color: #0f766e; border: 1px solid #99f6e4; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
@@ -446,6 +446,16 @@ html[data-theme='light'] [class~="bg-vibe-500"].text-white,
 html[data-theme='light'] [class~="bg-\[\#25D366\]"].text-white,
 html[data-theme='light'] .hero-icon-tile { color: #fff !important; }
 html[data-theme='light'] .bg-gradient-to-r.from-govt-500\/20.text-white { color: #0E7490 !important; }
+html[data-theme='light'] :is(
+  .bg-govt-600, .bg-govt-700, .bg-india-600, .bg-emerald-500, .bg-emerald-600,
+  .bg-amber-500, .bg-amber-600, .bg-red-600, .bg-rose-500, .bg-rose-600,
+  .bg-vibe-600, .bg-saffron-500, .bg-saffron-600, .bg-\[\#25D366\]
+).text-white,
+html[data-theme='light'] :is(
+  .bg-govt-600, .bg-govt-700, .bg-india-600, .bg-emerald-500, .bg-emerald-600,
+  .bg-amber-500, .bg-amber-600, .bg-red-600, .bg-rose-500, .bg-rose-600,
+  .bg-vibe-600, .bg-saffron-500, .bg-saffron-600, .bg-\[\#25D366\]
+) .text-white { color: #fff !important; }
 
 /* Bright accent text shades (tuned for dark surfaces) -> readable deep shades on light */
 html[data-theme='light'] .text-govt-200,
@@ -594,7 +604,7 @@ html[data-theme='light'] .hero-backdrop { background: radial-gradient(circle at 
 html[data-theme='light'] .hero-title-gradient { background: linear-gradient(100deg, var(--violet) 5%, var(--magenta) 52%, var(--amber) 100%) !important; -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important; }
 html[data-theme='light'] .hero-assurance-item { border-right-color: var(--border) !important; }
 html[data-theme='light'] .hero-feature-card { border-color: var(--border) !important; background: var(--surface) !important; box-shadow: 0 10px 24px rgba(0,0,0,.08), inset 0 1px rgba(255,255,255,.5) !important; }
-html[data-theme='light'] .hero-secondary-button { border-color: var(--border) !important; background: var(--surface-elevated) !important; }
+html[data-theme='light'] .hero-secondary-button { color: var(--text) !important; border-color: var(--border) !important; background: var(--surface-elevated) !important; }
 html[data-theme='light'] .hero-secondary-button:hover { border-color: var(--accent) !important; background: var(--muted-surface) !important; }
 html[data-theme='light'] .hero-icon-tile { border-color: var(--border) !important; }
 
@@ -673,12 +683,11 @@ html[data-theme='light'] .text-govt-200 { color: #0E7490 !important; }
 html[data-theme='light'] .text-govt-300 { color: #0E7490 !important; }
 html[data-theme='light'] .hover\:text-govt-300:hover { color: #0E7490 !important; }
 
-/* Student portal is a dark surface. Older pages still use navy-900 text,
-   which is nearly black and disappears. Light cards keep dark text. */
-.student-portal .text-navy-900 { color: #f8fafc; }
-.student-portal .text-navy-800 { color: #e2e8f0; }
-.student-portal .text-navy-700 { color: #cbd5e1; }
-.student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50) .text-navy-900,
+/* Student portal is a dark surface in dark theme. Older pages still use navy-900 text. */
+html[data-theme='dark'] .student-portal .text-navy-900 { color: #f8fafc; }
+html[data-theme='dark'] .student-portal .text-navy-800 { color: #e2e8f0; }
+html[data-theme='dark'] .student-portal .text-navy-700 { color: #cbd5e1; }
+html[data-theme='dark'] .student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50) .text-navy-900,
 .student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50).text-navy-900 { color: #0f172a; }
 .student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50) .text-navy-800,
 .student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50).text-navy-800 { color: #1e293b; }
@@ -718,6 +727,31 @@ html[data-theme='light'] .hover\:text-govt-300:hover { color: #0E7490 !important
 @keyframes orbDrift2 { from { transform: translate(0, 0); } to { transform: translate(-25px, 30px); } }
 .animate-orb-3 { animation: orbDrift3 18s ease-in-out infinite alternate; }
 @keyframes orbDrift3 { from { transform: translate(0, 0); } to { transform: translate(20px, -30px); } }
+
+@media (max-width: 767px) {
+  .student-portal main,
+  .workspace-surface main { min-width: 0; }
+  .student-portal main :where(div:has(> table)),
+  .workspace-surface main :where(div:has(> table)) {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .student-portal main .flex.justify-between,
+  .workspace-surface main .flex.justify-between,
+  .public-main .flex.justify-between {
+    flex-wrap: wrap;
+    row-gap: 0.75rem;
+  }
+  .student-portal main .flex.justify-end,
+  .workspace-surface main .flex.justify-end {
+    flex-wrap: wrap;
+  }
+  .student-portal main .flex.justify-end > :where(button, a),
+  .workspace-surface main .flex.justify-end > :where(button, a) {
+    flex: 1 1 8rem;
+  }
+}
 
 @layer utilities {
   .animate-gradient { background-size: 200% 200%; animation: gradientShift 6s ease infinite; }

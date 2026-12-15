@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useSubscriptionPlans } from '@/features/home/services/queries';
+import { useAuth } from '@/lib/auth';
 
 interface SubPlan {
   id: string;
@@ -37,6 +38,7 @@ function periodLabel(billing: string): string {
 
 export function PricingPage() {
   const { t } = useTranslation();
+  const { session } = useAuth();
   const { data: plans, isLoading } = useSubscriptionPlans();
   const activePlans = (plans && plans.length > 0 ? plans : FALLBACK_PLANS) as SubPlan[];
   const popularSlug = 'pro';
@@ -97,7 +99,7 @@ export function PricingPage() {
                       </li>
                     ))}
                   </ul>
-                  <Link to="/signup" className="mt-auto">
+                  <Link to={session ? '/subscription' : '/signup'} className="mt-auto">
                     <Button variant={isPopular ? 'primary' : 'outline'} fullWidth size="lg">
                       {isFree ? 'Start Free' : `Go ${plan.name}`}
                     </Button>

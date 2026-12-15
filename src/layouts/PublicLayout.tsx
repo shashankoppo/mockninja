@@ -7,6 +7,7 @@ import { BrandLogo } from '@/components/common/BrandLogo';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/common/ThemeSwitcher';
 import { usePublicSettings } from '@/lib/queries';
+import { homePathForRole, useAuth } from '@/lib/auth';
 
 const SOCIAL_ICON_MAP: Record<string, typeof Youtube> = {
   YouTube: Youtube,
@@ -21,6 +22,8 @@ type OpenMenu = 'more' | 'mobile' | null;
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const { session, profile } = useAuth();
+  const portalTo = homePathForRole(profile?.role);
   const { data: settings } = usePublicSettings();
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -122,8 +125,14 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <div className="header-actions flex items-center gap-1 sm:border-l sm:border-white/15 sm:pl-3">
               <ThemeSwitcher />
               <LanguageSwitcher className="hidden text-white/85 hover:bg-white/10 hover:text-white sm:inline-flex" />
-              <Link to="/login" className="tap-target hidden items-center rounded-lg px-3 py-2 text-sm font-medium text-white/90 transition-colors hover:bg-white/10 sm:inline-flex">{t('common.login')}</Link>
-              <Link to="/signup" className="tap-target hidden items-center gap-1.5 rounded-xl bg-govt-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-govt-500 sm:inline-flex">{t('common.signup')}</Link>
+              {session ? (
+                <Link to={portalTo} className="tap-target hidden items-center rounded-xl bg-govt-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-govt-500 sm:inline-flex">{t('nav.yourPortal')}</Link>
+              ) : (
+                <>
+                  <Link to="/login" className="tap-target hidden items-center rounded-lg px-3 py-2 text-sm font-medium text-white/90 transition-colors hover:bg-white/10 sm:inline-flex">{t('common.login')}</Link>
+                  <Link to="/signup" className="tap-target hidden items-center gap-1.5 rounded-xl bg-govt-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-govt-500 sm:inline-flex">{t('common.signup')}</Link>
+                </>
+              )}
             </div>
 
             <div ref={mobileRef} className="relative xl:hidden">
@@ -144,8 +153,14 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   ))}
                   <div className="mt-2 flex items-center gap-2 border-t border-white/10 px-1 pt-3 sm:hidden">
                     <LanguageSwitcher className="text-white/85 hover:bg-white/10 hover:text-white" />
-                    <Link to="/login" onClick={closeMenus} className="tap-target flex flex-1 items-center justify-center rounded-xl border border-white/15 text-sm font-semibold text-white transition-colors hover:bg-white/10">{t('common.login')}</Link>
-                    <Link to="/signup" onClick={closeMenus} className="tap-target flex flex-1 items-center justify-center rounded-xl bg-govt-600 text-sm font-semibold text-white transition-colors hover:bg-govt-500">{t('common.signup')}</Link>
+                    {session ? (
+                      <Link to={portalTo} onClick={closeMenus} className="tap-target flex flex-1 items-center justify-center rounded-xl bg-govt-600 text-sm font-semibold text-white transition-colors hover:bg-govt-500">{t('nav.yourPortal')}</Link>
+                    ) : (
+                      <>
+                        <Link to="/login" onClick={closeMenus} className="tap-target flex flex-1 items-center justify-center rounded-xl border border-white/15 text-sm font-semibold text-white transition-colors hover:bg-white/10">{t('common.login')}</Link>
+                        <Link to="/signup" onClick={closeMenus} className="tap-target flex flex-1 items-center justify-center rounded-xl bg-govt-600 text-sm font-semibold text-white transition-colors hover:bg-govt-500">{t('common.signup')}</Link>
+                      </>
+                    )}
                   </div>
                 </div>
               )}

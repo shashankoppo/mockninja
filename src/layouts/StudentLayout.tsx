@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Home, ClipboardList, Award, TrendingUp, Trophy, Calendar, NotebookPen,
-  Flame, BookOpen, Bookmark, History, User, LogOut, ChevronDown,
+  Flame, BookOpen, Bookmark, History, User, LogOut, ChevronDown, Globe,
   ShieldCheck, Bell, Menu, X, Target, BarChart3, Settings, CreditCard, Flag, Receipt,
   Layers,
 } from 'lucide-react';
@@ -260,13 +260,13 @@ export function ProfileMenu({ fullName, email, role, avatarUrl, onSignOut, home 
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="tap-target flex items-center gap-2 rounded-full py-1 pl-1 pr-2 text-navy-200 transition-colors hover:bg-white/10 hover:text-white"
+        className="flex min-h-11 items-center gap-1.5 rounded-full py-1 pl-1 pr-1.5 text-navy-200 transition-colors hover:bg-white/10 hover:text-white sm:gap-2 sm:pr-2"
       >
         <GradCapAvatar name={fullName || 'Student'} avatarUrl={avatarUrl} size="sm" />
         <span className="hidden max-w-28 truncate text-sm font-medium text-navy-200 xl:inline xl:max-w-36">
           {fullName || 'Student'}
         </span>
-        <ChevronDown className={cn('h-4 w-4 text-navy-400 transition-transform', open && 'rotate-180')} />
+        <ChevronDown className={cn('hidden h-4 w-4 text-navy-400 transition-transform sm:block', open && 'rotate-180')} />
       </button>
 
       {open && (
@@ -276,6 +276,14 @@ export function ProfileMenu({ fullName, email, role, avatarUrl, onSignOut, home 
             <p className="truncate text-xs text-navy-500">{email}</p>
           </div>
           <div className="p-2">
+            <Link
+              to="/"
+              onClick={() => setOpen(false)}
+              className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-navy-300 transition-colors hover:bg-white/5 hover:text-white"
+            >
+              <Globe className="h-4 w-4 text-navy-500" />
+              {t('nav.website')}
+            </Link>
             <Link
               to={home === 'admin' ? '/admin' : '/dashboard'}
               onClick={() => setOpen(false)}
@@ -428,7 +436,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <BrandLogo to="/dashboard" variant="workspace" className="max-w-[9.5rem] sm:max-w-none" />
+            <BrandLogo to="/dashboard" variant="workspace" className="max-w-[6.5rem] sm:max-w-[9.5rem] md:max-w-none" />
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
@@ -444,7 +452,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
               {notifOpen && <NotificationDropdown onClose={() => setNotifOpen(false)} />}
             </div>
 
-            <ThemeSwitcher />
+            <ThemeSwitcher className="hidden md:block" />
             <LanguageSwitcher className="hidden text-navy-300 hover:bg-white/10 hover:text-white lg:inline-flex" />
 
             {(profile || user) && (
@@ -488,6 +496,14 @@ export function StudentLayout({ children }: { children: ReactNode }) {
               </div>
             ))}
             <div className="border-t border-white/10 pt-3">
+              <NavLink
+                to="/"
+                onClick={handleNavClick}
+                className="group mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-300 transition-colors hover:bg-white/5 hover:text-white"
+              >
+                <Globe className="h-5 w-5 text-navy-500 group-hover:text-govt-300" />
+                {t('nav.website')}
+              </NavLink>
               <NavLink
                 to="/settings"
                 onClick={handleNavClick}
@@ -538,7 +554,18 @@ export function StudentLayout({ children }: { children: ReactNode }) {
                     </div>
                   </div>
                 ))}
+                <div className="space-y-2 border-t border-white/10 px-3 pt-3">
+                  <ThemeSwitcher />
+                  <LanguageSwitcher className="text-navy-300 hover:bg-white/10 hover:text-white" />
+                </div>
                 <div className="border-t border-white/10 pt-3">
+                  <NavLink
+                    to="/"
+                    className="group mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-300 transition-colors hover:bg-white/5 hover:text-white"
+                  >
+                    <Globe className="h-5 w-5 text-navy-500 group-hover:text-govt-300" />
+                    {t('nav.website')}
+                  </NavLink>
                   <NavLink
                     to="/settings"
                     className={cn(
@@ -564,7 +591,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
 
       {/* Mobile bottom nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#11121c]/95 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-12px_30px_-24px_rgba(0,0,0,.8)] backdrop-blur-lg md:hidden">
-        <div className="flex items-stretch justify-around">
+        <div className="mx-auto flex max-w-lg items-stretch justify-around">
           {mobileNavItems.map((tab) => {
             const active = isNavActive(location.pathname, tab.to);
             const Icon = tab.icon;
@@ -573,7 +600,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
                 key={tab.to}
                 to={tab.to}
                 className={cn(
-                  'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[10px] font-semibold leading-tight transition-colors',
+                  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-semibold leading-tight transition-colors',
                   active ? 'text-white' : 'text-navy-400',
                 )}
               >

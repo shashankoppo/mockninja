@@ -192,7 +192,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-white/10 bg-[#101117]/95 pt-1.5 shadow-[12px_0_30px_-28px_rgba(0,0,0,.8)] backdrop-blur md:flex">
         <BrandLogo to="/admin" variant="admin" className="h-16 border-b border-white/10 px-4" />
         {navList}
-        <div className="border-t border-white/10 p-3">
+        <div className="space-y-1 border-t border-white/10 p-3">
+          <Link to="/" className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-navy-300 transition-colors hover:bg-white/5 hover:text-white">
+            <Globe className="h-5 w-5 text-navy-500" />
+            {t('nav.website')}
+          </Link>
           <LanguageSwitcher className="w-full justify-start text-navy-300 hover:bg-white/10 hover:text-white" />
         </div>
       </aside>
@@ -211,7 +215,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <div className="flex-1 overflow-y-auto bg-navy-900">
               {renderNavGroups(true)}
             </div>
-            <div className="border-t border-white/10 p-3">
+            <div className="space-y-2 border-t border-white/10 p-3">
+              <Link to="/" onClick={() => setMobileOpen(false)} className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-navy-200 transition-colors hover:bg-white/10 hover:text-white">
+                <Globe className="h-5 w-5" />
+                {t('nav.website')}
+              </Link>
+              <ThemeSwitcher />
               <LanguageSwitcher className="w-full justify-start text-navy-300 hover:bg-white/10 hover:text-white" />
             </div>
           </aside>
@@ -244,8 +253,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 </span>
               )}
             </Link>
-            <ThemeSwitcher />
-            <Link to="/dashboard" className="hidden text-sm font-semibold text-govt-300 transition-colors hover:text-white sm:inline">
+            <ThemeSwitcher className="hidden md:block" />
+            <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-navy-200 transition-colors hover:bg-white/10 hover:text-white">
+              <Globe className="h-4 w-4" />
+              <span className="hidden lg:inline">{t('nav.website')}</span>
+            </Link>
+            <Link to="/dashboard" className="hidden text-sm font-semibold text-govt-300 transition-colors hover:text-white md:inline">
               Student portal
             </Link>
             {(profile || user) && (

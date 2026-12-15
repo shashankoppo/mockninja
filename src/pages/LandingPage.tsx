@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/lib/auth';
+import { homePathForRole, useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
 import { PaletteSymbol } from '@/components/exam/PaletteSymbol';
@@ -73,7 +73,8 @@ const reattemptModes = [
 
 export function LandingPage() {
   const { t } = useTranslation();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
+  const portalTo = homePathForRole(profile?.role);
   const { data: homeContent } = useHomepageContent();
 
   const { data: testimonials } = useQuery({
@@ -150,7 +151,7 @@ export function LandingPage() {
               </h1>
               <p className="mt-6 max-w-[590px] text-base leading-7 text-navy-200 sm:text-lg">{hero?.subtitle ?? t('landing.heroSubtitle')}</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link to={session ? '/mocks' : '/signup'}>
+                <Link to={session ? portalTo : '/signup'}>
                   <Button size="lg" variant="primary" className="hero-primary-button w-full sm:w-auto">
                     <TrendingUp className="h-5 w-5" />
                     {hero?.ctaPrimary ?? t('landing.heroPrimary')}
@@ -176,7 +177,7 @@ export function LandingPage() {
               {[
                 { title: 'Mock Tests', desc: 'Full-length · Topic-wise · Sectional', icon: FileText, tone: 'hero-card-violet', to: '/mock-tests' },
                 { title: 'Chapter Practice', desc: 'Concept-wise · MCQs · Detailed solutions', icon: TrendingUp, tone: 'hero-card-mint', to: '/chapters' },
-                { title: 'PYQs & DPP', desc: 'Previous years · Daily practice', icon: Lightbulb, tone: 'hero-card-amber', to: '/signup' },
+                { title: 'PYQs & DPP', desc: 'Previous years · Daily practice', icon: Lightbulb, tone: 'hero-card-amber', to: '/previous-year-papers' },
                 { title: 'AI Doubt Solver', desc: 'Instant solutions · Clear explanations', icon: BrainCircuit, tone: 'hero-card-pink', to: '/focus' },
               ].map(({ title, desc, icon: Icon, tone, to }, index) => (
                 <Link key={title} to={to} className={`hero-feature-card hero-feature-card-${index} flex w-full items-center gap-4 overflow-hidden rounded-[24px] border p-4 text-white shadow-2xl backdrop-blur-xl transition-[filter,transform] hover:brightness-110 sm:gap-5 sm:p-5`}>
@@ -381,7 +382,7 @@ export function LandingPage() {
                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-400" /> Track your streak and progress</li>
                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-400" /> Mistakes linked to revision vault</li>
               </ul>
-              <Link to="/signup" className="mt-6 inline-block">
+              <Link to={session ? '/dpp' : '/signup'} className="mt-6 inline-block">
                 <Button variant="primary">Start today's DPP <ChevronRight className="h-4 w-4" /></Button>
               </Link>
             </div>
@@ -423,7 +424,7 @@ export function LandingPage() {
                   <p className="text-sm text-govt-300">10 questions · 20 min · from your weak chapters</p>
                 </div>
               </div>
-              <Link to="/signup" className="mt-4 block">
+              <Link to={session ? '/dashboard' : '/signup'} className="mt-4 block">
                 <Button variant="primary" fullWidth>Get your daily mock <ChevronRight className="h-4 w-4" /></Button>
               </Link>
             </CardContent>
@@ -464,7 +465,7 @@ export function LandingPage() {
             })}
           </div>
           <div className="mt-6 text-center">
-            <Link to="/signup">
+            <Link to={session ? '/analytics' : '/signup'}>
               <Button variant="outline">See your real analytics <ChevronRight className="h-4 w-4" /></Button>
             </Link>
           </div>
@@ -509,7 +510,7 @@ export function LandingPage() {
               <Badge variant="info" className="mb-3"><Calendar className="h-3 w-3" /> Personalized</Badge>
               <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Personalized Study Plan</h2>
               <p className="mt-3 text-navy-300">Recommended chapters, daily goals, and next tests — all driven by your real performance data. No fabricated suggestions.</p>
-              <Link to="/signup" className="mt-6 inline-block">
+              <Link to={session ? '/study-plan' : '/signup'} className="mt-6 inline-block">
                 <Button variant="primary">Get your study plan <ChevronRight className="h-4 w-4" /></Button>
               </Link>
             </div>
@@ -555,7 +556,7 @@ export function LandingPage() {
               ))}
             </div>
           </div>
-          <Link to="/signup" className="mt-6 inline-block">
+          <Link to={session ? '/mastery' : '/signup'} className="mt-6 inline-block">
             <Button variant="outline">Track your mastery <ChevronRight className="h-4 w-4" /></Button>
           </Link>
         </div>
@@ -574,7 +575,7 @@ export function LandingPage() {
               <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
                 <p className="text-xs font-medium text-amber-300">Disclaimer: Mock Ninja rankings, not official NTA ranks. Ranks are based on opted-in students only.</p>
               </div>
-              <Link to="/signup" className="mt-6 inline-block">
+              <Link to={session ? '/leaderboard' : '/signup'} className="mt-6 inline-block">
                 <Button variant="primary">Join the leaderboard <ChevronRight className="h-4 w-4" /></Button>
               </Link>
             </div>
@@ -887,16 +888,26 @@ export function LandingPage() {
                 Start Free Mock Test <ChevronRight className="h-5 w-5" />
               </Button>
             </Link>
-            <Link to="/signup">
-              <Button size="lg" variant="outline" className="final-cta-outline">
-                {t('common.signup')}
-              </Button>
-            </Link>
-            <Link to="/login">
-              <Button size="lg" variant="outline" className="border-white/30 bg-transparent text-white hover:bg-white/10">
-                {t('common.login')}
-              </Button>
-            </Link>
+            {session ? (
+              <Link to={portalTo}>
+                <Button size="lg" variant="outline" className="final-cta-outline">
+                  {t('nav.yourPortal')}
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/signup">
+                  <Button size="lg" variant="outline" className="final-cta-outline">
+                    {t('common.signup')}
+                  </Button>
+                </Link>
+                <Link to="/login">
+                  <Button size="lg" variant="outline" className="border-white/30 bg-transparent text-white hover:bg-white/10">
+                    {t('common.login')}
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </section>
