@@ -11,7 +11,7 @@ interface BrandLogoProps {
 }
 
 const baseStyles = {
-  public: { text: 'text-xl sm:text-2xl', icon: 'h-12 w-12 sm:h-14 sm:w-14', tagline: 'text-[8px] tracking-[0.16em] sm:text-[9px]' },
+  public: { text: 'text-base sm:text-2xl', icon: 'h-9 w-9 sm:h-14 sm:w-14', tagline: 'hidden text-[8px] tracking-[0.16em] sm:block sm:text-[9px]' },
   workspace: { text: 'text-base sm:text-2xl', icon: 'h-9 w-9 sm:h-12 sm:w-12', tagline: 'hidden text-[9px] tracking-[0.16em] sm:block' },
   admin: { text: 'text-lg', icon: 'h-10 w-10', tagline: 'text-[7px] tracking-[0.12em]' },
 } as const;

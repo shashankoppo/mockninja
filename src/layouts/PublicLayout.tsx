@@ -93,8 +93,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-[#101117] surface-mesh">
       <AnnouncementBar />
-      <header className="public-header sticky top-0 z-30 mx-3 mt-3 rounded-2xl border text-white shadow-lg backdrop-blur-xl sm:mx-4 sm:mt-4 xl:mx-5">
-        <div className="container-app flex h-16 items-center justify-between gap-3">
+      <header className="public-header sticky top-0 z-30 mx-2 mt-2 rounded-2xl border text-white shadow-lg backdrop-blur-xl sm:mx-4 sm:mt-4 xl:mx-5">
+        <div className="container-app flex h-16 items-center justify-between gap-2 !px-2.5 sm:gap-3 sm:!px-6">
           <BrandLogo to="/" variant="public" />
           <nav aria-label="Main" className="flex min-w-0 items-center gap-1 sm:gap-2">
             <div className="hidden items-center gap-0.5 xl:flex">
