@@ -40,6 +40,44 @@ GRANT ALL ON SCHEMA auth TO supabase_auth_admin;
 GRANT CREATE ON DATABASE postgres TO supabase_auth_admin;
 ALTER ROLE supabase_auth_admin SET search_path TO auth, public;
 
+-- GoTrue replaces auth.uid() on boot. That fails unless it owns the
+-- function the database image already created.
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'auth'
+  LOOP
+    EXECUTE format('ALTER FUNCTION auth.%I(%s) OWNER TO supabase_auth_admin', r.proname, r.args);
+  END LOOP;
+
+  FOR r IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'auth' AND c.relkind = 'r'
+  LOOP
+    EXECUTE format('ALTER TABLE auth.%I OWNER TO supabase_auth_admin', r.relname);
+  END LOOP;
+
+  FOR r IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'auth' AND c.relkind = 'S'
+  LOOP
+    EXECUTE format('ALTER SEQUENCE auth.%I OWNER TO supabase_auth_admin', r.relname);
+  END LOOP;
+
+  FOR r IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'auth' AND c.relkind = 'v'
+  LOOP
+    EXECUTE format('ALTER VIEW auth.%I OWNER TO supabase_auth_admin', r.relname);
+  END LOOP;
+
+  FOR r IN
+    SELECT t.typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE n.nspname = 'auth' AND t.typtype = 'e'
+  LOOP
+    EXECUTE format('ALTER TYPE auth.%I OWNER TO supabase_auth_admin', r.typname);
+  END LOOP;
+END $$;
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE SCHEMA IF NOT EXISTS pgbouncer AUTHORIZATION postgres;

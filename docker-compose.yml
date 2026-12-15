@@ -459,18 +459,17 @@ services:
       - ./selfhost/volumes/db/pooler.sql:/docker-entrypoint-initdb.d/migrations/99-pooler.sql:Z
       - db-config:/etc/postgresql-custom
     healthcheck:
+      # Auth must not start until role repair finishes. pg_isready alone
+      # goes green while auth.uid() is still owned by the wrong role.
       test:
         [
-        "CMD",
-        "pg_isready",
-        "-U",
-        "postgres",
-        "-h",
-        "localhost"
+          "CMD-SHELL",
+          "pg_isready -U postgres -h localhost && test -f /tmp/mockninja-db-ready"
         ]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
+      start_period: 20s
     environment:
       POSTGRES_HOST: /var/run/postgresql
       PGPORT: ${POSTGRES_PORT:-5432}

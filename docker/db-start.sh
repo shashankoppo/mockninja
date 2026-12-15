@@ -29,6 +29,7 @@ if [ -n "${POSTGRES_PASSWORD:-}" ]; then
   export PGPASSWORD="$POSTGRES_PASSWORD"
   if psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 -v pass="$POSTGRES_PASSWORD" -f /db-repair.sql; then
     echo "database roles repaired"
+    touch /tmp/mockninja-db-ready
   else
     echo "database role repair failed"
   fi
