@@ -175,7 +175,7 @@ export function LoginPage() {
                 {mfaPending ? (
                   <form onSubmit={handleMfaVerify} className="space-y-4">
                     {error && (
-                      <div className="flex items-start gap-2 rounded-lg border border-error/20 bg-error/5 p-3 text-sm text-error">
+                      <div className="flex items-start gap-2 rounded-lg border border-red-400/50 bg-red-500/15 p-3 text-sm text-red-100">
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                         <span>{error}</span>
                       </div>
@@ -227,7 +227,7 @@ export function LoginPage() {
                 ) : (
                   <form onSubmit={handleSubmit} className="space-y-4">
                     {error && (
-                      <div className="flex items-start gap-2 rounded-lg border border-error/20 bg-error/5 p-3 text-sm text-error">
+                      <div className="flex items-start gap-2 rounded-lg border border-red-400/50 bg-red-500/15 p-3 text-sm text-red-100">
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                         <span>{error}</span>
                       </div>

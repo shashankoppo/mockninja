@@ -27,14 +27,11 @@ done
 
 if [ -n "${POSTGRES_PASSWORD:-}" ]; then
   export PGPASSWORD="$POSTGRES_PASSWORD"
-  psql -U postgres -h 127.0.0.1 -d postgres -v pass="$POSTGRES_PASSWORD" <<'SQL' || true
-ALTER USER authenticator WITH PASSWORD :'pass';
-ALTER USER pgbouncer WITH PASSWORD :'pass';
-ALTER USER supabase_auth_admin WITH PASSWORD :'pass';
-ALTER USER supabase_functions_admin WITH PASSWORD :'pass';
-ALTER USER supabase_storage_admin WITH PASSWORD :'pass';
-ALTER USER supabase_admin WITH PASSWORD :'pass';
-SQL
+  if psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 -v pass="$POSTGRES_PASSWORD" -f /db-repair.sql; then
+    echo "database roles repaired"
+  else
+    echo "database role repair failed"
+  fi
   exists=$(psql -U postgres -h 127.0.0.1 -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '_supabase'" || true)
   exists=$(printf '%s' "$exists" | tr -d '[:space:]')
   if [ "$exists" != "1" ]; then

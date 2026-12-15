@@ -1,6 +1,7 @@
 # Coolify builds on Linux. Shell entrypoints and compose files must stay LF;
 # CRLF makes the Envoy container exit with "not found" on Ubuntu/Debian.
 *.sh text eol=lf
+docker/*.sql text eol=lf
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf
 *.yml text eol=lf
