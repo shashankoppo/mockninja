@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
+import { setAppLanguage } from '@/i18n';
 import { GradCapAvatar } from '@/components/common/GradCapAvatar';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 
@@ -689,14 +690,14 @@ export function SettingsPage() {
           <CardContent>
             <div className="flex gap-2">
               <button
-                onClick={() => i18n.changeLanguage('en')}
+                onClick={() => { void setAppLanguage('en'); }}
                 className={cn(
                   'rounded-lg px-4 py-2 text-sm font-medium',
                   i18n.language === 'en' ? 'bg-govt-500/20 text-white' : 'bg-white/5 text-navy-400 border border-white/10',
                 )}
               >English</button>
               <button
-                onClick={() => i18n.changeLanguage('hi')}
+                onClick={() => { void setAppLanguage('hi'); }}
                 className={cn(
                   'rounded-lg px-4 py-2 text-sm font-medium',
                   i18n.language === 'hi' ? 'bg-govt-500/20 text-white' : 'bg-white/5 text-navy-400 border border-white/10',

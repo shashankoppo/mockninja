@@ -24,7 +24,6 @@ export default defineConfig({
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
           'supabase': ['@supabase/supabase-js'],
           'katex': ['katex'],
-          'icons': ['lucide-react'],
           'query': ['@tanstack/react-query'],
           'i18n': ['i18next', 'react-i18next', 'i18next-browser-languagedetector'],
         },

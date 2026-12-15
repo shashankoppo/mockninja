@@ -104,11 +104,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const { data: openInquiries } = useQuery({
     queryKey: ['admin-open-inquiries-badge'],
     queryFn: async () => {
-      const { count } = await supabase
+      const result = await supabase
         .from('support_inquiries')
         .select('*', { count: 'exact', head: true })
         .eq('status', 'OPEN');
-      return count ?? 0;
+      if (result.error) throw new Error(result.error.message);
+      return result.count ?? 0;
     },
     refetchInterval: 60_000,
   });

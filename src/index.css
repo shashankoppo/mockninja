@@ -227,36 +227,36 @@ body, button, input, textarea, select { transition: background-color .2s ease, b
   .landing-page details:hover { border-color: rgb(6 182 212 / .35) !important; background-color: rgb(255 255 255 / .05) !important; transform: translateY(-1px); }
   .workspace-surface { background-image: radial-gradient(circle at 92% 0%, rgb(6 182 212 / .09), transparent 28rem), radial-gradient(circle at 8% 18%, rgb(139 92 246 / .09), transparent 24rem); }
   .workspace-surface main { animation: fadeIn .35s ease-out; }
-  .workspace-surface .bg-white { background-color: rgb(255 255 255 / .06) !important; }
-  .workspace-surface .bg-gray-50, .workspace-surface .bg-gray-100, .workspace-surface .bg-navy-50, .workspace-surface .bg-navy-100 { background-color: rgb(255 255 255 / .045) !important; }
-  .workspace-surface .border-gray-200, .workspace-surface .border-navy-200, .workspace-surface .border-navy-200\/80 { border-color: rgb(255 255 255 / .11) !important; }
-  /* Light-theme chips (amber-50, emerald-50) sit on this dark console and
-     hide their labels. Keep the tint, drop the paper background. */
-  .workspace-surface [class*="bg-amber-50"] { background-color: rgb(245 158 11 / .14) !important; }
-  .workspace-surface [class*="bg-emerald-50"] { background-color: rgb(16 185 129 / .14) !important; }
-  .workspace-surface [class*="bg-red-50"] { background-color: rgb(244 63 94 / .14) !important; }
-  .workspace-surface [class*="bg-govt-50"] { background-color: rgb(6 182 212 / .12) !important; }
-  .workspace-surface [class*="bg-india-50"] { background-color: rgb(16 185 129 / .12) !important; }
-  .workspace-surface [class*="bg-saffron-50"] { background-color: rgb(249 115 22 / .14) !important; }
-  .workspace-surface [class*="bg-amber-100"] { background-color: rgb(245 158 11 / .18) !important; }
-  .workspace-surface [class*="bg-emerald-100"] { background-color: rgb(16 185 129 / .18) !important; }
-  .workspace-surface [class*="text-amber-700"],
-  .workspace-surface [class*="text-amber-600"] { color: #fde68a !important; }
-  .workspace-surface [class*="text-emerald-700"],
-  .workspace-surface [class*="text-emerald-600"] { color: #a7f3d0 !important; }
-  .workspace-surface [class*="text-red-700"],
-  .workspace-surface [class*="text-red-600"] { color: #fecdd3 !important; }
-  .workspace-surface [class*="text-govt-700"],
-  .workspace-surface [class*="text-govt-600"] { color: #a5f3fc !important; }
-  .workspace-surface [class*="border-amber-200"],
-  .workspace-surface [class*="border-amber-300"] { border-color: rgb(251 191 36 / .45) !important; }
-  .workspace-surface [class*="border-emerald-200"] { border-color: rgb(52 211 153 / .4) !important; }
-  .workspace-surface [class*="border-red-200"] { border-color: rgb(251 113 133 / .4) !important; }
-  .workspace-surface .text-navy-900 { color: #f5f3fa !important; }
-  .workspace-surface .text-navy-800, .workspace-surface .text-navy-700 { color: #e2e8f0 !important; }
-  .workspace-surface .text-navy-600 { color: #cbd5e1 !important; }
-  .workspace-surface .text-navy-500, .workspace-surface .text-navy-400 { color: #94a3b8 !important; }
-  .workspace-surface .text-navy-300 { color: #cbd5e1 !important; }
+  /* Dark console only. Light theme keeps the real navy scale, so a pale
+     chip is never paired with text that was forced to white. */
+  html[data-theme='dark'] .workspace-surface .bg-white { background-color: rgb(255 255 255 / .06) !important; }
+  html[data-theme='dark'] .workspace-surface .bg-gray-50, html[data-theme='dark'] .workspace-surface .bg-gray-100, html[data-theme='dark'] .workspace-surface .bg-navy-50, html[data-theme='dark'] .workspace-surface .bg-navy-100 { background-color: rgb(255 255 255 / .045) !important; }
+  html[data-theme='dark'] .workspace-surface .border-gray-200, html[data-theme='dark'] .workspace-surface .border-navy-200, html[data-theme='dark'] .workspace-surface .border-navy-200\/80 { border-color: rgb(255 255 255 / .11) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="bg-amber-50"] { background-color: rgb(245 158 11 / .14) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="bg-emerald-50"] { background-color: rgb(16 185 129 / .14) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="bg-red-50"] { background-color: rgb(244 63 94 / .14) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="bg-govt-50"] { background-color: rgb(6 182 212 / .12) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="bg-india-50"] { background-color: rgb(16 185 129 / .12) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="bg-saffron-50"] { background-color: rgb(249 115 22 / .14) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="bg-amber-100"] { background-color: rgb(245 158 11 / .18) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="bg-emerald-100"] { background-color: rgb(16 185 129 / .18) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="text-amber-700"],
+  html[data-theme='dark'] .workspace-surface [class*="text-amber-600"] { color: #fde68a !important; }
+  html[data-theme='dark'] .workspace-surface [class*="text-emerald-700"],
+  html[data-theme='dark'] .workspace-surface [class*="text-emerald-600"] { color: #a7f3d0 !important; }
+  html[data-theme='dark'] .workspace-surface [class*="text-red-700"],
+  html[data-theme='dark'] .workspace-surface [class*="text-red-600"] { color: #fecdd3 !important; }
+  html[data-theme='dark'] .workspace-surface [class*="text-govt-700"],
+  html[data-theme='dark'] .workspace-surface [class*="text-govt-600"] { color: #a5f3fc !important; }
+  html[data-theme='dark'] .workspace-surface [class*="border-amber-200"],
+  html[data-theme='dark'] .workspace-surface [class*="border-amber-300"] { border-color: rgb(251 191 36 / .45) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="border-emerald-200"] { border-color: rgb(52 211 153 / .4) !important; }
+  html[data-theme='dark'] .workspace-surface [class*="border-red-200"] { border-color: rgb(251 113 133 / .4) !important; }
+  html[data-theme='dark'] .workspace-surface .text-navy-900 { color: #f5f3fa !important; }
+  html[data-theme='dark'] .workspace-surface .text-navy-800, html[data-theme='dark'] .workspace-surface .text-navy-700 { color: #e2e8f0 !important; }
+  html[data-theme='dark'] .workspace-surface .text-navy-600 { color: #cbd5e1 !important; }
+  html[data-theme='dark'] .workspace-surface .text-navy-500, html[data-theme='dark'] .workspace-surface .text-navy-400 { color: #94a3b8 !important; }
+  html[data-theme='dark'] .workspace-surface .text-navy-300 { color: #cbd5e1 !important; }
   .workspace-surface input, .workspace-surface textarea, .workspace-surface select { border-color: rgb(255 255 255 / .14); background-color: rgb(255 255 255 / .06); color: #f8fafc; }
   .workspace-surface select option { background: #171827; color: #f8fafc; }
   .workspace-surface .shadow-card { box-shadow: 0 18px 42px rgb(0 0 0 / .2); }

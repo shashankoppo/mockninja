@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Globe } from 'lucide-react';
+import { setAppLanguage } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 export function LanguageSwitcher({ className }: { className?: string }) {
@@ -8,7 +9,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
 
   const toggle = () => {
     const next = current === 'en' ? 'hi' : 'en';
-    void i18n.changeLanguage(next);
+    void setAppLanguage(next);
   };
 
   return (

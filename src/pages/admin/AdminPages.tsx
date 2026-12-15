@@ -20,6 +20,7 @@ import {
   Loader2, Upload,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { requireCount } from '@/lib/count';
 import { PaymentGatewayCard } from '@/components/admin/PaymentGatewayCard';
 
 /* ──────────────────────────── Exam Settings ──────────────────────────── */
@@ -1153,7 +1154,10 @@ export function AdminSettingsPage() {
         supabase.from('profiles').select('*', { count: 'exact', head: true }),
         supabase.from('chapters').select('*', { count: 'exact', head: true }),
       ]);
-      return { profiles: profiles.count ?? 0, chapters: chapters.count ?? 0 };
+      return {
+        profiles: requireCount(profiles, 'profiles'),
+        chapters: requireCount(chapters, 'chapters'),
+      };
     },
   });
 

@@ -7,6 +7,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
+import { requireCount } from '@/lib/count';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 
 interface ReportStats {
   totalAttempts: number;
@@ -23,7 +26,7 @@ interface ReportStats {
 export function AdminReportsPage() {
   const { t } = useTranslation();
 
-  const { data: stats, isLoading } = useQuery<ReportStats>({
+  const { data: stats, isLoading, isError, error, refetch } = useQuery<ReportStats>({
     queryKey: ['admin-reports'],
     queryFn: async () => {
       const [attempts, students, questions, publishedQ] = await Promise.all([
@@ -33,6 +36,7 @@ export function AdminReportsPage() {
         supabase.from('questions').select('*', { count: 'exact', head: true }).eq('review_status', 'PUBLISHED'),
       ]);
 
+      if (attempts.error) throw new Error(attempts.error.message);
       const attemptData = attempts.data || [];
       const mockIds = [...new Set(attemptData.map((a) => a.mock_test_id))];
       const userIds = [...new Set(attemptData.map((a) => a.user_id))];
@@ -45,6 +49,8 @@ export function AdminReportsPage() {
           ? supabase.from('profiles').select('id, full_name').in('id', userIds)
           : Promise.resolve({ data: [], error: null }),
       ]);
+      if (mocks.error) throw new Error(mocks.error.message);
+      if (profiles.error) throw new Error(profiles.error.message);
 
       const mockMap = new Map((mocks.data || []).map((m: { id: string; title: string; total_marks: number }) => [m.id, m]));
       const profileMap = new Map((profiles.data || []).map((p: { id: string; full_name: string | null }) => [p.id, p]));
@@ -71,10 +77,11 @@ export function AdminReportsPage() {
         : 0;
 
       // Difficulty breakdown
-      const { data: diffData } = await supabase
+      const { data: diffData, error: diffError } = await supabase
         .from('questions')
         .select('difficulty')
         .eq('review_status', 'PUBLISHED');
+      if (diffError) throw new Error(diffError.message);
 
       const diffCounts: Record<string, number> = {};
       for (const q of diffData || []) {
@@ -83,10 +90,11 @@ export function AdminReportsPage() {
       const difficultyBreakdown = Object.entries(diffCounts).map(([difficulty, count]) => ({ difficulty, count }));
 
       // Subject performance from responses
-      const { data: respData } = await supabase
+      const { data: respData, error: respError } = await supabase
         .from('responses')
         .select('is_correct, awarded_marks, question:question_id ( chapter:chapter_id ( subject:subject_id ( name ) ) )')
         .eq('is_correct', 'not.null');
+      if (respError) throw new Error(respError.message);
 
       const subjStats: Record<string, { total: number; correct: number; marks: number }> = {};
       for (const r of respData || []) {
@@ -105,11 +113,12 @@ export function AdminReportsPage() {
       // Daily attempts (last 7 days)
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-      const { data: recentAtt } = await supabase
+      const { data: recentAtt, error: recentError } = await supabase
         .from('attempts')
         .select('submitted_at')
         .eq('status', 'SUBMITTED')
         .gte('submitted_at', sevenDaysAgo.toISOString());
+      if (recentError) throw new Error(recentError.message);
 
       const dayCounts: Record<string, number> = {};
       for (const a of recentAtt || []) {
@@ -122,10 +131,10 @@ export function AdminReportsPage() {
         .sort((a, b) => a.date.localeCompare(b.date));
 
       return {
-        totalAttempts: attempts.count ?? 0,
-        totalStudents: students.count ?? 0,
-        totalQuestions: questions.count ?? 0,
-        publishedQuestions: publishedQ.count ?? 0,
+        totalAttempts: requireCount(attempts, 'attempts'),
+        totalStudents: requireCount(students, 'students'),
+        totalQuestions: requireCount(questions, 'questions'),
+        publishedQuestions: requireCount(publishedQ, 'published questions'),
         avgScore: Math.round(avgScore),
         recentAttempts,
         difficultyBreakdown,
@@ -153,6 +162,12 @@ export function AdminReportsPage() {
             <Skeleton className="h-64 w-full" />
             <Skeleton className="h-48 w-full" />
           </div>
+        ) : isError ? (
+          <ErrorState
+            title="Couldn't load reports"
+            description={error instanceof Error ? error.message : 'These numbers stay blank when the query fails.'}
+            action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>}
+          />
         ) : (
           <>
             {/* Summary stats */}

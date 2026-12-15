@@ -176,7 +176,7 @@ export function OnboardingPage() {
     'w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white transition-[color,background-color,border-color,box-shadow] duration-300 focus:border-govt-400/60 focus:outline-none focus:ring-2 focus:ring-govt-400/30 focus:bg-white/[0.08] hover:border-white/25 cursor-pointer appearance-none';
 
   if (finished) {
-    return <SuccessScreen fullName={fullName} t={t} navigate={navigate} />;
+    return <SuccessScreen fullName={fullName} t={t} navigate={navigate} homePath={profile?.role === 'ADMIN' ? '/admin' : '/dashboard'} />;
   }
 
   return (
@@ -452,7 +452,7 @@ function SkipButton({ onClick, loading, text }: { onClick: () => void; loading: 
   );
 }
 
-function SuccessScreen({ fullName, t, navigate }: { fullName: string; t: (k: string) => string; navigate: (path: string, opts?: { replace?: boolean }) => void }) {
+function SuccessScreen({ fullName, t, navigate, homePath }: { fullName: string; t: (k: string) => string; navigate: (path: string, opts?: { replace?: boolean }) => void; homePath: string }) {
   const firstName = fullName.trim().split(' ')[0] || 'there';
   return (
     <div className="auth-page relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4">
@@ -473,7 +473,7 @@ function SuccessScreen({ fullName, t, navigate }: { fullName: string; t: (k: str
           </div>
         </div>
 
-        <Button variant="primary" onClick={() => navigate(profile?.role === 'ADMIN' ? '/admin' : '/dashboard', { replace: true })}>
+        <Button variant="primary" onClick={() => navigate(homePath, { replace: true })}>
           {t('onboarding.goToDashboard')}
           <ChevronRight className="h-4 w-4" />
         </Button>

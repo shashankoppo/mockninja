@@ -4,6 +4,7 @@ import { GraduationCap, Clock, Award, ListChecks, ChevronRight, ChevronLeft, Che
 import { PaletteSymbol } from '@/components/exam/PaletteSymbol';
 import { QUESTION_STATES, STATE_ORDER, toPaletteStatus } from '@/exam/questionStates';
 import { cn } from '@/lib/utils';
+import { setAppLanguage } from '@/i18n';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import type { ExamData } from '@/lib/exam-api';
 
@@ -52,7 +53,7 @@ export function PreStartFlow({ examData, candidateName, onStart }: PreStartFlowP
         <div className="flex items-center gap-3">
           <select
             value={i18n.language}
-            onChange={(e) => i18n.changeLanguage(e.target.value)}
+            onChange={(e) => { void setAppLanguage(e.target.value); }}
             className="rounded-md border border-navy-200 bg-white px-2 py-1 text-xs text-navy-700 focus:outline-none"
           >
             <option value="en">English</option>

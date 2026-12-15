@@ -17,6 +17,8 @@ import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
+import { requireCount } from '@/lib/count';
+import { ErrorState } from '@/components/common/ErrorState';
 
 interface StatCounts {
   questions: number;
@@ -42,7 +44,7 @@ export function AdminDashboardPage() {
   const queryClient = useQueryClient();
   const [savingMaintenance, setSavingMaintenance] = useState(false);
 
-  const { data: stats, isLoading } = useQuery<StatCounts>({
+  const { data: stats, isLoading, isError, error, refetch } = useQuery<StatCounts>({
     queryKey: ['admin-stats-v2'],
     queryFn: async () => {
       const [questions, publishedMocks, students, attempts, openInquiries, todaySubmissions] = await Promise.all([
@@ -55,12 +57,12 @@ export function AdminDashboardPage() {
       ]);
 
       return {
-        questions: questions.count ?? 0,
-        publishedMocks: publishedMocks.count ?? 0,
-        students: students.count ?? 0,
-        attempts: attempts.count ?? 0,
-        openInquiries: openInquiries.count ?? 0,
-        submittedToday: todaySubmissions.count ?? 0,
+        questions: requireCount(questions, 'questions'),
+        publishedMocks: requireCount(publishedMocks, 'published mocks'),
+        students: requireCount(students, 'students'),
+        attempts: requireCount(attempts, 'attempts'),
+        openInquiries: requireCount(openInquiries, 'open inquiries'),
+        submittedToday: requireCount(todaySubmissions, 'submissions today'),
       };
     },
   });
@@ -97,14 +99,15 @@ export function AdminDashboardPage() {
     queryClient.invalidateQueries({ queryKey: ['site-settings'] });
   };
 
-  const { data: recentAttempts, isLoading: recentLoading } = useQuery<RecentAttempt[]>({
+  const { data: recentAttempts, isLoading: recentLoading, isError: recentFailed } = useQuery<RecentAttempt[]>({
     queryKey: ['admin-recent-attempts'],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('attempts')
         .select('id, status, score, started_at, mock_test:mock_test_id(title), profiles:user_id(full_name)')
         .order('started_at', { ascending: false })
         .limit(5);
+      if (error) throw new Error(error.message);
       return (data || []) as unknown as RecentAttempt[];
     },
   });
@@ -142,7 +145,7 @@ export function AdminDashboardPage() {
           <div className="flex items-center gap-2">
             <div className="inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3">
               <Activity className="h-4 w-4 text-emerald-300" />
-              <span className="text-sm font-semibold text-emerald-100">{stats?.submittedToday ?? 0}</span>
+              <span className="text-sm font-semibold text-emerald-100">{isError ? '—' : stats?.submittedToday ?? 0}</span>
               <span className="text-xs text-emerald-200/80">submitted today</span>
             </div>
             {(stats?.openInquiries ?? 0) > 0 && (
@@ -158,8 +161,16 @@ export function AdminDashboardPage() {
           </div>
         </div>
 
+        {isError && (
+          <ErrorState
+            title="Couldn't load platform counts"
+            description={error instanceof Error ? error.message : 'The dashboard did not invent zeros for a failed query.'}
+            action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>}
+          />
+        )}
+
         {/* Stat cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {!isError && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {isLoading
             ? [1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28 w-full" />)
             : statCards.map((card) => {
@@ -178,7 +189,7 @@ export function AdminDashboardPage() {
                   </Card>
                 );
               })}
-        </div>
+        </div>}
 
         <Card className={cn('overflow-hidden', maintenanceMode ? 'border-amber-400/40 bg-amber-500/10' : 'border-emerald-400/30 bg-emerald-500/10')}>
           <CardContent className="flex items-center justify-between gap-4 p-4 sm:p-5">
@@ -262,6 +273,8 @@ export function AdminDashboardPage() {
                 <div className="space-y-2 p-4">
                   {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
                 </div>
+              ) : recentFailed ? (
+                <p className="px-5 py-8 text-sm text-navy-400">Recent attempts could not be loaded.</p>
               ) : (recentAttempts || []).length === 0 ? (
                 <div className="flex flex-col items-center gap-3 py-12 text-center">
                   <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-navy-100 text-navy-400">
