@@ -76,9 +76,14 @@ if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
       else
         echo "migration failed: $name"
         tail -20 /tmp/mn-mig.log
-        exit 0
+        break
       fi
     done
+    if psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 -f /ensure-admin.sql; then
+      echo "first account is admin"
+    else
+      echo "could not promote the first account"
+    fi
     echo "app migrations complete"
   ) &
 fi
