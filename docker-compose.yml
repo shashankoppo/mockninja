@@ -36,7 +36,8 @@ services:
       args:
         # Public URL of this stack's API gateway — the browser talks to this.
         VITE_SUPABASE_URL: ${SUPABASE_PUBLIC_URL:-https://supabase.mockninja.in}
-        VITE_SUPABASE_ANON_KEY: ${ANON_KEY}
+        # Must be set in Coolify before deploy. An empty value builds demo mode.
+        VITE_SUPABASE_ANON_KEY: ${ANON_KEY:-}
     expose:
       - "8063"
     restart: unless-stopped
@@ -58,6 +59,11 @@ services:
     container_name: supabase-studio
     image: supabase/studio:2026.09.07-sha-7996410
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      meta:
+        condition: service_started
     healthcheck:
       test:
         [
@@ -65,9 +71,9 @@ services:
           "node -e \"fetch('http://localhost:3000/api/platform/profile').then((r) => {if (r.status !== 200) throw new Error(r.status)})\""
         ]
       timeout: 10s
-      interval: 5s
-      retries: 3
-      start_period: 20s
+      interval: 10s
+      retries: 12
+      start_period: 60s
     environment:
       HOSTNAME: "0.0.0.0"
 
@@ -121,21 +127,22 @@ services:
       test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/8000'"]
       interval: 10s
       timeout: 5s
-      retries: 3
+      retries: 5
+      start_period: 20s
     depends_on:
       studio:
         condition: service_healthy
+    # Expose only. Coolify's proxy reaches this over the Docker network and
+    # routes https://supabase.mockninja.in here. A host port (especially
+    # 127.0.0.1:8000) makes Coolify skip the proxy or fail the deploy when
+    # the port is taken.
     expose:
       - "8000"
-    ports:
-      # Bound to localhost only: the host's reverse proxy (Coolify/Nginx)
-      # terminates TLS and forwards here. Do NOT expose this raw on 0.0.0.0.
-      - "127.0.0.1:${API_GW_HTTP_PORT:-8000}:8000/tcp"
     volumes:
       - ./selfhost/volumes/api/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
       - ./selfhost/volumes/api/envoy/cds.yaml:/etc/envoy/cds.yaml:ro
       - ./selfhost/volumes/api/envoy/lds.template.yaml:/etc/envoy/lds.template.yaml:ro
-      - ./selfhost/volumes/api/envoy/docker-entrypoint.sh:/docker-entrypoint.sh:ro
+      - ./selfhost/volumes/api/envoy/run-envoy.sh:/run-envoy.sh:ro
     environment:
       ANON_KEY: ${ANON_KEY}
       SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
@@ -146,7 +153,7 @@ services:
       SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-https://supabase.mockninja.in}
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
-    entrypoint: ["/bin/sh", "/docker-entrypoint.sh"]
+    entrypoint: ["/bin/sh", "/run-envoy.sh"]
 
   # ───────────────────────────────────────────────────────────────────────
   # Supabase — auth (GoTrue)
@@ -193,7 +200,9 @@ services:
 
       GOTRUE_EXTERNAL_EMAIL_ENABLED: ${ENABLE_EMAIL_SIGNUP:-true}
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: ${ENABLE_ANONYMOUS_USERS:-false}
-      GOTRUE_MAILER_AUTOCONFIRM: ${ENABLE_EMAIL_AUTOCONFIRM:-false}
+      # true until real SMTP is set, otherwise every signup waits on a mail
+      # server that is not part of this stack.
+      GOTRUE_MAILER_AUTOCONFIRM: ${ENABLE_EMAIL_AUTOCONFIRM:-true}
 
       GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-admin@mockninja.in}
       GOTRUE_SMTP_HOST: ${SMTP_HOST:-supabase-mail}
@@ -479,9 +488,12 @@ services:
     container_name: supabase-pooler
     image: supabase/supavisor:2.9.12
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
-      - "127.0.0.1:${POOLER_PROXY_PORT_TRANSACTION:-6543}:6543"
+    # No host ports. Publishing 5432/6543 fails the whole Coolify deploy on
+    # an Ubuntu box that already has something on those ports. Reach Postgres
+    # with: docker exec -i supabase-db psql -U postgres
+    expose:
+      - "5432"
+      - "6543"
     volumes:
       - ./selfhost/volumes/pooler/pooler.exs:/etc/pooler/pooler.exs:ro,z
     healthcheck:

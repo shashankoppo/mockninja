@@ -151,10 +151,13 @@ Then: `docker compose restart functions`.
 ```bash
 docker compose up -d --wait     # waits until every service is healthy
 docker compose ps               # all 12 services "Up (healthy)"
-curl http://localhost:8063/healthz        # → ok
-curl http://localhost:8000/auth/v1/health # → {"version":...}
-curl http://localhost:8000/rest/v1/       # → OpenAPI JSON (not 401)
+curl -fsS https://mockninja.in/healthz
+curl -fsS https://supabase.mockninja.in/auth/v1/health   # → {"version":...}
 ```
+
+Host ports are not published. Coolify reaches `web` on 8063 and `api-gw` on
+8000 through the Docker network. From the server, query Postgres with
+`docker exec -i supabase-db psql -U postgres`.
 
 Then from any machine:
 
