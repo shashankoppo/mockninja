@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
@@ -1322,7 +1323,7 @@ export function AdminSettingsPage() {
                     />
                   </label>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <Button variant="primary" size="sm" onClick={() => saveTextSetting('platform_name')} disabled={savingText === 'platform_name'}>
                     {savingText === 'platform_name' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save Platform Name
                   </Button>
@@ -1350,27 +1351,20 @@ export function AdminSettingsPage() {
                 const enabled = settingsMap.get(feat.key)?.enabled ?? false;
                 const isSaving = savingKey === feat.key;
                 return (
-                  <div key={feat.key} className="flex items-center justify-between rounded-lg border border-navy-200 p-3">
-                    <div className="flex items-center gap-3">
-                      <Icon className="h-5 w-5 text-navy-500" />
-                      <div>
-                        <p className="text-sm font-medium text-navy-900">{feat.label}</p>
-                        <p className="text-xs text-navy-500">{feat.desc}</p>
+                  <div key={feat.key} className="flex min-h-14 items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Icon className="h-5 w-5 shrink-0 text-navy-300" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-white">{feat.label}</p>
+                        <p className="text-xs text-navy-300">{feat.desc}</p>
                       </div>
                     </div>
-                    <button
+                    <Switch
+                      checked={enabled}
                       onClick={() => toggleFeature(feat.key, !enabled)}
                       disabled={isSaving}
-                      className={cn(
-                        'relative h-6 w-11 rounded-full transition-colors',
-                        enabled ? 'bg-emerald-500' : 'bg-navy-200',
-                      )}
-                    >
-                      <span className={cn(
-                        'absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform',
-                        enabled ? 'translate-x-5' : 'translate-x-0.5',
-                      )} />
-                    </button>
+                      label={`${enabled ? 'Disable' : 'Enable'} ${feat.label}`}
+                    />
                   </div>
                 );
               })
@@ -1379,33 +1373,31 @@ export function AdminSettingsPage() {
         </Card>
 
         {/* Maintenance Mode */}
-        <Card className={cn(maintenanceMode && 'border-amber-300 bg-amber-50/50')}>
+        <Card className={cn(maintenanceMode ? 'border-amber-400/40 bg-amber-500/10' : 'border-white/10')}>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <AlertTriangle className="h-5 w-5 text-amber-600" />
+            <CardTitle className="flex items-center gap-2 text-base text-white">
+              <AlertTriangle className={cn('h-5 w-5', maintenanceMode ? 'text-amber-200' : 'text-navy-300')} />
               Maintenance Mode
             </CardTitle>
-            <CardDescription>When enabled, visitors and students see a maintenance page. Admins keep full access.</CardDescription>
+            <CardDescription className={maintenanceMode ? 'text-amber-100/80' : undefined}>
+              When enabled, visitors and students see a maintenance page. Admins keep full access.
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-navy-900">{maintenanceMode ? 'Currently ON' : 'Currently OFF'}</p>
-                <p className="text-xs text-navy-500">{maintenanceMode ? 'Visitors and students cannot use the platform.' : 'Platform is fully operational.'}</p>
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-white">{maintenanceMode ? 'Currently ON' : 'Currently OFF'}</p>
+                <p className={cn('text-xs', maintenanceMode ? 'text-amber-100/80' : 'text-navy-300')}>
+                  {maintenanceMode ? 'Visitors and students cannot use the platform.' : 'Platform is fully operational.'}
+                </p>
               </div>
-              <button
+              <Switch
+                checked={maintenanceMode}
                 onClick={() => toggleFeature('maintenance_mode', !maintenanceMode)}
                 disabled={savingKey === 'maintenance_mode'}
-                className={cn(
-                  'relative h-6 w-11 rounded-full transition-colors',
-                  maintenanceMode ? 'bg-amber-500' : 'bg-navy-200',
-                )}
-              >
-                <span className={cn(
-                  'absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform',
-                  maintenanceMode ? 'translate-x-5' : 'translate-x-0.5',
-                )} />
-              </button>
+                label="Toggle maintenance mode"
+                tone="amber"
+              />
             </div>
           </CardContent>
         </Card>
