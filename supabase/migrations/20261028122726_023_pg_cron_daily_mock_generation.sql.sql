@@ -31,8 +31,15 @@
 - The cron job runs in the GMT timezone by default; the 00:30 UTC slot corresponds to 6:00 AM IST.
 */
 
--- Enable pg_cron extension
-CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA extensions;
+-- pg_cron is optional. This database image may not include it, and a
+-- failure here used to stop every later table from being created.
+CREATE SCHEMA IF NOT EXISTS extensions;
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA extensions;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pg_cron is not available: %', SQLERRM;
+END $$;
 
 -- Create the batch generation function
 CREATE OR REPLACE FUNCTION public.auto_generate_daily_mocks()
@@ -95,9 +102,14 @@ $$;
 -- Lock down execution — only the postgres/cron role should call this
 REVOKE EXECUTE ON FUNCTION public.auto_generate_daily_mocks() FROM PUBLIC, anon, authenticated;
 
--- Schedule the cron job (00:30 UTC = 6:00 AM IST)
-SELECT cron.schedule(
-  'daily-mock-generation',
-  '30 0 * * *',
-  $$SELECT auto_generate_daily_mocks();$$
-);
+-- Schedule the cron job (00:30 UTC = 6:00 AM IST) when pg_cron exists.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    PERFORM cron.schedule(
+      'daily-mock-generation',
+      '30 0 * * *',
+      $cron$SELECT auto_generate_daily_mocks();$cron$
+    );
+  END IF;
+END $$;

@@ -723,7 +723,8 @@ export function AdminQuestionsPage() {
         ) : paged.isError ? (
           <ErrorState
             title={t('admin.loadError')}
-            action={<Button variant="outline" size="sm" onClick={() => paged.refetch()}>{t('common.loading')}</Button>}
+            description={paged.error instanceof Error ? paged.error.message : undefined}
+            action={<Button variant="outline" size="sm" onClick={() => paged.refetch()}>Try again</Button>}
           />
         ) : questions.length === 0 ? (
           <EmptyState title={t('admin.noQuestions')} description={t('admin.noQuestionsDesc')} />

@@ -90,8 +90,13 @@ REVOKE ALL ON public.integrity_events FROM anon;
 REVOKE UPDATE, DELETE ON public.integrity_events FROM authenticated;
 GRANT SELECT, INSERT ON public.integrity_events TO authenticated;
 
-SELECT cron.schedule(
-  'integrity-event-purge',
-  '15 3 * * *',
-  $$SELECT public.integrity_purge_expired();$$
-);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    PERFORM cron.schedule(
+      'integrity-event-purge',
+      '15 3 * * *',
+      $cron$SELECT public.integrity_purge_expired();$cron$
+    );
+  END IF;
+END $$;

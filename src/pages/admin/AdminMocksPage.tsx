@@ -79,7 +79,7 @@ export function AdminMocksPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [mockSearch, setMockSearch] = useState('');
 
-  const { data: mocks, isLoading, isError, refetch } = useMockTests();
+  const { data: mocks, isLoading, isError, error: loadError, refetch } = useMockTests();
   const { data: chapters } = useChapters();
   const { data: allQuestions } = useQuestions({ status: 'PUBLISHED' });
 
@@ -289,7 +289,7 @@ export function AdminMocksPage() {
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-24 w-full" />)}
           </div>
         ) : isError ? (
-          <ErrorState title={t('admin.loadError')} action={<Button variant="outline" size="sm" onClick={() => refetch()}>{t('common.loading')}</Button>} />
+          <ErrorState title={t('admin.loadError')} description={loadError instanceof Error ? loadError.message : undefined} action={<Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>} />
         ) : filteredMocks.length === 0 ? (
           <EmptyState title={t('admin.noMocks')} description={t('admin.noMocksDesc')} />
         ) : (

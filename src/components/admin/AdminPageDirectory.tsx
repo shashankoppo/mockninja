@@ -70,10 +70,10 @@ export function AdminPageDirectory() {
                 <li key={page.to}>
                   <Link
                     to={page.to}
-                    className="block rounded-lg border border-navy-200 px-3 py-2 transition-colors hover:border-govt-300 hover:bg-govt-50"
+                    className="block rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 transition-colors hover:border-govt-400/40 hover:bg-white/[0.06]"
                   >
-                    <p className="text-sm font-semibold text-navy-900">{page.name}</p>
-                    <p className="truncate font-mono text-xs text-navy-500">{page.to}</p>
+                    <p className="text-sm font-semibold text-white">{page.name}</p>
+                    <p className="truncate font-mono text-xs text-navy-400">{page.to}</p>
                   </Link>
                 </li>
               ))}

@@ -1272,7 +1272,7 @@ export function AdminSettingsPage() {
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900"
+                  className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-navy-500"
                 />
               </label>
               <label className="text-xs text-navy-500">Avatar URL (optional)
@@ -1281,7 +1281,7 @@ export function AdminSettingsPage() {
                   value={avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
                   placeholder="https://..."
-                  className="mt-1 w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900"
+                  className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-navy-500"
                 />
               </label>
             </div>
@@ -1310,7 +1310,7 @@ export function AdminSettingsPage() {
                       type="text"
                       value={platformName}
                       onChange={(e) => setTextEdits((p) => ({ ...p, platform_name: e.target.value }))}
-                      className="mt-1 w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900"
+                      className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white"
                     />
                   </label>
                   <label className="text-xs text-navy-500">Support Email
@@ -1318,7 +1318,7 @@ export function AdminSettingsPage() {
                       type="email"
                       value={supportEmail}
                       onChange={(e) => setTextEdits((p) => ({ ...p, support_email: e.target.value }))}
-                      className="mt-1 w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900"
+                      className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white"
                     />
                   </label>
                 </div>
