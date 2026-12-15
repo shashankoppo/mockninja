@@ -356,7 +356,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, signOut } = useAuth();
+  const { profile, user, signOut } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarScrollRef = useRef<HTMLElement>(null);
@@ -425,12 +425,12 @@ export function StudentLayout({ children }: { children: ReactNode }) {
             <ThemeSwitcher />
             <LanguageSwitcher className="hidden text-navy-300 hover:bg-white/10 hover:text-white lg:inline-flex" />
 
-            {profile && (
+            {(profile || user) && (
               <ProfileMenu
-                fullName={profile.full_name || ''}
-                email={profile.email || ''}
-                role={profile.role}
-                avatarUrl={profile.avatar_url}
+                fullName={profile?.full_name || user?.email || ''}
+                email={profile?.email || user?.email || ''}
+                role={profile?.role}
+                avatarUrl={profile?.avatar_url}
                 onSignOut={handleSignOut}
               />
             )}

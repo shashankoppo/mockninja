@@ -83,7 +83,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, signOut } = useAuth();
+  const { profile, user, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const sidebarScrollRef = useRef<HTMLElement>(null);
   const savedScrollRef = useRef(0);
@@ -247,12 +247,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <Link to="/dashboard" className="hidden text-sm font-semibold text-govt-300 transition-colors hover:text-white sm:inline">
               Exit admin
             </Link>
-            {profile && (
+            {(profile || user) && (
               <ProfileMenu
-                fullName={profile.full_name || ''}
-                email={profile.email || ''}
-                role={profile.role}
-                avatarUrl={profile.avatar_url}
+                fullName={profile?.full_name || user?.email || ''}
+                email={profile?.email || user?.email || ''}
+                role={profile?.role}
+                avatarUrl={profile?.avatar_url}
                 onSignOut={handleSignOut}
               />
             )}

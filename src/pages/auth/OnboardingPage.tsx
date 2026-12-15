@@ -28,7 +28,7 @@ const SIDE_FEATURES: { icon: LucideIcon; title: string; desc: string; color: str
 export function OnboardingPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, signOut } = useAuth();
 
   const [step, setStep] = useState(1);
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
@@ -185,9 +185,18 @@ export function OnboardingPage() {
       <header className="relative z-10 border-b border-white/[0.06] bg-transparent">
         <div className="container-app flex h-16 items-center justify-between gap-2">
           <BrandLogo to="/" variant="workspace" tone="dark" />
+          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => { void signOut().then(() => navigate('/login', { replace: true })); }}
+            className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10"
+          >
+            Sign out
+          </button>
           <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-slate-300 backdrop-blur-md sm:inline-flex">
             <Sparkles className="h-3.5 w-3.5 text-govt-300" />
             {t('onboarding.step1Desc')}
+          </div>
           </div>
         </div>
       </header>

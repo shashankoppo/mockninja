@@ -80,6 +80,17 @@ END $$;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
+-- REST refuses every query when a configured schema is missing.
+-- The error the app shows is "Could not query the database for the schema cache."
+SELECT 'CREATE ROLE anon NOLOGIN NOINHERIT' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') \gexec
+SELECT 'CREATE ROLE authenticated NOLOGIN NOINHERIT' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') \gexec
+SELECT 'CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') \gexec
+
+CREATE SCHEMA IF NOT EXISTS graphql_public;
+GRANT USAGE ON SCHEMA graphql_public TO anon, authenticated, service_role;
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT anon, authenticated, service_role TO authenticator;
+
 CREATE SCHEMA IF NOT EXISTS pgbouncer AUTHORIZATION postgres;
 CREATE OR REPLACE FUNCTION pgbouncer.get_auth(p_usename text)
 RETURNS TABLE(username text, password text)
