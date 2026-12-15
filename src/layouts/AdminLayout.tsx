@@ -245,7 +245,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             </Link>
             <ThemeSwitcher />
             <Link to="/dashboard" className="hidden text-sm font-semibold text-govt-300 transition-colors hover:text-white sm:inline">
-              Exit admin
+              Student portal
             </Link>
             {(profile || user) && (
               <ProfileMenu
@@ -254,6 +254,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 role={profile?.role}
                 avatarUrl={profile?.avatar_url}
                 onSignOut={handleSignOut}
+                home="admin"
               />
             )}
           </div>

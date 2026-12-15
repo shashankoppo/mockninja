@@ -651,6 +651,18 @@ html[data-theme='light'] .text-govt-200 { color: #0E7490 !important; }
 html[data-theme='light'] .text-govt-300 { color: #0E7490 !important; }
 html[data-theme='light'] .hover\:text-govt-300:hover { color: #0E7490 !important; }
 
+/* Student portal is a dark surface. Older pages still use navy-900 text,
+   which is nearly black and disappears. Light cards keep dark text. */
+.student-portal .text-navy-900 { color: #f8fafc; }
+.student-portal .text-navy-800 { color: #e2e8f0; }
+.student-portal .text-navy-700 { color: #cbd5e1; }
+.student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50) .text-navy-900,
+.student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50).text-navy-900 { color: #0f172a; }
+.student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50) .text-navy-800,
+.student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50).text-navy-800 { color: #1e293b; }
+.student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50) .text-navy-700,
+.student-portal :is(.bg-white, .bg-emerald-50, .bg-red-50, .bg-amber-50, .bg-govt-50, .bg-sky-50, .bg-yellow-50, .bg-navy-50).text-navy-700 { color: #334155; }
+
 .animate-step-in { animation: stepIn .3s ease-out both; }
 .animate-step-in-reverse { animation: stepInReverse .3s ease-out both; }
 @keyframes stepIn { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }

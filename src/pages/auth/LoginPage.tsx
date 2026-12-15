@@ -8,7 +8,7 @@ import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/lib/auth';
+import { homePathForRole, useAuth } from '@/lib/auth';
 import { useEmailOtpEnabled } from '@/lib/site-settings';
 
 async function startTotpChallenge(): Promise<{ factorId: string; challengeId: string } | { error: string }> {
@@ -27,8 +27,8 @@ export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string })?.from ?? '/dashboard';
-  const { mfaPending, refreshMfaStatus, signOut } = useAuth();
+  const from = (location.state as { from?: string })?.from ?? '';
+  const { mfaPending, refreshMfaStatus, refreshProfile, signOut, profile } = useAuth();
   const { data: emailOtpEnabled } = useEmailOtpEnabled();
 
   const [email, setEmail] = useState('');
@@ -98,7 +98,11 @@ export function LoginPage() {
       await refreshMfaStatus();
       return;
     }
-    navigate(from, { replace: true });
+    await refreshProfile();
+    const { data: row } = await supabase.from('profiles').select('role').eq('id', (await supabase.auth.getUser()).data.user?.id ?? '').maybeSingle();
+    const role = row?.role ?? profile?.role;
+    const dest = !from || from === '/' || from === '/dashboard' ? homePathForRole(role) : from;
+    navigate(dest, { replace: true });
   };
 
   const handleMfaVerify = async (e: FormEvent) => {
@@ -125,8 +129,11 @@ export function LoginPage() {
       return;
     }
     await refreshMfaStatus();
+    await refreshProfile();
     setLoading(false);
-    navigate(from, { replace: true });
+    const { data: row } = await supabase.from('profiles').select('role').eq('id', (await supabase.auth.getUser()).data.user?.id ?? '').maybeSingle();
+    const dest = !from || from === '/' || from === '/dashboard' ? homePathForRole(row?.role) : from;
+    navigate(dest, { replace: true });
   };
 
   const highlights = [

@@ -4,6 +4,10 @@ import { isDbConfigured, supabase } from '@/lib/supabase';
 
 export type AppRole = 'STUDENT' | 'ADMIN';
 
+export function homePathForRole(role?: string | null) {
+  return role === 'ADMIN' ? '/admin' : '/dashboard';
+}
+
 export interface ProfileData {
   id: string;
   email: string | null;

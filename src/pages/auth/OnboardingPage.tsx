@@ -156,10 +156,10 @@ export function OnboardingPage() {
 
   useEffect(() => {
     if (finished) {
-      const timer = setTimeout(() => navigate('/dashboard', { replace: true }), 4500);
+      const timer = setTimeout(() => navigate(profile?.role === 'ADMIN' ? '/admin' : '/dashboard', { replace: true }), 4500);
       return () => clearTimeout(timer);
     }
-  }, [finished, navigate]);
+  }, [finished, navigate, profile?.role]);
 
   if (!user) {
     navigate('/login', { replace: true });
@@ -473,7 +473,7 @@ function SuccessScreen({ fullName, t, navigate }: { fullName: string; t: (k: str
           </div>
         </div>
 
-        <Button variant="primary" onClick={() => navigate('/dashboard', { replace: true })}>
+        <Button variant="primary" onClick={() => navigate(profile?.role === 'ADMIN' ? '/admin' : '/dashboard', { replace: true })}>
           {t('onboarding.goToDashboard')}
           <ChevronRight className="h-4 w-4" />
         </Button>

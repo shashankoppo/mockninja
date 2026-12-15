@@ -58,12 +58,24 @@ const navGroups: NavGroup[] = [
 ];
 
 const mobileNavItems = [
-  { to: '/dashboard', labelKey: 'nav.home', icon: Home },
-  { to: '/mocks', labelKey: 'nav.mocks', icon: ClipboardList },
-  { to: '/dpp', labelKey: 'nav.dpp', icon: Flame },
-  { to: '/performance', labelKey: 'nav.progress', icon: BarChart3 },
-  { to: '/settings', labelKey: 'nav.myProfile', icon: User }
+  { to: '/dashboard', label: 'Home', icon: Home },
+  { to: '/mocks', label: 'Mocks', icon: ClipboardList },
+  { to: '/dpp', label: 'Practice', icon: Flame },
+  { to: '/performance', label: 'Progress', icon: BarChart3 },
+  { to: '/settings', label: 'Profile', icon: User },
 ];
+
+const navItemClass = (active: boolean) => cn(
+  'group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors',
+  active
+    ? 'bg-gradient-to-r from-govt-500/20 to-vibe-500/10 text-white shadow-[inset_3px_0_0_#a78bfa]'
+    : 'text-navy-300 hover:bg-white/5 hover:text-white',
+);
+
+function isNavActive(pathname: string, to: string) {
+  if (to === '/dashboard') return pathname === '/dashboard';
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
 
 function TricolorBar() {
   return (
@@ -230,7 +242,7 @@ function NotificationDropdown({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function ProfileMenu({ fullName, email, role, avatarUrl, onSignOut }: { fullName: string; email: string; role?: string; avatarUrl?: string | null; onSignOut: () => void }) {
+export function ProfileMenu({ fullName, email, role, avatarUrl, onSignOut, home = 'student' }: { fullName: string; email: string; role?: string; avatarUrl?: string | null; onSignOut: () => void; home?: 'admin' | 'student' }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -265,13 +277,23 @@ export function ProfileMenu({ fullName, email, role, avatarUrl, onSignOut }: { f
           </div>
           <div className="p-2">
             <Link
-              to="/dashboard"
+              to={home === 'admin' ? '/admin' : '/dashboard'}
               onClick={() => setOpen(false)}
               className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-navy-300 transition-colors hover:bg-white/5 hover:text-white"
             >
               <Home className="h-4 w-4 text-navy-500" />
-              Dashboard
+              {home === 'admin' ? 'Admin dashboard' : 'Dashboard'}
             </Link>
+            {home === 'admin' && (
+              <Link
+                to="/dashboard"
+                onClick={() => setOpen(false)}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-navy-300 transition-colors hover:bg-white/5 hover:text-white"
+              >
+                <Home className="h-4 w-4 text-navy-500" />
+                Student portal
+              </Link>
+            )}
             <Link
               to="/settings"
               onClick={() => setOpen(false)}
@@ -394,7 +416,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="workspace-surface flex min-h-screen flex-col bg-[#0d0e15] text-white">
+    <div className="student-portal workspace-surface flex min-h-screen flex-col bg-[#0d0e15] text-white">
       <TricolorBar />
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0d0e15]/90 text-white backdrop-blur-xl">
         <div className="container-app flex h-14 items-center justify-between gap-1.5 sm:gap-2">
@@ -406,7 +428,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <BrandLogo to="/dashboard" variant="workspace" />
+            <BrandLogo to="/dashboard" variant="workspace" className="max-w-[9.5rem] sm:max-w-none" />
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
@@ -447,19 +469,14 @@ export function StudentLayout({ children }: { children: ReactNode }) {
                 <p className="mb-1.5 px-3 text-xs font-bold uppercase tracking-wider text-navy-400">{group.label}</p>
                 <div className="space-y-0.5">
                   {group.items.map((item) => {
-                    const active = location.pathname.startsWith(item.to);
+                    const active = isNavActive(location.pathname, item.to);
                     const Icon = item.icon;
                     return (
                       <NavLink
                         key={item.to}
                         to={item.to}
                         onClick={handleNavClick}
-                        className={cn(
-                          'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors',
-                          active
-                            ? 'bg-gradient-to-r from-govt-500/20 to-vibe-500/10 text-white shadow-[inset_3px_0_0_#a78bfa]'
-                            : 'text-navy-300 hover:bg-white/5 hover:text-white',
-                        )}
+                        className={navItemClass(active)}
                       >
                         <Icon className={cn('h-5 w-5 transition-colors', active ? 'text-govt-300' : 'text-navy-500 group-hover:text-govt-300')} />
                         {t(item.labelKey)}
@@ -477,7 +494,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
                 className={cn(
                   'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors',
                   location.pathname === '/settings'
-                    ? 'bg-gradient-to-r from-govt-50 to-govt-50 text-govt-700 shadow-sm'
+                    ? 'bg-gradient-to-r from-govt-500/20 to-vibe-500/10 text-white shadow-[inset_3px_0_0_#a78bfa]'
                     : 'text-navy-300 hover:bg-white/5 hover:text-white',
                 )}
               >
@@ -505,18 +522,13 @@ export function StudentLayout({ children }: { children: ReactNode }) {
                     <p className="mb-1.5 px-3 text-xs font-bold uppercase tracking-wider text-navy-400">{group.label}</p>
                     <div className="space-y-0.5">
                       {group.items.map((item) => {
-                        const active = location.pathname.startsWith(item.to);
+                        const active = isNavActive(location.pathname, item.to);
                         const Icon = item.icon;
                         return (
                           <NavLink
                             key={item.to}
                             to={item.to}
-                            className={cn(
-                              'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors',
-                              active
-                                ? 'bg-gradient-to-r from-govt-50 to-govt-50 text-govt-700 shadow-sm'
-                                : 'text-navy-300 hover:bg-white/5 hover:text-white',
-                            )}
+                            className={navItemClass(active)}
                           >
                             <Icon className={cn('h-5 w-5', active ? 'text-govt-300' : 'text-navy-500 group-hover:text-govt-300')} />
                             {t(item.labelKey)}
@@ -545,28 +557,28 @@ export function StudentLayout({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <main className="flex-1 pb-24 md:pb-8">
+        <main className="flex-1 pb-28 md:pb-8">
           <div className="container-app py-4 sm:py-6">{children}</div>
         </main>
       </div>
 
       {/* Mobile bottom nav */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#11121c]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_30px_-24px_rgba(0,0,0,.8)] backdrop-blur-lg md:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#11121c]/95 pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-12px_30px_-24px_rgba(0,0,0,.8)] backdrop-blur-lg md:hidden">
         <div className="flex items-stretch justify-around">
           {mobileNavItems.map((tab) => {
-            const active = location.pathname.startsWith(tab.to);
+            const active = isNavActive(location.pathname, tab.to);
             const Icon = tab.icon;
             return (
               <NavLink
                 key={tab.to}
                 to={tab.to}
                 className={cn(
-                  'flex flex-1 flex-col items-center gap-0.5 py-2 text-2xs font-semibold transition-colors tap-target',
-                  active ? 'bg-gradient-to-r from-govt-300 to-vibe-300 bg-clip-text text-transparent' : 'text-navy-400'
+                  'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[10px] font-semibold leading-tight transition-colors',
+                  active ? 'text-white' : 'text-navy-400',
                 )}
               >
-                <Icon className={cn('h-5 w-5 transition-colors', active ? 'text-govt-300' : 'text-navy-500')} aria-hidden />
-                <span>{t(tab.labelKey)}</span>
+                <Icon className={cn('h-5 w-5', active ? 'text-govt-300' : 'text-navy-500')} aria-hidden />
+                <span className="max-w-full truncate">{tab.label}</span>
               </NavLink>
             );
           })}

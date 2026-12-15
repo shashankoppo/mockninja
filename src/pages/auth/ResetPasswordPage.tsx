@@ -5,6 +5,7 @@ import { PublicLayout } from '@/layouts/PublicLayout';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { homePathForRole } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 
 export function ResetPasswordPage() {
@@ -44,7 +45,11 @@ export function ResetPasswordPage() {
       return;
     }
     setDone(true);
-    setTimeout(() => navigate('/dashboard', { replace: true }), 2500);
+    const userId = (await supabase.auth.getUser()).data.user?.id;
+    const { data: row } = userId
+      ? await supabase.from('profiles').select('role').eq('id', userId).maybeSingle()
+      : { data: null };
+    setTimeout(() => navigate(homePathForRole(row?.role), { replace: true }), 2500);
   };
 
   return (
