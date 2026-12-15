@@ -7,6 +7,19 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
+async function loadRazorpay(admin: ReturnType<typeof createClient>) {
+  const { data } = await admin
+    .from("integration_secrets")
+    .select("key, value")
+    .in("key", ["razorpay_key_id", "razorpay_key_secret", "razorpay_webhook_secret"]);
+  const saved = new Map((data ?? []).map((row: { key: string; value: string }) => [row.key, row.value]));
+  return {
+    keyId: saved.get("razorpay_key_id") || Deno.env.get("RAZORPAY_KEY_ID") || "",
+    keySecret: saved.get("razorpay_key_secret") || Deno.env.get("RAZORPAY_KEY_SECRET") || "",
+    webhookSecret: saved.get("razorpay_webhook_secret") || Deno.env.get("RAZORPAY_WEBHOOK_SECRET") || "",
+  };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -18,8 +31,9 @@ Deno.serve(async (req: Request) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const razorpayKeySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
-    const webhookSecret = Deno.env.get("RAZORPAY_WEBHOOK_SECRET");
+    const razorpay = await loadRazorpay(supabase);
+    const razorpayKeySecret = razorpay.keySecret;
+    const webhookSecret = razorpay.webhookSecret;
 
     if (!razorpayKeySecret || !webhookSecret) {
       console.error("Razorpay webhook is not configured: RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET must both be set");

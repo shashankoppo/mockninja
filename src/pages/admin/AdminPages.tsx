@@ -19,6 +19,7 @@ import {
   Loader2, Upload,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { PaymentGatewayCard } from '@/components/admin/PaymentGatewayCard';
 
 /* ──────────────────────────── Exam Settings ──────────────────────────── */
 
@@ -729,8 +730,10 @@ export function AdminBillingPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">{t('admin.billingTitle' as string) || 'Billing'}</h1>
-          <p className="text-sm text-navy-500">Track AI usage costs and subscription metrics.</p>
+          <p className="text-sm text-navy-500">Razorpay keys, plan sales, and AI usage. Prices and students are managed on their own pages.</p>
         </div>
+
+        <PaymentGatewayCard />
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-govt-100"><Users className="h-5 w-5 text-govt-700" /></div><div><p className="text-2xl font-bold text-navy-900">{userCounts?.total ?? '—'}</p><p className="text-xs text-navy-500">Total Users</p></div></div></CardContent></Card>
