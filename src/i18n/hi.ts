@@ -19,6 +19,7 @@ export default {
   'nav.me': 'मैं',
   'nav.myProfile': 'मेरी प्रोफ़ाइल',
   'nav.subscription': 'सब्सक्रिप्शन',
+  'nav.notifications': 'सूचनाएँ',
 
   'common.login': 'लॉग इन',
   'common.signup': 'साइन अप',
@@ -521,6 +522,7 @@ export default {
   'admin.stepMocks': 'मॉक टेस्ट बनाएँ और प्रकाशित करें',
   'admin.stepReports': 'छात्र प्रदर्शन रिपोर्ट की समीक्षा करें',
   'admin.actionQuestions': 'प्रश्न प्रबंधित करें',
+  'admin.actionAi': 'एआई स्टूडियो',
   'admin.actionMocks': 'मॉक प्रबंधित करें',
   'admin.actionReports': 'रिपोर्ट देखें',
   'admin.actionHomepage': 'होमपेज प्रबंधक',
@@ -533,6 +535,7 @@ export default {
   'dashboard.reattemptReady': 'आपका पुनः अभ्यास मॉक तैयार है!',
 
   'admin.reportsTitle': 'रिपोर्ट',
+  'admin.deletionRequests': 'खाता हटाने के अनुरोध',
   'admin.reportsDesc': 'प्लेटफ़ॉर्म एनालिटिक्स, छात्र प्रदर्शन, और सामग्री अंतर्दृष्टि।',
   'admin.avgScore': 'औसत स्कोर',
   'admin.publishedQs': 'प्रकाशित प्रश्न',

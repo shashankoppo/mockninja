@@ -15,6 +15,7 @@ export interface Plan {
   sort_order: number;
   pricing_model?: 'TIERS' | 'BUNDLES';
   mock_quota?: number | null;
+  ai_dpp_monthly_quota?: number | null;
 }
 
 const planIcons: Record<string, typeof Crown> = {
@@ -112,6 +113,9 @@ export function PlanCard({
 
         {plan.mock_quota !== null && (
           <p className="mt-4 text-sm font-semibold text-white">{plan.mock_quota} mock tests included</p>
+        )}
+        {typeof plan.ai_dpp_monthly_quota === 'number' && (
+          <p className="mt-1 text-sm font-semibold text-white">{plan.ai_dpp_monthly_quota} AI DPPs each month</p>
         )}
 
         {isLocked && (

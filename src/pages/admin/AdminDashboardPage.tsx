@@ -120,7 +120,8 @@ export function AdminDashboardPage() {
   ] as const;
 
   const quickActions = [
-    { key: 'actionQuestions', to: '/admin/questions', icon: Plus, desc: t('admin.stepQuestions'), color: 'bg-govt-500/15 text-govt-200 ring-govt-400/30' },
+    { key: 'actionQuestions', to: '/admin/questions?status=REVIEW', icon: Plus, desc: t('admin.stepQuestions'), color: 'bg-govt-500/15 text-govt-200 ring-govt-400/30' },
+    { key: 'actionAi', to: '/admin/ai', icon: Sparkles, desc: 'Create a test with AI', color: 'bg-vibe-500/15 text-vibe-200 ring-vibe-400/30' },
     { key: 'actionMocks', to: '/admin/mocks', icon: ClipboardList, desc: t('admin.stepMocks'), color: 'bg-emerald-500/15 text-emerald-200 ring-emerald-400/30' },
     { key: 'actionReports', to: '/admin/reports', icon: BarChart3, desc: t('admin.stepReports'), color: 'bg-amber-500/15 text-amber-200 ring-amber-400/30' },
     { key: 'actionHomepage', to: '/admin/homepage', icon: Sparkles, desc: 'Edit homepage content', color: 'bg-govt-500/15 text-govt-200 ring-govt-400/30' },

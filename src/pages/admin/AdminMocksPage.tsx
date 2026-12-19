@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { MediaUpload } from '@/components/admin/MediaUpload';
 import { MockQuestionCsvImport } from '@/components/admin/MockQuestionCsvImport';
@@ -246,10 +247,13 @@ export function AdminMocksPage() {
             <h1 className="text-2xl font-bold text-white">{t('admin.mockBuilder')}</h1>
             <p className="text-sm text-navy-400">{t('admin.mockBuilderDesc')}</p>
           </div>
-          <Button variant="primary" onClick={openCreate}>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin/ai" className="inline-flex h-11 items-center rounded-xl border border-white/15 px-4 text-sm font-semibold text-white hover:bg-white/10">Generate with AI</Link>
+            <Button variant="primary" onClick={openCreate}>
             <Plus className="h-4 w-4" />
             {t('admin.newMock')}
-          </Button>
+            </Button>
+          </div>
         </div>
 
         {error && (

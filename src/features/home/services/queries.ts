@@ -75,13 +75,16 @@ export function useSubscriptionPlans() {
     queryKey: ['subscription-plans-public'],
     queryFn: async () => {
       const { supabase } = await import('@/lib/supabase');
-      const { data, error } = await supabase
+      const columns = 'id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota';
+      const first = await supabase.from('subscription_plans').select(columns).eq('is_active', true).order('sort_order');
+      if (!first.error) return first.data || [];
+      const fallback = await supabase
         .from('subscription_plans')
         .select('id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota')
         .eq('is_active', true)
         .order('sort_order');
-      if (error) throw error;
-      return data || [];
+      if (fallback.error) throw fallback.error;
+      return fallback.data || [];
     },
     staleTime: STALE_PUBLIC,
   });

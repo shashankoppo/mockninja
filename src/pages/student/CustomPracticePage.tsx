@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft, Check, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/lib/auth';
 import { useChapters } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { parseStudentAiLimits, questionCountChoices, studentLimitsFromPolicy, DEFAULT_AI_POLICY } from '@/lib/ai-generation-policy';
 
 type Difficulty = 'ANY' | 'EASY' | 'MEDIUM' | 'HARD';
 
@@ -21,12 +24,38 @@ const DIFFICULTIES: { value: Difficulty; label: string }[] = [
 const COUNT_OPTIONS = [5, 10, 15, 20, 25, 30];
 const MAX_CHAPTERS = 30;
 
+type DppQuota = { quota: number; used: number; remaining: number; plan_name: string };
+
 export function CustomPracticePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const [builder, setBuilder] = useState<'bank' | 'ai'>('bank');
+  const { data: aiLimits = studentLimitsFromPolicy(DEFAULT_AI_POLICY) } = useQuery({
+    queryKey: ['student-ai-limits', user?.id],
+    queryFn: async () => {
+      const { data, error: limitsError } = await supabase.rpc('student_ai_generation_limits');
+      if (limitsError) throw limitsError;
+      return parseStudentAiLimits(data);
+    },
+    enabled: !!user,
+  });
+  const chapterLimit = builder === 'ai' ? aiLimits.max_chapters : MAX_CHAPTERS;
+  const countOptions = builder === 'ai' ? questionCountChoices(aiLimits.min_questions, aiLimits.max_questions) : COUNT_OPTIONS;
   const { data: chapters, isLoading, isError, refetch } = useChapters();
+  const { data: quota, isError: quotaUnavailable } = useQuery({
+    queryKey: ['ai-dpp-quota', user?.id],
+    queryFn: async () => {
+      const { data, error: quotaError } = await supabase.rpc('student_ai_dpp_quota');
+      if (quotaError) throw quotaError;
+      return data as DppQuota;
+    },
+    enabled: !!user,
+  });
   const [selected, setSelected] = useState<number[]>([]);
   const [difficulty, setDifficulty] = useState<Difficulty>('ANY');
   const [count, setCount] = useState(10);
+  const [title, setTitle] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [collapsedSubjects, setCollapsedSubjects] = useState<Set<string>>(new Set());
@@ -46,14 +75,14 @@ export function CustomPracticePage() {
     setError(null);
     setSelected((prev) => {
       if (prev.includes(id)) return prev.filter((c) => c !== id);
-      if (prev.length >= MAX_CHAPTERS) return prev;
+      if (prev.length >= chapterLimit) return prev;
       return [...prev, id];
     });
   };
 
   const selectAll = () => {
     setError(null);
-    const all = (chapters ?? []).map((ch) => ch.id).slice(0, MAX_CHAPTERS);
+    const all = (chapters ?? []).map((ch) => ch.id).slice(0, chapterLimit);
     setSelected(all);
   };
 
@@ -67,7 +96,7 @@ export function CustomPracticePage() {
     setSelected((prev) => {
       const allIn = ids.every((id) => prev.includes(id));
       if (allIn) return prev.filter((c) => !ids.includes(c));
-      const room = MAX_CHAPTERS - prev.length;
+      const room = chapterLimit - prev.length;
       const toAdd = ids.filter((id) => !prev.includes(id)).slice(0, room);
       return [...prev, ...toAdd];
     });
@@ -93,6 +122,7 @@ export function CustomPracticePage() {
       p_chapter_ids: selected,
       p_difficulty: difficulty,
       p_count: count,
+      p_title: title.trim() || null,
     });
     setSubmitting(false);
     if (rpcError) {
@@ -104,6 +134,67 @@ export function CustomPracticePage() {
       return;
     }
     navigate(`/mocks/${data}`);
+  };
+
+  const handleAiBuild = async () => {
+    if (selected.length === 0) {
+      setError('Select at least one chapter.');
+      return;
+    }
+    if (!aiLimits.enabled) {
+      setError('AI DPPs are turned off right now.');
+      return;
+    }
+    if (selected.length > aiLimits.max_chapters) {
+      setError(`Choose at most ${aiLimits.max_chapters} chapters.`);
+      return;
+    }
+    if ((quota?.remaining ?? 0) <= 0) {
+      setError('Your plan has no AI DPPs left this month.');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    const questionCount = countOptions.includes(count) ? count : aiLimits.max_questions;
+    const aiType = aiLimits.types.includes('MIXED') ? 'MIXED' : aiLimits.types[0];
+    const aiDifficulty = difficulty === 'ANY'
+      ? (aiLimits.difficulties.includes('MEDIUM') ? 'MEDIUM' : aiLimits.difficulties[0])
+      : (aiLimits.difficulties.includes(difficulty) ? difficulty : aiLimits.difficulties[0]);
+    const { data: result, error: invokeError } = await supabase.functions.invoke<{
+      status: string;
+      mock_test_id?: string | null;
+      message?: string;
+      error?: string;
+    }>('generate-ai-questions', {
+      body: {
+        mode: 'dpp',
+        chapter_ids: selected.slice(0, aiLimits.max_chapters),
+        type: aiType,
+        difficulty: aiDifficulty,
+        count: questionCount,
+        title: title.trim(),
+        duration_min: Math.max(aiLimits.min_duration_min, questionCount * aiLimits.minutes_per_question),
+      },
+    });
+    setSubmitting(false);
+    let serverMessage = result?.error || result?.message;
+    const context = invokeError && typeof invokeError === 'object' && 'context' in invokeError
+      ? (invokeError as { context?: { json?: () => Promise<{ error?: string }> } }).context
+      : undefined;
+    if (!serverMessage && context?.json) {
+      try {
+        const body = await context.json();
+        serverMessage = body?.error;
+      } catch {
+        serverMessage = undefined;
+      }
+    }
+    if (invokeError || !result || result.status !== 'SUCCEEDED' || !result.mock_test_id) {
+      setError(serverMessage || 'The AI DPP could not be created. Try fewer chapters or again later.');
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ['ai-dpp-quota', user?.id] });
+    navigate(`/mocks/${result.mock_test_id}`);
   };
 
   return (
@@ -120,13 +211,40 @@ export function CustomPracticePage() {
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-white">Build a custom practice test</h1>
-            <p className="text-sm text-navy-400">Choose chapters, difficulty and size. We pick fresh questions for you.</p>
+            <h1 className="text-2xl font-bold text-white">Create your DPP</h1>
+            <p className="text-sm text-navy-400">Build from published questions, or generate a private AI DPP within your plan.</p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => navigate('/dpp/custom/history')}>
-            View your past tests
+            Your DPPs
           </Button>
         </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setBuilder('bank')} className={cn('rounded-full px-4 py-2 text-sm font-semibold', builder === 'bank' ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-200')}>From the question bank</button>
+          <button type="button" onClick={() => { setBuilder('ai'); setSelected((prev) => prev.slice(0, aiLimits.max_chapters)); setCount((n) => Math.min(aiLimits.max_questions, Math.max(aiLimits.min_questions, n))); }} className={cn('rounded-full px-4 py-2 text-sm font-semibold', builder === 'ai' ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-200')}>Generate with AI</button>
+        </div>
+
+        {builder === 'ai' && (
+          <Card className="border-white/10 bg-[#11121c]">
+            <CardContent className="space-y-3 p-5 text-sm text-navy-300">
+              <p>
+                {quota
+                  ? `${quota.plan_name}: ${quota.remaining} of ${quota.quota} AI DPPs left this month.`
+                  : quotaUnavailable
+                    ? 'AI DPP allowances are not available until the latest database update is applied.'
+                    : 'Checking your plan allowance…'}
+              </p>
+              <p>
+                {aiLimits.enabled
+                  ? `Choose up to ${aiLimits.max_chapters} chapters and ${aiLimits.min_questions}–${aiLimits.max_questions} questions. The set stays private and does not enter the public question bank.`
+                  : 'AI DPPs are turned off by the admin.'}
+              </p>
+              {(quota?.quota ?? 0) === 0 && (
+                <Link to="/subscription" className="inline-flex font-semibold text-govt-300 underline">See plans that include AI DPPs</Link>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {error && (
           <div className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
@@ -140,7 +258,7 @@ export function CustomPracticePage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-white">Chapters</h2>
               <div className="flex items-center gap-3">
-                <span className="text-xs text-navy-400">{selected.length} of {MAX_CHAPTERS} selected</span>
+                <span className="text-xs text-navy-400">{selected.length} of {chapterLimit} selected</span>
                 <button
                   type="button"
                   onClick={selectAll}
@@ -235,10 +353,22 @@ export function CustomPracticePage() {
 
         <Card className="border-white/10 bg-[#11121c]">
           <CardContent className="space-y-4 p-6 sm:space-y-6">
+            <label className="block space-y-2">
+              <span className="text-base font-semibold text-white">Name this DPP</span>
+              <input
+                type="text"
+                value={title}
+                maxLength={120}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Optional — for example, Electrostatics drill"
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-navy-500 focus:border-govt-400 focus:outline-none"
+              />
+            </label>
+
             <div className="space-y-3">
               <h2 className="text-base font-semibold text-white">Difficulty</h2>
               <div className="flex flex-wrap gap-2">
-                {DIFFICULTIES.map((d) => (
+                {(builder === 'ai' ? DIFFICULTIES.filter((d) => d.value === 'ANY' || aiLimits.difficulties.includes(d.value)) : DIFFICULTIES).map((d) => (
                   <button
                     key={d.value}
                     type="button"
@@ -260,7 +390,7 @@ export function CustomPracticePage() {
             <div className="space-y-3">
               <h2 className="text-base font-semibold text-white">Number of questions</h2>
               <div className="flex flex-wrap gap-2">
-                {COUNT_OPTIONS.map((n) => (
+                {countOptions.map((n) => (
                   <button
                     key={n}
                     type="button"
@@ -284,12 +414,12 @@ export function CustomPracticePage() {
                 {selected.length === 0 ? 'Pick at least one chapter to continue.' : `${count} questions from ${selected.length} chapter${selected.length > 1 ? 's' : ''}`}
               </p>
               <Button
-                onClick={handleBuild}
+                onClick={builder === 'ai' ? handleAiBuild : handleBuild}
                 loading={submitting}
-                disabled={selected.length === 0 || submitting}
+                disabled={selected.length === 0 || submitting || (builder === 'ai' && (!aiLimits.enabled || (quota?.remaining ?? 0) <= 0))}
               >
                 <Sparkles className="mr-2 h-4 w-4" />
-                {submitting ? 'Building test' : 'Build and start test'}
+                {submitting ? 'Building DPP' : builder === 'ai' ? 'Generate and start AI DPP' : 'Build and start DPP'}
               </Button>
             </div>
           </CardContent>

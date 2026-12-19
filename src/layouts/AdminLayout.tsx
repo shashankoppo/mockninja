@@ -52,7 +52,9 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     items: [
       { to: '/admin/attempts', labelKey: 'admin.attemptsTitle', icon: ListChecks, end: false },
       { to: '/admin/rankings', labelKey: 'admin.rankingsTitle', icon: Trophy, end: false },
-      { to: '/admin/users', labelKey: 'admin.usersTitle', icon: Users, end: false },
+      { to: '/admin/users', labelKey: 'admin.usersTitle', icon: Users, end: true },
+      { to: '/admin/users/deletions', labelKey: 'admin.deletionRequests', icon: Users, end: false },
+      { to: '/admin/reports', labelKey: 'admin.reportsTitle', icon: BarChart3, end: false },
     ],
   },
   {

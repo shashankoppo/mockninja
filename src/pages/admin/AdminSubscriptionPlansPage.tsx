@@ -26,6 +26,7 @@ interface PlanRow {
   sort_order: number;
   pricing_model: PricingModel;
   mock_quota: number | null;
+  ai_dpp_monthly_quota: number;
 }
 
 const PLANS_KEY = ['admin-subscription-plans'];
@@ -76,12 +77,15 @@ export function AdminSubscriptionPlansPage() {
   const { data: plans, isLoading } = useQuery({
     queryKey: PLANS_KEY,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const columns = 'id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota';
+      const first = await supabase.from('subscription_plans').select(columns).order('sort_order', { ascending: true });
+      if (!first.error) return (first.data || []) as PlanRow[];
+      const fallback = await supabase
         .from('subscription_plans')
         .select('id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota')
         .order('sort_order', { ascending: true });
-      if (error) throw error;
-      return (data || []) as PlanRow[];
+      if (fallback.error) throw fallback.error;
+      return (fallback.data || []).map((row) => ({ ...row, ai_dpp_monthly_quota: 0 })) as PlanRow[];
     },
   });
 
@@ -199,6 +203,7 @@ export function AdminSubscriptionPlansPage() {
                       {plan.mock_quota !== null && (
                         <p className="mt-1 text-xs font-medium text-navy-700">{plan.mock_quota} mock tests included</p>
                       )}
+                      <p className="mt-1 text-xs font-medium text-navy-700">{plan.ai_dpp_monthly_quota} AI DPPs / month</p>
                       <p className="mt-1 text-xs text-navy-500">{plan.description || 'No description'}</p>
                       <ul className="mt-3 space-y-1">
                         {(plan.features_json || []).slice(0, 4).map((f, i) => (
@@ -268,6 +273,7 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
     billing_period: plan?.billing_period || 'MONTHLY',
     pricing_model: plan?.pricing_model || 'TIERS',
     mock_quota: plan?.mock_quota === null || plan?.mock_quota === undefined ? '' : String(plan.mock_quota),
+    ai_dpp_monthly_quota: String(plan?.ai_dpp_monthly_quota ?? 0),
     features_json: (plan?.features_json || []).join('\n'),
     is_active: plan?.is_active ?? true,
     sort_order: plan?.sort_order ?? 0,
@@ -280,6 +286,7 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
     const price = Number(form.price_inr);
     const quota = form.mock_quota.trim();
     const quotaNumber = quota === '' ? null : Number(quota);
+    const aiQuota = Number(form.ai_dpp_monthly_quota);
     if (!name) {
       toast.error('Plan name is required');
       return;
@@ -296,6 +303,10 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
       toast.error('Mock count must be a whole number of 0 or more');
       return;
     }
+    if (!Number.isInteger(aiQuota) || aiQuota < 0) {
+      toast.error('AI DPP allowance must be a whole number of 0 or more');
+      return;
+    }
     setSaving(true);
     const payload = {
       name,
@@ -305,6 +316,7 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
       billing_period: form.billing_period,
       pricing_model: form.pricing_model,
       mock_quota: quotaNumber,
+      ai_dpp_monthly_quota: aiQuota,
       features_json: form.features_json.split('\n').map((s) => s.trim()).filter(Boolean),
       is_active: form.is_active,
       sort_order: Number(form.sort_order),
@@ -365,6 +377,9 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
             </label>
             <label className="text-xs text-white/70">Mock tests
               <input type="number" min={0} value={form.mock_quota} placeholder="None" onChange={(e) => setForm({ ...form, mock_quota: e.target.value })} className={inputClass} />
+            </label>
+            <label className="text-xs text-white/70">AI DPPs / month
+              <input type="number" min={0} value={form.ai_dpp_monthly_quota} onChange={(e) => setForm({ ...form, ai_dpp_monthly_quota: e.target.value })} className={inputClass} />
             </label>
             <label className="text-xs text-white/70">Sort order
               <input type="number" min={0} value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} className={inputClass} />

@@ -53,13 +53,13 @@ export function CustomPracticeHistoryPage() {
           className="inline-flex items-center gap-2 text-sm text-navy-400 transition-colors hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to practice builder
+          Back to DPP builder
         </button>
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-white">Your custom practice tests</h1>
-            <p className="text-sm text-navy-400">Every practice set you have built, with your latest attempt status.</p>
+            <h1 className="text-2xl font-bold text-white">Your DPPs</h1>
+            <p className="text-sm text-navy-400">Every set you built from published questions, with your latest attempt.</p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => refetch()}>
             <RefreshCw className="mr-2 h-4 w-4" />

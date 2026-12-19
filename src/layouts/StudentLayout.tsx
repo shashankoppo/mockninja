@@ -52,6 +52,7 @@ const navGroups: NavGroup[] = [
       { to: '/study-plan', labelKey: 'nav.studyPlan', icon: Calendar },
       { to: '/subscription', labelKey: 'nav.subscription', icon: CreditCard },
       { to: '/billing', labelKey: 'Billing', icon: Receipt },
+      { to: '/notifications', labelKey: 'nav.notifications', icon: Bell },
       { to: '/report-question', labelKey: 'nav.reportQuestion', icon: Flag },
     ],
   },

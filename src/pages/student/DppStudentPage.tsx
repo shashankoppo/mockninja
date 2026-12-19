@@ -187,7 +187,7 @@ export function DppStudentPage() {
               {streak ?? 0} day streak
             </Badge>
             <Button variant="secondary" size="sm" onClick={() => navigate('/dpp/custom')}>
-              Build custom test
+              Create your DPP
               <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           </div>

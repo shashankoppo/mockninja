@@ -1,4 +1,5 @@
 import { useState, useMemo, Fragment, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Plus, Search, Pencil, Trash2, X, Eye, Check, Copy, FileQuestion,
   ListFilter, ChevronDown, ChevronUp, ChevronLeft, ChevronRight,
@@ -89,16 +90,24 @@ const emptyForm: FormData = {
   source_reference: '',
 };
 
+const REVIEW_STATUSES = new Set(['DRAFT', 'REVIEW', 'PUBLISHED', 'REJECTED']);
+
 export function AdminQuestionsPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const initialStatus = searchParams.get('status') ?? '';
+  const initialSource = searchParams.get('source') ?? '';
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [filters, setFilters] = useState<{
     subjectId?: number; status?: string; difficulty?: string; type?: string;
     licence?: string; source?: string; chapterId?: number;
-  }>({});
+  }>({
+    status: REVIEW_STATUSES.has(initialStatus) ? initialStatus : undefined,
+    source: initialSource === 'AI_GENERATED' ? initialSource : undefined,
+  });
   const [sortBy, setSortBy] = useState<SortColumn>('created_at');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [showForm, setShowForm] = useState(false);
@@ -604,6 +613,14 @@ export function AdminQuestionsPage() {
             <option value="REVIEW">{t('admin.review')}</option>
             <option value="PUBLISHED">{t('admin.published')}</option>
             <option value="REJECTED">{t('admin.rejected')}</option>
+          </select>
+          <select
+            value={filters.source ?? ''}
+            onChange={(e) => updateFilter('source', e.target.value)}
+            className="rounded-lg border border-white/10 bg-[#11121c] px-3 py-2.5 text-sm text-navy-200 focus:border-govt-500 focus:outline-none"
+          >
+            <option value="">All sources</option>
+            <option value="AI_GENERATED">AI generated</option>
           </select>
           <select
             value={filters.licence ?? ''}

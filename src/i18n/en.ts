@@ -18,6 +18,7 @@ export default {
   'nav.me': 'Me',
   'nav.myProfile': 'My Profile',
   'nav.reportQuestion': 'Report a Question',
+  'nav.notifications': 'Notifications',
 
   'common.login': 'Log in',
   'common.signup': 'Sign up',
@@ -516,6 +517,7 @@ export default {
   'admin.stepMocks': 'Create and publish a mock test',
   'admin.stepReports': 'Review student performance reports',
   'admin.actionQuestions': 'Manage Questions',
+  'admin.actionAi': 'AI Studio',
   'admin.actionMocks': 'Manage Mocks',
   'admin.actionReports': 'View Reports',
   'admin.actionHomepage': 'Homepage Manager',
@@ -528,6 +530,7 @@ export default {
   'dashboard.reattemptReady': 'Your re-attempt mock is ready!',
 
   'admin.reportsTitle': 'Reports',
+  'admin.deletionRequests': 'Deletion requests',
   'admin.reportsDesc': 'Platform analytics, student performance, and content insights.',
   'admin.avgScore': 'Avg. score',
   'admin.publishedQs': 'Published questions',

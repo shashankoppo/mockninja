@@ -6,12 +6,13 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { AiGenerateForm } from '@/components/admin/AiGenerateForm';
+import { AiGenerationPolicyCard } from '@/components/admin/AiGenerationPolicyCard';
 import { AiProviderSettingsCard } from '@/components/admin/AiProviderSettingsCard';
 import { AiJobsTable } from '@/components/admin/AiJobsTable';
 
 interface LedgerRow {
   id: string;
-  purpose: 'STUDIO' | 'DAILY_TOPUP';
+  purpose: 'STUDIO' | 'DAILY_TOPUP' | 'STUDENT_DPP';
   tokens_in: number;
   tokens_out: number;
   cost_paise: number;
@@ -55,11 +56,13 @@ export function AdminAiPage() {
         <header className="space-y-1">
           <h1 className="text-2xl font-bold text-navy-900">AI Question Studio</h1>
           <p className="text-sm text-navy-600">
-            Generate questions for a chapter, review them, then publish. Jobs, provider settings, and spend are shown below.
+            Create a DPP, chapter test, subject test, full-syllabus paper, or previous-year style set. Questions stay in review until you publish them, and the test stays a draft until you publish that too.
           </p>
         </header>
 
         <AiGenerateForm />
+
+        <AiGenerationPolicyCard />
 
         <AiProviderSettingsCard />
 
@@ -125,7 +128,7 @@ export function AdminAiPage() {
                       {data.slice(0, 50).map((r) => (
                         <tr key={r.id} className="border-t border-navy-100 text-navy-800">
                           <td className="py-2 pr-4">{new Date(r.created_at).toLocaleString('en-IN')}</td>
-                          <td className="py-2 pr-4">{r.purpose === 'STUDIO' ? 'Studio' : 'Daily top-up'}</td>
+                          <td className="py-2 pr-4">{r.purpose === 'STUDIO' ? 'Admin studio' : r.purpose === 'STUDENT_DPP' ? 'Student AI DPP' : 'Daily top-up'}</td>
                           <td className="py-2 pr-4 text-right tabular-nums">{r.tokens_in.toLocaleString('en-IN')}</td>
                           <td className="py-2 pr-4 text-right tabular-nums">{r.tokens_out.toLocaleString('en-IN')}</td>
                           <td className="py-2 text-right tabular-nums">{formatRupees(r.cost_paise)}</td>

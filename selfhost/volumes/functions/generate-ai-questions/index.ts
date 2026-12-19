@@ -7,7 +7,7 @@ import {
   type ProviderName,
   type ProviderSettings,
 } from "./providers.ts";
-import { buildPrompt, isValidQuestion, type GeneratedQuestion } from "./prompt.ts";
+import { buildPrompt, isValidQuestion, itemType, type GeneratedQuestion } from "./prompt.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,6 +29,78 @@ const DEFAULT_SETTINGS: ProviderSettings = {
 };
 
 type GenMode = "questions" | "dpp" | "mock_test";
+const TEST_CATEGORIES = ["Full Syllabus", "Subject Test", "Chapter Test", "PYQ", "DPP"] as const;
+type TestCategory = (typeof TEST_CATEGORIES)[number];
+const QUESTION_TYPES = ["MCQ", "NUMERICAL", "MIXED"] as const;
+const DIFFICULTIES = ["EASY", "MEDIUM", "HARD"] as const;
+
+interface GenerationPolicy {
+  admin_studio_enabled: boolean;
+  student_ai_dpp_enabled: boolean;
+  student_max_questions: number;
+  student_min_questions: number;
+  student_max_chapters: number;
+  student_minutes_per_question: number;
+  student_min_duration_min: number;
+  admin_max_questions: number;
+  admin_questions_only_max: number;
+  admin_max_chapters: number;
+  admin_max_duration_min: number;
+  enabled_kinds: TestCategory[];
+  enabled_types: Array<(typeof QUESTION_TYPES)[number]>;
+  enabled_difficulties: Array<(typeof DIFFICULTIES)[number]>;
+}
+
+const DEFAULT_POLICY: GenerationPolicy = {
+  admin_studio_enabled: true,
+  student_ai_dpp_enabled: true,
+  student_max_questions: 10,
+  student_min_questions: 5,
+  student_max_chapters: 3,
+  student_minutes_per_question: 2,
+  student_min_duration_min: 15,
+  admin_max_questions: 15,
+  admin_questions_only_max: 10,
+  admin_max_chapters: 4,
+  admin_max_duration_min: 300,
+  enabled_kinds: [...TEST_CATEGORIES],
+  enabled_types: [...QUESTION_TYPES],
+  enabled_difficulties: [...DIFFICULTIES],
+};
+
+function clampInt(value: unknown, min: number, max: number, fallback: number) {
+  const n = Number(value);
+  if (!Number.isInteger(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function pickList<T extends string>(value: unknown, allowed: readonly T[], fallback: readonly T[]): T[] {
+  if (!Array.isArray(value)) return [...fallback];
+  const picked = value.filter((item): item is T => typeof item === "string" && (allowed as readonly string[]).includes(item));
+  return picked.length > 0 ? picked : [...fallback];
+}
+
+function parsePolicy(value: unknown): GenerationPolicy {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  const studentMax = clampInt(raw.student_max_questions, 1, 20, DEFAULT_POLICY.student_max_questions);
+  const adminMax = clampInt(raw.admin_max_questions, 1, 30, DEFAULT_POLICY.admin_max_questions);
+  return {
+    admin_studio_enabled: raw.admin_studio_enabled !== false,
+    student_ai_dpp_enabled: raw.student_ai_dpp_enabled !== false,
+    student_max_questions: studentMax,
+    student_min_questions: clampInt(raw.student_min_questions, 1, studentMax, Math.min(DEFAULT_POLICY.student_min_questions, studentMax)),
+    student_max_chapters: clampInt(raw.student_max_chapters, 1, 8, DEFAULT_POLICY.student_max_chapters),
+    student_minutes_per_question: clampInt(raw.student_minutes_per_question, 1, 15, DEFAULT_POLICY.student_minutes_per_question),
+    student_min_duration_min: clampInt(raw.student_min_duration_min, 5, 180, DEFAULT_POLICY.student_min_duration_min),
+    admin_max_questions: adminMax,
+    admin_questions_only_max: clampInt(raw.admin_questions_only_max, 1, adminMax, Math.min(DEFAULT_POLICY.admin_questions_only_max, adminMax)),
+    admin_max_chapters: clampInt(raw.admin_max_chapters, 1, 12, DEFAULT_POLICY.admin_max_chapters),
+    admin_max_duration_min: clampInt(raw.admin_max_duration_min, 15, 360, DEFAULT_POLICY.admin_max_duration_min),
+    enabled_kinds: pickList(raw.enabled_kinds, TEST_CATEGORIES, TEST_CATEGORIES),
+    enabled_types: pickList(raw.enabled_types, QUESTION_TYPES, QUESTION_TYPES),
+    enabled_difficulties: pickList(raw.enabled_difficulties, DIFFICULTIES, DIFFICULTIES),
+  };
+}
 
 function parseSettings(value: unknown): ProviderSettings | null {
   if (!value || typeof value !== "object") return null;
@@ -48,12 +120,56 @@ function parseSettings(value: unknown): ProviderSettings | null {
 }
 
 function parseAiText(text: string): unknown[] | null {
+  const cleaned = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
   try {
-    const parsed = JSON.parse(text);
-    return Array.isArray(parsed) ? parsed : null;
+    const parsed = JSON.parse(cleaned);
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === "object") {
+      const record = parsed as Record<string, unknown>;
+      for (const key of ["questions", "items", "data"]) {
+        if (Array.isArray(record[key])) return record[key] as unknown[];
+      }
+    }
+    return null;
   } catch {
     return null;
   }
+}
+
+async function studentDppAllowance(admin: ReturnType<typeof createClient>, userId: string) {
+  const { data: sub } = await admin
+    .from("user_subscriptions")
+    .select("expires_at, plan:plan_id(name, ai_dpp_monthly_quota)")
+    .eq("user_id", userId)
+    .eq("status", "ACTIVE")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const rawPlan = sub?.plan as { name?: string; ai_dpp_monthly_quota?: number } | { name?: string; ai_dpp_monthly_quota?: number }[] | null;
+  const plan = Array.isArray(rawPlan) ? rawPlan[0] : rawPlan;
+  const expired = Boolean(sub?.expires_at && new Date(sub.expires_at).getTime() < Date.now());
+  let quota = !expired && plan ? Number(plan.ai_dpp_monthly_quota ?? 0) : 0;
+  let planName = !expired && plan?.name ? plan.name : "Free";
+  if (!plan || expired) {
+    const { data: freePlan } = await admin
+      .from("subscription_plans")
+      .select("name, ai_dpp_monthly_quota")
+      .eq("slug", "free")
+      .maybeSingle();
+    quota = Number(freePlan?.ai_dpp_monthly_quota ?? 0);
+    planName = freePlan?.name ?? "Free";
+  }
+  const start = new Date();
+  start.setUTCDate(1);
+  start.setUTCHours(0, 0, 0, 0);
+  const { count } = await admin
+    .from("ai_usage_ledger")
+    .select("id", { count: "exact", head: true })
+    .eq("created_by", userId)
+    .eq("purpose", "STUDENT_DPP")
+    .gte("created_at", start.toISOString());
+  const used = count ?? 0;
+  return { quota, used, remaining: Math.max(0, quota - used), plan_name: planName };
 }
 
 Deno.serve(async (req: Request) => {
@@ -82,22 +198,72 @@ Deno.serve(async (req: Request) => {
       .eq("id", userId)
       .maybeSingle();
     if (profileError) throw profileError;
-    if (profile?.role !== "ADMIN") return json({ error: "Admin access required" }, 403);
+    const isAdmin = profile?.role === "ADMIN";
+    const isStudent = profile?.role === "STUDENT";
+    if (!isAdmin && !isStudent) return json({ error: "Sign in required" }, 403);
+
+    const { data: policyRow, error: policyError } = await admin
+      .from("platform_settings")
+      .select("value")
+      .eq("key", "AI_GENERATION_POLICY")
+      .maybeSingle();
+    if (policyError) throw policyError;
+    const policy = parsePolicy(policyRow?.value);
+    if (isStudent && !policy.student_ai_dpp_enabled) {
+      return json({ error: "AI DPPs are turned off. Ask an admin if you need them." }, 403);
+    }
+    if (isAdmin && !policy.admin_studio_enabled) {
+      return json({ error: "AI studio is turned off in generation rules." }, 403);
+    }
 
     const body = await req.json().catch(() => null);
-    const mode: GenMode = body?.mode === "dpp" || body?.mode === "mock_test" ? body.mode : "questions";
-    const chapterId = Number(body?.chapter_id);
+    const mode: GenMode = isStudent
+      ? "dpp"
+      : body?.mode === "dpp" || body?.mode === "mock_test" ? body.mode : "questions";
+    const requestedCategory = typeof body?.category === "string" ? body.category : "";
+    const category: TestCategory = isStudent
+      ? "DPP"
+      : TEST_CATEGORIES.includes(requestedCategory as TestCategory)
+        ? requestedCategory as TestCategory
+        : mode === "dpp" ? "DPP" : "Chapter Test";
+    const chapterCap = isStudent
+      ? policy.student_max_chapters
+      : category === "Chapter Test" || mode === "questions" ? 1 : policy.admin_max_chapters;
+    const rawIds = Array.isArray(body?.chapter_ids) ? body.chapter_ids : [body?.chapter_id];
+    const chapterIds = [...new Set(rawIds.map((id: unknown) => Number(id)).filter((id: number) => Number.isInteger(id) && id > 0))]
+      .slice(0, chapterCap);
     const count = Number(body?.count);
-    const type = body?.type;
+    const type = body?.type === "MIXED" && mode !== "questions" ? "MIXED" : body?.type;
     const difficulty = body?.difficulty;
     const title = typeof body?.title === "string" ? body.title.trim() : "";
-    const durationMin = Number(body?.duration_min) || (mode === "dpp" ? 60 : 180);
+    const maxCount = isStudent
+      ? policy.student_max_questions
+      : mode === "questions" ? policy.admin_questions_only_max : policy.admin_max_questions;
+    const minCount = isStudent ? policy.student_min_questions : 1;
+    const fallbackDuration = category === "DPP" ? 30 : category === "Full Syllabus" || category === "PYQ" ? 180 : 60;
+    const durationMin = isStudent
+      ? Math.max(policy.student_min_duration_min, count * policy.student_minutes_per_question)
+      : Math.min(policy.admin_max_duration_min, Math.max(5, Number(body?.duration_min) || fallbackDuration));
 
-    if (!Number.isInteger(chapterId) || chapterId <= 0) return json({ error: "Choose a chapter" }, 400);
-    if (!Number.isInteger(count) || count < 1 || count > 10) return json({ error: "Ask for 1 to 10 questions" }, 400);
-    if (!["MCQ", "NUMERICAL"].includes(type)) return json({ error: "Invalid question type" }, 400);
-    if (!["EASY", "MEDIUM", "HARD"].includes(difficulty)) return json({ error: "Invalid difficulty" }, 400);
-    if ((mode === "dpp" || mode === "mock_test") && !title) return json({ error: "A title is required for tests and DPPs" }, 400);
+    if (!isStudent && (mode === "dpp" || mode === "mock_test") && !policy.enabled_kinds.includes(category)) {
+      return json({ error: `${category} is turned off in generation rules.` }, 403);
+    }
+    if (chapterIds.length === 0) return json({ error: "Choose a chapter" }, 400);
+    if (!Number.isInteger(count) || count < minCount || count > maxCount) return json({ error: `Ask for ${minCount} to ${maxCount} questions` }, 400);
+    if (!policy.enabled_types.includes(type)) return json({ error: "That question type is turned off." }, 400);
+    if (!policy.enabled_difficulties.includes(difficulty)) return json({ error: "That difficulty is turned off." }, 400);
+    if (!isStudent && (mode === "dpp" || mode === "mock_test") && !title) return json({ error: "A title is required for tests and DPPs" }, 400);
+    const dppTitle = title || `AI DPP — ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}`;
+
+    if (isStudent) {
+      const allowance = await studentDppAllowance(admin, userId);
+      if (allowance.quota <= 0) {
+        return json({ error: "Your plan does not include AI DPPs. Upgrade to create one." }, 403);
+      }
+      if (allowance.remaining <= 0) {
+        return json({ error: `You have used ${allowance.used} of ${allowance.quota} AI DPPs this month.` }, 403);
+      }
+    }
 
     const { data: settingRow, error: settingError } = await admin
       .from("platform_settings")
@@ -114,21 +280,20 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const { data: chapter, error: chapterError } = await admin
+    const { data: chapterRows, error: chapterError } = await admin
       .from("chapters")
       .select("id, name, subject:subject_id(name)")
-      .eq("id", chapterId)
-      .maybeSingle();
+      .in("id", chapterIds);
     if (chapterError) throw chapterError;
-    if (!chapter) return json({ error: "Chapter not found" }, 404);
-    const subjectName = (chapter.subject as unknown as { name: string } | null)?.name ?? "";
+    const chapters = (chapterRows ?? []) as unknown as { id: number; name: string; subject: { name: string } | null }[];
+    if (chapters.length !== chapterIds.length) return json({ error: "Chapter not found" }, 404);
 
     const { data: job, error: jobError } = await admin
       .from("ai_generation_jobs")
       .insert({
         requested_by: userId,
-        chapter_id: chapterId,
-        question_type: type,
+        chapter_id: chapterIds[0],
+        question_type: type === "MIXED" ? "MCQ" : type,
         difficulty,
         requested_count: count,
         provider: settings.provider,
@@ -141,28 +306,52 @@ Deno.serve(async (req: Request) => {
     if (jobError) throw jobError;
     jobId = job.id;
 
-    const prompt = buildPrompt(subjectName, chapter.name, type, difficulty, count);
-    const result = await callProvider(settings.provider, settings.model, prompt, Deno.env.get(providerKeyName(settings.provider)) ?? "");
-    const tokensIn = result.tokensIn;
-    const tokensOut = result.tokensOut;
-    const cost = costPaise(tokensIn, tokensOut, settings);
+    const perChapter = Math.max(1, Math.ceil(count / chapters.length));
+    let remaining = count;
+    let tokensIn = 0;
+    let tokensOut = 0;
+    let parsedOk = true;
+    let skipped = 0;
+    const valid: { q: GeneratedQuestion; chapterId: number; itemType: "MCQ" | "NUMERICAL" }[] = [];
+    const apiKey = Deno.env.get(providerKeyName(settings.provider)) ?? "";
 
-    const parsed = parseAiText(result.text);
-    const valid = parsed ? (parsed as GeneratedQuestion[]).filter((q) => isValidQuestion(q, type)) : [];
-    const skipped = parsed ? parsed.length - valid.length : 0;
+    for (const chapter of chapters) {
+      if (remaining <= 0) break;
+      const ask = Math.min(perChapter, remaining);
+      const subjectName = chapter.subject?.name ?? "";
+      const prompt = buildPrompt(subjectName, chapter.name, type, difficulty, ask, category);
+      const result = await callProvider(settings.provider, settings.model, prompt, apiKey);
+      tokensIn += result.tokensIn;
+      tokensOut += result.tokensOut;
+      const parsed = parseAiText(result.text);
+      if (!parsed) {
+        parsedOk = false;
+        continue;
+      }
+      const accepted = (parsed as GeneratedQuestion[]).filter((q) => isValidQuestion(q, type));
+      skipped += parsed.length - accepted.length;
+      for (const q of accepted) {
+        if (valid.length >= count) break;
+        const kind = itemType(q, type);
+        if (!kind) continue;
+        valid.push({ q, chapterId: chapter.id, itemType: kind });
+      }
+      remaining = count - valid.length;
+    }
+    const cost = costPaise(tokensIn, tokensOut, settings);
 
     let created = 0;
     let mockTestId: string | null = null;
 
     if (valid.length > 0) {
-      const questionRows = valid.map((q) => ({
+      const questionRows = valid.map(({ q, chapterId, itemType: kind }) => ({
         chapter_id: chapterId,
-        type,
+        type: kind,
         difficulty,
         statement_tex: q.statement_tex.trim(),
-        options_json: type === "MCQ" ? q.options : null,
-        answer_json: type === "MCQ" ? { option: q.correct_option } : { value: q.correct_value },
-        tolerance: type === "NUMERICAL" ? q.tolerance : null,
+        options_json: kind === "MCQ" ? q.options : null,
+        answer_json: kind === "MCQ" ? { option: q.correct_option } : { value: q.correct_value },
+        tolerance: kind === "NUMERICAL" ? q.tolerance : null,
         solution_tex: q.solution_tex.trim(),
         review_status: "REVIEW",
         source: "AI_GENERATED",
@@ -173,32 +362,34 @@ Deno.serve(async (req: Request) => {
           job_id: jobId,
           generated_at: new Date().toISOString(),
           reviewed: false,
+          category,
+          private: isStudent,
         },
+        ...(isStudent ? { licence: "OWNED" } : {}),
       }));
       const { data: inserted, error: insertError } = await admin.from("questions").insert(questionRows).select("id");
       if (insertError) throw insertError;
       created = inserted?.length ?? 0;
 
       if (created > 0 && (mode === "dpp" || mode === "mock_test")) {
-        const category = mode === "dpp" ? "DPP" : "AI Generated";
         const { data: mock, error: mockError } = await admin
           .from("mock_tests")
           .insert({
-            title,
+            title: isStudent ? dppTitle : title,
             category,
             mode: "EXAM",
             duration_min: durationMin,
             total_marks: created * 4,
             access: "FREE",
-            status: "DRAFT",
+            status: isStudent ? "PUBLISHED" : "DRAFT",
             kind: "AI_STUDIO",
-            visibility: "PUBLIC",
+            visibility: isStudent ? "PRIVATE" : "PUBLIC",
             owner_user_id: userId,
             marking_scheme: {
               mcq: { correct: 4, wrong: -1 },
               numerical: { correct: 4, wrong: 0 },
             },
-            meta_json: { ai_job_id: jobId, chapter_id: chapterId, difficulty },
+            meta_json: { ai_job_id: jobId, chapter_ids: chapterIds, difficulty, question_type: type },
           })
           .select("id")
           .single();
@@ -213,21 +404,35 @@ Deno.serve(async (req: Request) => {
         }));
         const { error: mtqError } = await admin.from("mock_test_questions").insert(mtqRows);
         if (mtqError) throw mtqError;
+        if (isStudent && mockTestId) {
+          const { error: setError } = await admin.from("custom_practice_sets").insert({
+            user_id: userId,
+            mock_test_id: mockTestId,
+            chapter_ids: chapterIds,
+            difficulty,
+            question_count: created,
+          });
+          if (setError) throw setError;
+        }
       }
     }
 
-    await admin.from("ai_usage_ledger").insert({
-      purpose: "STUDIO",
-      tokens_in: tokensIn,
-      tokens_out: tokensOut,
-      cost_paise: cost,
-      created_by: userId,
-    });
+    if (!isStudent || created > 0) {
+      await admin.from("ai_usage_ledger").insert({
+        purpose: isStudent ? "STUDENT_DPP" : "STUDIO",
+        tokens_in: tokensIn,
+        tokens_out: tokensOut,
+        cost_paise: cost,
+        created_by: userId,
+      });
+    }
 
-    const finalStatus = parsed === null || created === 0 ? "FAILED" : "SUCCEEDED";
-    const errorMessage = parsed === null
-      ? "The AI response could not be read"
-      : created === 0 ? "No usable questions were generated" : null;
+    const finalStatus = created === 0 ? "FAILED" : "SUCCEEDED";
+    const errorMessage = created > 0
+      ? null
+      : !parsedOk
+        ? "The AI response could not be read"
+        : "No usable questions were generated";
     const { error: finishError } = await admin
       .from("ai_generation_jobs")
       .update({
@@ -248,10 +453,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const modeMessage = mode === "questions"
-      ? "Questions were saved for review. They reach students only after they are published."
-      : mode === "dpp"
-        ? `DPP "${title}" created as a draft with ${created} questions. Review and publish it from the mock builder.`
-        : `Mock test "${title}" created as a draft with ${created} questions. Review and publish it from the mock builder.`;
+      ? "Questions were saved for review. Students see them only after you publish each question."
+      : isStudent
+        ? `Your AI DPP is ready with ${created} questions.`
+        : `${category} "${title}" is a draft with ${created} questions. Publish the questions, then publish the test.`;
 
     return json({
       job_id: jobId,

@@ -70,7 +70,7 @@ Deno.serve(async (req: Request) => {
 
       const [{ data: profile }, { data: mockTest }] = await Promise.all([
         serviceClient.from('profiles').select('exam_timer_mode, exam_timer_minutes').eq('id', user.id).maybeSingle(),
-        serviceClient.from('mock_tests').select('duration_min, status, access, marking_scheme, total_marks').eq('id', mock_test_id).maybeSingle(),
+        serviceClient.from('mock_tests').select('duration_min, status, access, marking_scheme, total_marks, visibility, owner_user_id').eq('id', mock_test_id).maybeSingle(),
       ]);
 
       if (!profile) {
@@ -92,6 +92,12 @@ Deno.serve(async (req: Request) => {
       if (!mockTest || mockTest.status !== 'PUBLISHED') {
         return new Response(JSON.stringify({ error: 'Mock test is not available' }), {
           status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (mockTest.visibility === 'PRIVATE' && mockTest.owner_user_id !== user.id) {
+        return new Response(JSON.stringify({ error: 'Mock test is not available' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 

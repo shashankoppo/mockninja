@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
@@ -263,7 +264,7 @@ export function AdminUsersPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">{t('admin.usersTitle' as string) || 'Users'}</h1>
-          <p className="text-sm text-navy-500">Search users, manage roles, suspend accounts, and remove users with complete data deletion.</p>
+          <p className="text-sm text-navy-500">Search users, manage roles, suspend accounts, and remove users with complete data deletion. <Link to="/admin/users/deletions" className="font-semibold text-govt-300 underline">Open deletion requests</Link>.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
