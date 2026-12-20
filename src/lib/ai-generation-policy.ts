@@ -117,7 +117,7 @@ export function questionCountChoices(min: number, max: number) {
   return [...values].sort((a, b) => a - b);
 }
 
-export const AI_POLICY_QUERY_KEY = ['admin-ai-generation-policy'] as const;
+export const AI_POLICY_QUERY_KEY = ['admin-ai-generation-policy', 'v2'] as const;
 
 export type AiPolicyQueryResult = {
   policy: AiGenerationPolicy;

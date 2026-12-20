@@ -38,7 +38,7 @@ export function AiGenerationPolicyCard() {
   const savedSafe = coerceAiPolicyQuery(saved);
 
   useEffect(() => {
-    if (saved) setForm(coerceAiPolicyQuery(saved).policy);
+    setForm({ ...DEFAULT_AI_POLICY, ...coerceAiPolicyQuery(saved).policy });
   }, [saved]);
 
   const setNumber = (field: keyof AiGenerationPolicy, value: string) => {

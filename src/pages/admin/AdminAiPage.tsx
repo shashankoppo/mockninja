@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { AiGenerateForm } from '@/components/admin/AiGenerateForm';
 import { AiGenerationPolicyCard } from '@/components/admin/AiGenerationPolicyCard';
 import { AiOpsStatusCard } from '@/components/admin/AiOpsStatusCard';
@@ -61,15 +62,11 @@ export function AdminAiPage() {
           </p>
         </header>
 
-        <AiOpsStatusCard />
-
-        <AiGenerateForm />
-
-        <AiGenerationPolicyCard />
-
-        <AiProviderSettingsCard />
-
-        <AiJobsTable />
+        <ErrorBoundary compact><AiOpsStatusCard /></ErrorBoundary>
+        <ErrorBoundary compact><AiGenerateForm /></ErrorBoundary>
+        <ErrorBoundary compact><AiGenerationPolicyCard /></ErrorBoundary>
+        <ErrorBoundary compact><AiProviderSettingsCard /></ErrorBoundary>
+        <ErrorBoundary compact><AiJobsTable /></ErrorBoundary>
 
         {isLoading && <Skeleton className="h-32 w-full" />}
 

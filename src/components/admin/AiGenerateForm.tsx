@@ -55,7 +55,7 @@ export function AiGenerateForm() {
   const [draftId, setDraftId] = useState<string | null>(null);
 
   const { data: policyQuery } = useAiGenerationPolicy();
-  const policy = coerceAiPolicyQuery(policyQuery).policy ?? DEFAULT_AI_POLICY;
+  const policy = { ...DEFAULT_AI_POLICY, ...coerceAiPolicyQuery(policyQuery).policy };
 
   const { data: chapters } = useQuery({
     queryKey: ['admin-ai-chapters'],
@@ -277,8 +277,8 @@ export function AiGenerateForm() {
             After generation, open the <Link to="/admin/questions?status=REVIEW&source=AI_GENERATED" className="font-semibold text-govt-300 underline">review queue</Link>.
           </p>
         )}
-        {!policy.admin_studio_enabled && <p className="text-sm text-amber-200">AI studio is turned off in generation rules.</p>}
-        <Button variant="primary" onClick={handleGenerate} loading={submitting} disabled={submitting || !policy.admin_studio_enabled || kinds.length === 0}>
+        {!policy?.admin_studio_enabled && <p className="text-sm text-amber-200">AI studio is turned off in generation rules.</p>}
+        <Button variant="primary" onClick={handleGenerate} loading={submitting} disabled={submitting || !policy?.admin_studio_enabled || kinds.length === 0}>
           {mode === 'questions' ? 'Generate questions' : `Create ${kind}`}
         </Button>
       </CardContent>
