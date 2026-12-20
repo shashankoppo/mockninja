@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
-import { DEFAULT_AI_POLICY, parseAiGenerationPolicy, type AiDifficulty, type AiKind, type AiType } from '@/lib/ai-generation-policy';
+import { DEFAULT_AI_POLICY, coerceAiPolicyQuery, type AiDifficulty, type AiKind, type AiType } from '@/lib/ai-generation-policy';
+import { useAiGenerationPolicy } from '@/lib/use-ai-generation-policy';
 
 interface ChapterOption {
   id: number;
@@ -22,6 +23,7 @@ interface GenerateResult {
   skipped: number;
   mock_test_id?: string | null;
   message: string;
+  error?: string;
 }
 
 type GenMode = 'questions' | 'mock_test';
@@ -52,18 +54,8 @@ export function AiGenerateForm() {
   const [error, setError] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
 
-  const { data: policy = DEFAULT_AI_POLICY } = useQuery({
-    queryKey: ['admin-ai-generation-policy'],
-    queryFn: async () => {
-      const { data, error: fetchError } = await supabase
-        .from('platform_settings')
-        .select('value')
-        .eq('key', 'AI_GENERATION_POLICY')
-        .maybeSingle();
-      if (fetchError) throw fetchError;
-      return parseAiGenerationPolicy(data?.value);
-    },
-  });
+  const { data: policyQuery } = useAiGenerationPolicy();
+  const policy = coerceAiPolicyQuery(policyQuery).policy ?? DEFAULT_AI_POLICY;
 
   const { data: chapters } = useQuery({
     queryKey: ['admin-ai-chapters'],
@@ -78,9 +70,9 @@ export function AiGenerateForm() {
     },
   });
 
-  const kinds = KINDS.filter((item) => policy.enabled_kinds.includes(item.value));
-  const maxChapters = mode === 'questions' || kind === 'Chapter Test' ? 1 : policy.admin_max_chapters;
-  const maxCount = mode === 'questions' ? policy.admin_questions_only_max : policy.admin_max_questions;
+  const kinds = KINDS.filter((item) => (policy.enabled_kinds ?? []).includes(item.value));
+  const maxChapters = mode === 'questions' || kind === 'Chapter Test' ? 1 : (policy.admin_max_chapters ?? 4);
+  const maxCount = mode === 'questions' ? (policy.admin_questions_only_max ?? 10) : (policy.admin_max_questions ?? 15);
 
   useEffect(() => {
     if (kinds.length > 0 && !kinds.some((item) => item.value === kind)) {
@@ -152,8 +144,20 @@ export function AiGenerateForm() {
     queryClient.invalidateQueries({ queryKey: ['admin-ai-jobs'] });
     queryClient.invalidateQueries({ queryKey: ['ai-usage-ledger'] });
 
+    let serverMessage = data?.error || data?.message;
+    const context = invokeError && typeof invokeError === 'object' && 'context' in invokeError
+      ? (invokeError as { context?: { json?: () => Promise<{ error?: string }> } }).context
+      : undefined;
+    if (!serverMessage && context?.json) {
+      try {
+        const body = await context.json();
+        serverMessage = body?.error;
+      } catch {
+        serverMessage = undefined;
+      }
+    }
     if (invokeError || !data || data.status !== 'SUCCEEDED' || typeof data.created !== 'number') {
-      setError('Generation did not finish. Check the jobs below, then try again.');
+      setError(serverMessage || 'Generation did not finish. Check the jobs below, then try again.');
       return;
     }
     toast.success(data.message);

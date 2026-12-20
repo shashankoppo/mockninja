@@ -78,7 +78,10 @@ export function AdminMocksPage() {
   const [questionChapter, setQuestionChapter] = useState('');
   const [linkedIds, setLinkedIds] = useState<Set<string>>(new Set());
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [showPrivate, setShowPrivate] = useState(false);
   const [mockSearch, setMockSearch] = useState('');
+  const [linkedPreview, setLinkedPreview] = useState<{ id: string; position: number; statement_tex: string; review_status: string }[]>([]);
 
   const { data: mocks, isLoading, isError, error: loadError, refetch } = useMockTests();
   const { data: chapters } = useChapters();
@@ -122,22 +125,28 @@ export function AdminMocksPage() {
       return;
     }
 
-    const payload = {
+    const whole = (value: string, fallback: number) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? globalThis.Math.trunc(parsed) : fallback;
+    };
+    const payload: Record<string, unknown> = {
       title: form.title.trim(),
       category: form.category,
       mode: form.mode,
-      duration_min: parseInt(form.duration_min, 10) || 180,
-      total_marks: parseInt(form.total_marks, 10) || 300,
+      duration_min: globalThis.Math.max(1, whole(form.duration_min, 180)),
+      total_marks: globalThis.Math.max(0, whole(form.total_marks, 300)),
       access: form.access,
       status: form.status,
-      kind: 'STANDARD',
-      visibility: 'PUBLIC',
       marking_scheme: {
-        mcq: { correct: parseInt(form.mcqCorrect, 10) ?? 4, wrong: parseInt(form.mcqWrong, 10) ?? -1 },
-        numerical: { correct: parseInt(form.numCorrect, 10) ?? 4, wrong: parseInt(form.numWrong, 10) ?? 0 },
+        mcq: { correct: whole(form.mcqCorrect, 4), wrong: whole(form.mcqWrong, -1) },
+        numerical: { correct: whole(form.numCorrect, 4), wrong: whole(form.numWrong, 0) },
       },
       question_paper_path: form.question_paper_path,
     };
+    if (!form.id) {
+      payload.kind = 'STANDARD';
+      payload.visibility = 'PUBLIC';
+    }
 
     let result;
     if (form.id) {
@@ -169,6 +178,11 @@ export function AdminMocksPage() {
   };
 
   const handlePublish = async (id: string) => {
+    const mock = (mocks || []).find((item) => item.id === id);
+    if (!mock || mock.question_count < 1) {
+      setError('Add at least one question before publishing this test.');
+      return;
+    }
     const { error } = await supabase.from('mock_tests').update({ status: 'PUBLISHED' }).eq('id', id);
     if (error) {
       setError(error.message);
@@ -185,9 +199,20 @@ export function AdminMocksPage() {
 
     const { data: existing } = await supabase
       .from('mock_test_questions')
-      .select('question_id')
-      .eq('mock_test_id', mockId);
-    const existingIds = new Set((existing || []).map((r) => r.question_id));
+      .select('question_id, position, question:question_id(statement_tex, review_status)')
+      .eq('mock_test_id', mockId)
+      .order('position');
+    const rows = (existing || []) as unknown as { question_id: string; position: number; question: { statement_tex: string; review_status: string } | { statement_tex: string; review_status: string }[] | null }[];
+    const existingIds = new Set(rows.map((row) => row.question_id));
+    setLinkedPreview(rows.map((row) => {
+      const question = Array.isArray(row.question) ? row.question[0] : row.question;
+      return {
+        id: row.question_id,
+        position: row.position,
+        statement_tex: question?.statement_tex || 'Question',
+        review_status: question?.review_status || 'DRAFT',
+      };
+    }));
 
     setLinkedIds(existingIds);
     setShowQuestions(true);
@@ -207,6 +232,7 @@ export function AdminMocksPage() {
       const next = new Set(linkedIds);
       next.delete(q.id);
       setLinkedIds(next);
+      setLinkedPreview((current) => current.filter((item) => item.id !== q.id).map((item, index) => ({ ...item, position: index + 1 })));
       refetch();
     } else {
       const position = linkedIds.size + 1;
@@ -218,6 +244,7 @@ export function AdminMocksPage() {
         return;
       }
       setLinkedIds(new Set(linkedIds).add(q.id));
+      setLinkedPreview((current) => [...current, { id: q.id, position: current.length + 1, statement_tex: q.statement_tex, review_status: q.review_status }]);
       refetch();
     }
   };
@@ -228,7 +255,9 @@ export function AdminMocksPage() {
     return q.statement_tex.toLowerCase().includes(questionSearch.toLowerCase());
   });
 
-  const filteredMocks = (mocks || []).filter((m) => {
+  const catalogMocks = (mocks || []).filter((m) => showPrivate || m.visibility !== 'PRIVATE');
+  const filteredMocks = catalogMocks.filter((m) => {
+    if (statusFilter !== 'All' && m.status !== statusFilter) return false;
     if (categoryFilter !== 'All') {
       const catLower = m.category.toLowerCase();
       if (categoryFilter === 'PYQ' && !catLower.includes('pyq')) return false;
@@ -263,6 +292,24 @@ export function AdminMocksPage() {
         {/* Category filter + search bar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="flex flex-wrap gap-1.5">
+            {['All', 'DRAFT', 'PUBLISHED', 'ARCHIVED'].map((status) => (
+              <button
+                key={status}
+                onClick={() => setStatusFilter(status)}
+                className={cn(
+                  'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
+                  statusFilter === status ? 'bg-white text-navy-900' : 'bg-white/5 text-navy-300 hover:bg-white/10',
+                )}
+              >
+                {status === 'All' ? 'Any status' : status[0] + status.slice(1).toLowerCase()}
+              </button>
+            ))}
+            <button
+              onClick={() => setShowPrivate((value) => !value)}
+              className={cn('rounded-full px-3 py-1.5 text-xs font-semibold', showPrivate ? 'bg-amber-400 text-navy-900' : 'bg-white/5 text-navy-300 hover:bg-white/10')}
+            >
+              {showPrivate ? 'Showing private sets' : 'Catalog only'}
+            </button>
             {CATEGORY_FILTERS.map((cat) => (
               <button
                 key={cat}
@@ -300,7 +347,7 @@ export function AdminMocksPage() {
           <div className="space-y-3">
             {filteredMocks.map((m) => (
               <Card key={m.id} className="transition-shadow hover:shadow-card-hover">
-                <CardContent className="flex items-center justify-between gap-4 p-4">
+                <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="neutral" className={statusColors[m.status]}>
@@ -308,6 +355,8 @@ export function AdminMocksPage() {
                       </Badge>
                       <Badge variant="neutral">{m.category}</Badge>
                       <Badge variant="neutral">{m.mode}</Badge>
+                      {m.visibility === 'PRIVATE' && <Badge variant="neutral">Private</Badge>}
+                      {m.kind === 'AI_STUDIO' && <Badge variant="neutral">AI</Badge>}
                       <span className="text-xs text-navy-400">
                         {m.duration_min} min · {m.total_marks} marks
                       </span>
@@ -317,7 +366,7 @@ export function AdminMocksPage() {
                       {m.question_count} {t('admin.questions')}
                     </p>
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex shrink-0 flex-wrap gap-1">
                     <button
                       onClick={() => openQuestionPicker(m.id)}
                       className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-govt-400 hover:bg-govt-500/10"
@@ -574,12 +623,28 @@ export function AdminMocksPage() {
               </div>
             )}
 
+            {linkedPreview.length > 0 && (
+              <div className="max-h-40 space-y-2 overflow-y-auto border-b border-white/10 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">On this test</p>
+                {linkedPreview.map((item) => (
+                  <div key={item.id} className="flex items-center gap-3 text-sm text-navy-200">
+                    <span className="w-6 shrink-0 text-xs text-navy-400">{item.position}</span>
+                    <span className="min-w-0 flex-1 truncate">{item.statement_tex.replace(/\$/g, '')}</span>
+                    <span className="shrink-0 text-xs text-navy-400">{item.review_status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="flex-1 overflow-y-auto p-4">
               {filteredPickerQuestions.length === 0 ? (
                 <p className="py-8 text-center text-sm text-navy-400">{t('admin.noPublishedQuestions')}</p>
               ) : (
                 <div className="space-y-2">
-                  {filteredPickerQuestions.map((q) => {
+                  {filteredPickerQuestions.length > 50 && (
+                    <p className="text-xs text-navy-400">Showing the first 50 matches. Search or pick a chapter to narrow the bank.</p>
+                  )}
+                  {filteredPickerQuestions.slice(0, 50).map((q) => {
                     const isLinked = linkedIds.has(q.id);
                     return (
                       <div

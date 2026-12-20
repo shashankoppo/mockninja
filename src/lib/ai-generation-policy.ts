@@ -116,3 +116,30 @@ export function questionCountChoices(min: number, max: number) {
   for (let n = Math.ceil(min / 5) * 5; n <= max; n += 5) values.add(n);
   return [...values].sort((a, b) => a - b);
 }
+
+export const AI_POLICY_QUERY_KEY = ['admin-ai-generation-policy'] as const;
+
+export type AiPolicyQueryResult = {
+  policy: AiGenerationPolicy;
+  updatedAt?: string;
+  rowPresent: boolean;
+};
+
+/** Normalise any cached/query shape into a safe policy object. */
+export function coerceAiPolicyQuery(data: unknown): AiPolicyQueryResult {
+  if (!data || typeof data !== 'object') {
+    return { policy: DEFAULT_AI_POLICY, rowPresent: false };
+  }
+  const record = data as Record<string, unknown>;
+  if ('policy' in record) {
+    return {
+      policy: parseAiGenerationPolicy(record.policy),
+      updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : undefined,
+      rowPresent: record.rowPresent !== false,
+    };
+  }
+  return {
+    policy: parseAiGenerationPolicy(data),
+    rowPresent: true,
+  };
+}

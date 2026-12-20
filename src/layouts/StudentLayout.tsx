@@ -425,9 +425,9 @@ export function StudentLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="student-portal workspace-surface flex min-h-screen flex-col bg-[#0d0e15] text-white">
+    <div className="student-portal workspace-surface fixed inset-0 flex flex-col overflow-hidden bg-[#0d0e15] text-white">
       <TricolorBar />
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0d0e15]/90 text-white backdrop-blur-xl">
+      <header className="z-30 shrink-0 border-b border-white/10 bg-[#0d0e15]/90 text-white backdrop-blur-xl">
         <div className="container-app flex h-14 items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
@@ -469,10 +469,10 @@ export function StudentLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <div className="flex flex-1">
+      <div className="flex min-h-0 flex-1">
         {/* Desktop sidebar */}
-        <aside className="hidden w-56 shrink-0 border-r border-white/10 bg-[#101117]/90 shadow-[12px_0_30px_-28px_rgba(0,0,0,.8)] backdrop-blur md:block">
-          <nav ref={sidebarScrollRef} className="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto p-3 [overscroll-behavior:contain]">
+        <aside className="hidden h-full w-56 shrink-0 overflow-y-auto border-r border-white/10 bg-[#101117]/90 shadow-[12px_0_30px_-28px_rgba(0,0,0,.8)] backdrop-blur [overscroll-behavior:contain] md:block">
+          <nav ref={sidebarScrollRef} className="p-3">
             {navGroups.map((group) => (
               <div key={group.label} className="mb-4">
                 <p className="mb-1.5 px-3 text-xs font-bold uppercase tracking-wider text-navy-400">{group.label}</p>
@@ -585,7 +585,7 @@ export function StudentLayout({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <main className="flex-1 pb-28 md:pb-8">
+        <main className="min-h-0 flex-1 overflow-y-auto pb-28 [overscroll-behavior:contain] md:pb-8">
           <div className="container-app py-4 sm:py-6">{children}</div>
         </main>
       </div>

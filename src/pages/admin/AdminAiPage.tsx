@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { AiGenerateForm } from '@/components/admin/AiGenerateForm';
 import { AiGenerationPolicyCard } from '@/components/admin/AiGenerationPolicyCard';
+import { AiOpsStatusCard } from '@/components/admin/AiOpsStatusCard';
 import { AiProviderSettingsCard } from '@/components/admin/AiProviderSettingsCard';
 import { AiJobsTable } from '@/components/admin/AiJobsTable';
 
@@ -56,9 +57,11 @@ export function AdminAiPage() {
         <header className="space-y-1">
           <h1 className="text-2xl font-bold text-navy-900">AI Question Studio</h1>
           <p className="text-sm text-navy-600">
-            Create a DPP, chapter test, subject test, full-syllabus paper, or previous-year style set. Questions stay in review until you publish them, and the test stays a draft until you publish that too.
+            Generate papers, control limits and providers, review AI questions, and track spend from one place. Questions stay in review until you publish them; tests stay drafts until you publish those too.
           </p>
         </header>
+
+        <AiOpsStatusCard />
 
         <AiGenerateForm />
 

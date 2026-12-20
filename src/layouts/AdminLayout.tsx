@@ -185,13 +185,13 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="workspace-surface flex min-h-screen bg-[#0d0e15] text-white">
+    <div className="workspace-surface fixed inset-0 flex overflow-hidden bg-[#0d0e15] text-white">
       <div className="tricolor-bar fixed top-0 left-0 right-0 z-40" aria-hidden>
         <span /><span /><span />
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-white/10 bg-[#101117]/95 pt-1.5 shadow-[12px_0_30px_-28px_rgba(0,0,0,.8)] backdrop-blur md:flex">
+      <aside className="relative z-30 hidden h-full w-56 shrink-0 flex-col border-r border-white/10 bg-[#101117]/95 pt-1.5 shadow-[12px_0_30px_-28px_rgba(0,0,0,.8)] backdrop-blur md:flex">
         <BrandLogo to="/admin" variant="admin" className="h-16 border-b border-white/10 px-4" />
         {navList}
         <div className="space-y-1 border-t border-white/10 p-3">
@@ -229,8 +229,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <div className="flex flex-1 flex-col md:pl-56">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-white/10 bg-[#0d0e15]/90 px-3 text-white backdrop-blur-xl sm:px-4 md:px-6">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="z-20 flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-[#0d0e15]/90 px-3 text-white backdrop-blur-xl sm:px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               onClick={() => setMobileOpen(true)}
@@ -275,7 +275,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
-        <main className="flex-1 p-3 sm:p-4 md:p-6 lg:p-8">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto p-3 [overscroll-behavior:contain] sm:p-4 md:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

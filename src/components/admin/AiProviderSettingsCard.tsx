@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 
-type ProviderName = 'gemini' | 'openai' | 'ollama';
+type ProviderName = 'gemini' | 'openai' | 'litellm';
 
 interface ProviderSettings {
   provider: ProviderName;
@@ -26,7 +26,13 @@ const DEFAULTS: ProviderSettings = {
 const PROVIDER_LABELS: Record<ProviderName, string> = {
   gemini: 'Google Gemini (needs GEMINI_API_KEY)',
   openai: 'OpenAI (needs OPENAI_API_KEY)',
-  ollama: 'Self-hosted Ollama (needs OLLAMA_BASE_URL secret)',
+  litellm: 'LiteLLM gateway (needs LITELLM_BASE_URL; routes Claude, GPT, Groq, etc.)',
+};
+
+const MODEL_HINTS: Record<ProviderName, string> = {
+  gemini: 'Example: gemini-2.5-flash',
+  openai: 'Example: gpt-4o-mini',
+  litellm: 'Use the LiteLLM model id, e.g. claude-3-5-sonnet, gpt-4o-mini, or gemini/gemini-2.0-flash',
 };
 
 const inputClass =
@@ -35,7 +41,7 @@ const inputClass =
 function parseSettings(value: unknown): ProviderSettings {
   const v = (value ?? {}) as Partial<ProviderSettings>;
   return {
-    provider: v.provider === 'openai' || v.provider === 'ollama' ? v.provider : 'gemini',
+    provider: v.provider === 'openai' || v.provider === 'litellm' ? v.provider : 'gemini',
     model: typeof v.model === 'string' && v.model.trim() ? v.model : DEFAULTS.model,
     input_paise_per_million: Number.isFinite(v.input_paise_per_million) ? Number(v.input_paise_per_million) : DEFAULTS.input_paise_per_million,
     output_paise_per_million: Number.isFinite(v.output_paise_per_million) ? Number(v.output_paise_per_million) : DEFAULTS.output_paise_per_million,
@@ -92,7 +98,7 @@ export function AiProviderSettingsCard() {
   };
 
   return (
-    <Card>
+    <Card id="ai-provider-settings">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Settings2 className="h-4 w-4" aria-hidden /> Provider and pricing
@@ -128,7 +134,9 @@ export function AiProviderSettingsCard() {
                   value={form.model}
                   onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
                   className={inputClass}
+                  placeholder={MODEL_HINTS[form.provider]}
                 />
+                <span className="block text-xs text-navy-500">{MODEL_HINTS[form.provider]}</span>
               </label>
               <label className="space-y-1 text-sm text-navy-700">
                 Input price (paise per million tokens)
@@ -152,7 +160,7 @@ export function AiProviderSettingsCard() {
               </label>
             </div>
             <p className="text-sm text-navy-600">
-              The provider key is read from server secrets. Changing the provider here does not store or show any key.
+              Keys stay in Coolify environment variables. Gemini and OpenAI talk to those APIs directly. LiteLLM is for a paid multi-provider gateway: put Anthropic, OpenAI, Groq, Azure, and similar keys on the LiteLLM server, then set <code className="rounded bg-navy-100 px-1">LITELLM_BASE_URL</code> (and <code className="rounded bg-navy-100 px-1">LITELLM_API_KEY</code> if the proxy asks for one).
             </p>
             {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             <Button variant="primary" onClick={handleSave} loading={saving} disabled={saving}>

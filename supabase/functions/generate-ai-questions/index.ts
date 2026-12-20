@@ -273,37 +273,56 @@ Deno.serve(async (req: Request) => {
     if (settingError) throw settingError;
     const settings = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
 
-    if (settings.provider !== "ollama") {
+    if (settings.provider === "litellm") {
+      if (!(Deno.env.get("LITELLM_BASE_URL") ?? "").trim()) {
+        return json({ error: "LiteLLM is not configured yet. Set LITELLM_BASE_URL (and LITELLM_API_KEY if your proxy needs it), then try again." }, 503);
+      }
+    } else {
       const apiKey = Deno.env.get(providerKeyName(settings.provider));
       if (!apiKey) {
-        return json({ error: `AI provider ${settings.provider} is not configured yet` }, 503);
+        return json({ error: `AI provider ${settings.provider} is not configured yet. Add its key in the server environment, then try again.` }, 503);
       }
     }
+
+    const staleBefore = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+    await admin
+      .from("ai_generation_jobs")
+      .update({ status: "FAILED", error_message: "Timed out before it finished", finished_at: new Date().toISOString() })
+      .eq("status", "RUNNING")
+      .lt("started_at", staleBefore);
 
     const { data: chapterRows, error: chapterError } = await admin
       .from("chapters")
       .select("id, name, subject:subject_id(name)")
       .in("id", chapterIds);
     if (chapterError) throw chapterError;
-    const chapters = (chapterRows ?? []) as unknown as { id: number; name: string; subject: { name: string } | null }[];
+    const chapters = (chapterRows ?? []).map((row) => {
+      const subject = (row as { subject?: { name?: string } | { name?: string }[] | null }).subject;
+      const subjectRecord = Array.isArray(subject) ? subject[0] : subject;
+      return {
+        id: (row as { id: number }).id,
+        name: (row as { name: string }).name,
+        subjectName: subjectRecord?.name ?? "",
+      };
+    });
     if (chapters.length !== chapterIds.length) return json({ error: "Chapter not found" }, 404);
 
-    const { data: job, error: jobError } = await admin
-      .from("ai_generation_jobs")
-      .insert({
-        requested_by: userId,
-        chapter_id: chapterIds[0],
-        question_type: type === "MIXED" ? "MCQ" : type,
-        difficulty,
-        requested_count: count,
-        provider: settings.provider,
-        model: settings.model,
-        status: "RUNNING",
-        started_at: new Date().toISOString(),
-      })
-      .select("id")
-      .single();
-    if (jobError) throw jobError;
+    const jobRow = {
+      requested_by: userId,
+      chapter_id: chapterIds[0],
+      question_type: type === "MIXED" ? "MCQ" : type,
+      difficulty,
+      provider: settings.provider,
+      model: settings.model,
+      status: "RUNNING",
+      started_at: new Date().toISOString(),
+    };
+    let jobResult = await admin.from("ai_generation_jobs").insert({ ...jobRow, requested_count: Math.min(count, 30) }).select("id").single();
+    if (jobResult.error && count > 10) {
+      jobResult = await admin.from("ai_generation_jobs").insert({ ...jobRow, requested_count: 10 }).select("id").single();
+    }
+    if (jobResult.error || !jobResult.data) throw jobResult.error ?? new Error("The generation job could not be started");
+    const job = jobResult.data;
     jobId = job.id;
 
     const perChapter = Math.max(1, Math.ceil(count / chapters.length));
@@ -318,7 +337,7 @@ Deno.serve(async (req: Request) => {
     for (const chapter of chapters) {
       if (remaining <= 0) break;
       const ask = Math.min(perChapter, remaining);
-      const subjectName = chapter.subject?.name ?? "";
+      const subjectName = chapter.subjectName;
       const prompt = buildPrompt(subjectName, chapter.name, type, difficulty, ask, category);
       const result = await callProvider(settings.provider, settings.model, prompt, apiKey);
       tokensIn += result.tokensIn;
@@ -418,13 +437,14 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!isStudent || created > 0) {
-      await admin.from("ai_usage_ledger").insert({
+      const { error: ledgerError } = await admin.from("ai_usage_ledger").insert({
         purpose: isStudent ? "STUDENT_DPP" : "STUDIO",
         tokens_in: tokensIn,
         tokens_out: tokensOut,
         cost_paise: cost,
         created_by: userId,
       });
+      if (ledgerError) console.error("AI usage was not recorded", ledgerError.message);
     }
 
     const finalStatus = created === 0 ? "FAILED" : "SUCCEEDED";
@@ -456,7 +476,7 @@ Deno.serve(async (req: Request) => {
       ? "Questions were saved for review. Students see them only after you publish each question."
       : isStudent
         ? `Your AI DPP is ready with ${created} questions.`
-        : `${category} "${title}" is a draft with ${created} questions. Publish the questions, then publish the test.`;
+        : `${category} "${title}" is a draft with ${created} questions${skipped > 0 ? ` (${skipped} were rejected)` : ""}. Review the questions, then publish the test.`;
 
     return json({
       job_id: jobId,
