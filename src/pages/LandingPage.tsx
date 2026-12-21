@@ -178,7 +178,7 @@ export function LandingPage() {
                 { title: 'Mock Tests', desc: 'Full-length · Topic-wise · Sectional', icon: FileText, tone: 'hero-card-violet', to: '/mock-tests' },
                 { title: 'Chapter Practice', desc: 'Concept-wise · MCQs · Detailed solutions', icon: TrendingUp, tone: 'hero-card-mint', to: '/chapters' },
                 { title: 'PYQs & DPP', desc: 'Previous years · Daily practice', icon: Lightbulb, tone: 'hero-card-amber', to: '/previous-year-papers' },
-                { title: 'AI Doubt Solver', desc: 'Instant solutions · Clear explanations', icon: BrainCircuit, tone: 'hero-card-pink', to: '/focus' },
+                { title: 'Weak-topic Focus', desc: 'Target chapters · Rebuild accuracy', icon: BrainCircuit, tone: 'hero-card-pink', to: '/focus' },
               ].map(({ title, desc, icon: Icon, tone, to }, index) => (
                 <Link key={title} to={to} className={`hero-feature-card hero-feature-card-${index} flex w-full items-center gap-4 overflow-hidden rounded-[24px] border p-4 text-white shadow-2xl backdrop-blur-xl transition-[filter,transform] hover:brightness-110 sm:gap-5 sm:p-5`}>
                   <span className={`hero-icon-tile ${tone} flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl shadow-lg sm:h-[74px] sm:w-[74px]`}><Icon className="h-8 w-8" /></span>
