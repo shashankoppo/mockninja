@@ -19,7 +19,7 @@ export function useChapters(subjectId?: number) {
     queryFn: async () => {
       let query = supabase
         .from('chapters')
-        .select('id, subject_id, name, class_level, ordinal, subject:id!inner(name)')
+        .select('id, subject_id, name, class_level, ordinal, subject:subject_id(name)')
         .order('subject_id')
         .order('ordinal');
       if (subjectId) query = query.eq('subject_id', subjectId);
