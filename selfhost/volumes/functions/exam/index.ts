@@ -101,6 +101,55 @@ Deno.serve(async (req: Request) => {
         });
       }
 
+      {
+        const { data: linked, error: linkedError } = await serviceClient
+          .from('mock_test_questions')
+          .select('question_id')
+          .eq('mock_test_id', mock_test_id);
+        if (linkedError) {
+          return new Response(JSON.stringify({ error: linkedError.message }), {
+            status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+        const linkedIds = (linked ?? []).map((row) => row.question_id);
+        if (linkedIds.length === 0) {
+          return new Response(JSON.stringify({ error: 'This test has no questions yet.' }), {
+            status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+        const { data: linkedQuestions, error: linkedQError } = await serviceClient
+          .from('questions')
+          .select('id, review_status, licence')
+          .in('id', linkedIds);
+        if (linkedQError) {
+          return new Response(JSON.stringify({ error: linkedQError.message }), {
+            status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+        const isPrivateOwned = mockTest.visibility === 'PRIVATE' && mockTest.owner_user_id === user.id;
+        const usable = (linkedQuestions ?? []).filter((q) =>
+          isPrivateOwned
+            ? q.review_status === 'PUBLISHED' || q.review_status === 'REVIEW'
+            : q.review_status === 'PUBLISHED' && q.licence !== 'UNKNOWN',
+        );
+        if (usable.length === 0) {
+          return new Response(JSON.stringify({
+            error: isPrivateOwned
+              ? 'This practice set is not ready yet.'
+              : 'This test is not ready. An admin still needs to publish its questions.',
+          }), {
+            status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+        if (!isPrivateOwned && usable.length < linkedIds.length) {
+          return new Response(JSON.stringify({
+            error: 'This test still has questions waiting for review. It cannot be started yet.',
+          }), {
+            status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
       if (mockTest.access === 'PREMIUM') {
         const { data: subs } = await serviceClient
           .from('user_subscriptions')
@@ -210,7 +259,7 @@ Deno.serve(async (req: Request) => {
       // Fetch mock test details
       const { data: mockTest } = await serviceClient
         .from('mock_tests')
-        .select('id, title, duration_min, total_marks, marking_scheme, mode, meta_json')
+        .select('id, title, duration_min, total_marks, marking_scheme, mode, meta_json, visibility, owner_user_id')
         .eq('id', attempt.mock_test_id)
         .maybeSingle();
 
@@ -234,10 +283,18 @@ Deno.serve(async (req: Request) => {
         }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
-      const { data: questions, error: qError } = await serviceClient
+      const isPrivateOwned = mockTest?.visibility === 'PRIVATE' && mockTest?.owner_user_id === user.id;
+      let questionsQuery = serviceClient
         .from('questions')
-        .select('id, type, statement_tex, options_json, chapter_id, difficulty')
+        .select('id, type, statement_tex, options_json, chapter_id, difficulty, review_status')
         .in('id', questionIds);
+      if (!isPrivateOwned) {
+        questionsQuery = questionsQuery.eq('review_status', 'PUBLISHED');
+      }
+      const { data: rawQuestions, error: qError } = await questionsQuery;
+      const questions = (rawQuestions ?? []).filter((q) =>
+        isPrivateOwned ? q.review_status === 'PUBLISHED' || q.review_status === 'REVIEW' : true,
+      );
 
       if (qError) {
         return new Response(JSON.stringify({ error: qError.message }), {
@@ -261,21 +318,23 @@ Deno.serve(async (req: Request) => {
 
       const SUBJECT_ORDER = ['Physics', 'Chemistry', 'Mathematics', 'Maths'];
 
-      // Merge with position/section, strip answer fields
+      // Merge with position/section, strip answer fields (skip questions filtered out by review gates)
       const questionMap = new Map((questions || []).map((q) => [q.id, q]));
-      const examQuestions: ExamQuestion[] = (mtqs || []).map((mtq) => {
-        const q = questionMap.get(mtq.question_id);
-        return {
-          id: mtq.question_id,
-          type: q?.type || 'MCQ',
-          statement_tex: q?.statement_tex || '',
-          options_json: q?.options_json || null,
-          chapter_id: q?.chapter_id || 0,
-          difficulty: q?.difficulty || 'MEDIUM',
-          position: mtq.position,
-          section: mtq.section,
-        };
-      });
+      const examQuestions: ExamQuestion[] = (mtqs || [])
+        .filter((mtq) => questionMap.has(mtq.question_id))
+        .map((mtq) => {
+          const q = questionMap.get(mtq.question_id)!;
+          return {
+            id: mtq.question_id,
+            type: q.type || 'MCQ',
+            statement_tex: q.statement_tex || '',
+            options_json: q.options_json || null,
+            chapter_id: q.chapter_id || 0,
+            difficulty: q.difficulty || 'MEDIUM',
+            position: mtq.position,
+            section: mtq.section,
+          };
+        });
 
       // Sort: by subject order (Physics → Chemistry → Maths), then Section A (MCQ) before Section B (NUMERICAL), then position
       examQuestions.sort((a, b) => {

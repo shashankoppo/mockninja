@@ -46,20 +46,38 @@ export function AdminExamSettingsPage() {
   const saveSettings = async (mock: Record<string, unknown>) => {
     setSavingId(mock.id as string);
     setMessage(null);
-    const { error } = await supabase.from('mock_tests').update({
+    const nextStatus = mock.status as string;
+    const { error: settingsError } = await supabase.from('mock_tests').update({
       mode: mock.mode,
       duration_min: Number(mock.duration_min),
       total_marks: Number(mock.total_marks),
       access: mock.access,
-      status: mock.status,
     }).eq('id', mock.id as string);
-    setSavingId(null);
-    if (error) setMessage(error.message);
-    else {
-      setMessage('Exam settings saved and are now live for new attempts.');
-      queryClient.invalidateQueries({ queryKey: ['admin-exam-settings'] });
-      queryClient.invalidateQueries({ queryKey: ['mock-tests'] });
+    if (settingsError) {
+      setSavingId(null);
+      setMessage(settingsError.message);
+      return;
     }
+    if (nextStatus === 'PUBLISHED') {
+      const { error: publishError } = await supabase.rpc('admin_publish_mock_test', { p_mock_id: mock.id as string });
+      if (publishError) {
+        setSavingId(null);
+        setMessage(publishError.message);
+        queryClient.invalidateQueries({ queryKey: ['admin-exam-settings'] });
+        return;
+      }
+    } else {
+      const { error: statusError } = await supabase.from('mock_tests').update({ status: nextStatus }).eq('id', mock.id as string);
+      if (statusError) {
+        setSavingId(null);
+        setMessage(statusError.message);
+        return;
+      }
+    }
+    setSavingId(null);
+    setMessage('Exam settings saved and are now live for new attempts.');
+    queryClient.invalidateQueries({ queryKey: ['admin-exam-settings'] });
+    queryClient.invalidateQueries({ queryKey: ['mock-tests'] });
   };
 
   return (
@@ -67,9 +85,9 @@ export function AdminExamSettingsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">{t('admin.examSettingsTitle' as string) || 'Exam Settings'}</h1>
-          <p className="text-sm text-navy-500">Manage duration, mode, access, and publishing settings students see in the exam flow.</p>
+          <p className="text-sm text-navy-500">Duration, mode, and access apply immediately. Publishing still requires reviewed, licensed questions.</p>
         </div>
-        {message && <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</div>}
+        {message && <div className={`rounded-lg border p-3 text-sm ${message.toLowerCase().includes('publish') || message.toLowerCase().includes('question') || message.toLowerCase().includes('authoris') ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{message}</div>}
         {isLoading ? <Skeleton className="h-64 w-full" /> : (
           <div className="space-y-3">
             {(mocks || []).map((mock: Record<string, unknown>) => (
@@ -831,6 +849,7 @@ export function AdminContentPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
   const { data: mocks, isLoading } = useQuery({
     queryKey: ['admin-content'],
@@ -846,8 +865,17 @@ export function AdminContentPage() {
 
   const toggleStatus = async (mock: Record<string, unknown>) => {
     setSavingId(mock.id as string);
-    const newStatus = mock.status === 'PUBLISHED' ? 'ARCHIVED' : 'PUBLISHED';
-    await supabase.from('mock_tests').update({ status: newStatus }).eq('id', mock.id as string);
+    setMessage(null);
+    if (mock.status === 'PUBLISHED') {
+      await supabase.from('mock_tests').update({ status: 'ARCHIVED' }).eq('id', mock.id as string);
+    } else {
+      const { error } = await supabase.rpc('admin_publish_mock_test', { p_mock_id: mock.id as string });
+      if (error) {
+        setSavingId(null);
+        setMessage(error.message);
+        return;
+      }
+    }
     setSavingId(null);
     queryClient.invalidateQueries({ queryKey: ['admin-content'] });
   };
@@ -863,8 +891,9 @@ export function AdminContentPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">{t('admin.contentTitle' as string) || 'Content Management'}</h1>
-          <p className="text-sm text-navy-500">Publish, archive, and manage mock test visibility.</p>
+          <p className="text-sm text-navy-500">Publish only after linked questions are reviewed. Public catalog stays clean.</p>
         </div>
+        {message && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{message}</div>}
         {isLoading ? <Skeleton className="h-64 w-full" /> : (
           <div className="grid gap-3">
             {(mocks || []).map((mock: Record<string, unknown>) => (

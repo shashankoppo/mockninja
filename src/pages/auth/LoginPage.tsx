@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Mail, Lock, AlertCircle, ChevronRight, Monitor, ShieldCheck, TrendingUp, KeyRound } from 'lucide-react';
 import { PublicLayout } from '@/layouts/PublicLayout';
@@ -27,7 +27,10 @@ export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string })?.from ?? '';
+  const [searchParams] = useSearchParams();
+  const nextParam = searchParams.get('next') ?? '';
+  const safeNext = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '';
+  const from = (location.state as { from?: string })?.from || safeNext || '';
   const { mfaPending, refreshMfaStatus, refreshProfile, signOut, profile } = useAuth();
   const { data: emailOtpEnabled } = useEmailOtpEnabled();
 

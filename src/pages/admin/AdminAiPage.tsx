@@ -55,15 +55,22 @@ export function AdminAiPage() {
   return (
     <AdminLayout>
       <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-        <header className="space-y-1">
-          <h1 className="text-2xl font-bold text-navy-900">AI Question Studio</h1>
-          <p className="text-sm text-navy-600">
-            Generate papers, control limits and providers, review AI questions, and track spend from one place. Questions stay in review until you publish them; tests stay drafts until you publish those too.
-          </p>
+        <header className="space-y-3">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold text-navy-900">AI Question Studio</h1>
+            <p className="text-sm text-navy-600">
+              Generate drafts here. Students only see content after you review questions and publish the test.
+            </p>
+          </div>
+          <ol className="grid gap-2 text-sm text-navy-600 sm:grid-cols-3">
+            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2"><span className="font-semibold text-navy-900">1.</span> Generate a draft</li>
+            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2"><span className="font-semibold text-navy-900">2.</span> Review AI questions</li>
+            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2"><span className="font-semibold text-navy-900">3.</span> Publish from Mock tests</li>
+          </ol>
         </header>
 
-        <ErrorBoundary compact><AiOpsStatusCard /></ErrorBoundary>
         <ErrorBoundary compact><AiGenerateForm /></ErrorBoundary>
+        <ErrorBoundary compact><AiOpsStatusCard /></ErrorBoundary>
         <ErrorBoundary compact><AiGenerationPolicyCard /></ErrorBoundary>
         <ErrorBoundary compact><AiProviderSettingsCard /></ErrorBoundary>
         <ErrorBoundary compact><AiJobsTable /></ErrorBoundary>

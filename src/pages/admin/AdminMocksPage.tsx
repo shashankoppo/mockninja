@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { MediaUpload } from '@/components/admin/MediaUpload';
 import { MockQuestionCsvImport } from '@/components/admin/MockQuestionCsvImport';
-import { Plus, X, Pencil, Trash2, ClipboardList, Search } from 'lucide-react';
+import { Plus, X, Pencil, Trash2, ClipboardList, Search, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Button } from '@/components/ui/button';
@@ -129,6 +129,7 @@ export function AdminMocksPage() {
       const parsed = Number(value);
       return Number.isFinite(parsed) ? globalThis.Math.trunc(parsed) : fallback;
     };
+    const requestedStatus = form.status;
     const payload: Record<string, unknown> = {
       title: form.title.trim(),
       category: form.category,
@@ -136,7 +137,7 @@ export function AdminMocksPage() {
       duration_min: globalThis.Math.max(1, whole(form.duration_min, 180)),
       total_marks: globalThis.Math.max(0, whole(form.total_marks, 300)),
       access: form.access,
-      status: form.status,
+      status: requestedStatus === 'PUBLISHED' ? 'DRAFT' : requestedStatus,
       marking_scheme: {
         mcq: { correct: whole(form.mcqCorrect, 4), wrong: whole(form.mcqWrong, -1) },
         numerical: { correct: whole(form.numCorrect, 4), wrong: whole(form.numWrong, 0) },
@@ -149,19 +150,31 @@ export function AdminMocksPage() {
     }
 
     let result;
+    let savedId = form.id;
     if (form.id) {
       result = await supabase.from('mock_tests').update(payload).eq('id', form.id);
     } else {
       result = await supabase.from('mock_tests').insert(payload).select('id').maybeSingle();
+      savedId = (result.data as { id?: string } | null)?.id ?? null;
     }
 
-    setSaving(false);
-
     if (result.error) {
+      setSaving(false);
       setError(result.error.message);
       return;
     }
 
+    if (requestedStatus === 'PUBLISHED' && savedId) {
+      const { error: publishError } = await supabase.rpc('admin_publish_mock_test', { p_mock_id: savedId });
+      if (publishError) {
+        setSaving(false);
+        setError(publishError.message);
+        refetch();
+        return;
+      }
+    }
+
+    setSaving(false);
     setShowForm(false);
     refetch();
   };
@@ -183,7 +196,7 @@ export function AdminMocksPage() {
       setError('Add at least one question before publishing this test.');
       return;
     }
-    const { error } = await supabase.from('mock_tests').update({ status: 'PUBLISHED' }).eq('id', id);
+    const { error } = await supabase.rpc('admin_publish_mock_test', { p_mock_id: id });
     if (error) {
       setError(error.message);
       return;
@@ -285,6 +298,10 @@ export function AdminMocksPage() {
           </div>
         </div>
 
+        <div className="rounded-2xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm text-navy-300">
+          <span className="font-semibold text-white">Publish path:</span> attach only published questions → publish the test. Private student sets stay out of the public catalog.
+        </div>
+
         {error && (
           <div className="rounded-lg border border-error/20 bg-error/5 p-3 text-sm text-error">{error}</div>
         )}
@@ -378,10 +395,11 @@ export function AdminMocksPage() {
                     {m.status !== 'PUBLISHED' && (
                       <button
                         onClick={() => handlePublish(m.id)}
-                        className="rounded-lg p-2 text-emerald-400 hover:bg-emerald-500/10"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10"
                         title={t('admin.publish')}
                       >
-                        <Plus className="h-4 w-4" />
+                        <Upload className="h-4 w-4" />
+                        {t('admin.publish')}
                       </button>
                     )}
                     <button

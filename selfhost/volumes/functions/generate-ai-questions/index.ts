@@ -384,7 +384,7 @@ Deno.serve(async (req: Request) => {
           category,
           private: isStudent,
         },
-        ...(isStudent ? { licence: "OWNED" } : {}),
+        licence: "OWNED",
       }));
       const { data: inserted, error: insertError } = await admin.from("questions").insert(questionRows).select("id");
       if (insertError) throw insertError;

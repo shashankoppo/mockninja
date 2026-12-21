@@ -31,8 +31,11 @@ export function ChaptersPage() {
   const { session, profile } = useAuth();
   const [search, setSearch] = useState('');
   const [subjectFilter, setSubjectFilter] = useState<number | 'all'>('all');
-  const practiceTo = session ? '/dpp/custom' : '/login';
   const portalTo = homePathForRole(profile?.role);
+  const practiceTo = (chapterId: number) => {
+    const target = `/dpp/custom?chapter=${chapterId}`;
+    return session ? target : `/login?next=${encodeURIComponent(target)}`;
+  };
 
   const { data: subjects } = useQuery({
     queryKey: ['subjects-public'],
@@ -96,11 +99,18 @@ export function ChaptersPage() {
           <p className="text-sm font-semibold uppercase tracking-[.18em] text-teal-300">Targeted revision</p>
           <h1 className="mt-3 text-3xl font-bold text-navy-900 govt-heading sm:text-4xl">{t('chapters.title')}</h1>
           <p className="mt-2 max-w-2xl text-navy-500">{t('chapters.desc')}</p>
-          {session && (
-            <Link to={portalTo} className="mt-4 inline-flex text-sm font-semibold text-teal-300 underline">
-              Open your portal
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Link to={session ? '/dpp/custom' : '/login?next=/dpp/custom'}>
+              <Button variant="primary">
+                {session ? 'Build a custom DPP' : 'Sign in to practice'} <ChevronRight className="h-4 w-4" />
+              </Button>
             </Link>
-          )}
+            {session && (
+              <Link to={portalTo} className="text-sm font-semibold text-teal-300 underline">
+                Open your portal
+              </Link>
+            )}
+          </div>
         </div>
 
         <div className="mb-6 rounded-2xl border border-white/10 bg-white/[.04] p-4 shadow-lg sm:p-5">
@@ -202,7 +212,7 @@ export function ChaptersPage() {
                     <p className="mb-4 text-sm text-navy-500">
                       {count} {t('chapters.questionCount')}
                     </p>
-                    <Link to={practiceTo} className="mt-auto">
+                    <Link to={practiceTo(chapter.id)} className="mt-auto">
                       <Button variant="outline" fullWidth>
                         {t('chapters.startPractice')} <ChevronRight className="h-4 w-4" />
                       </Button>

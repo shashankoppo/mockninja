@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeft, Check, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
@@ -28,9 +28,11 @@ type DppQuota = { quota: number; used: number; remaining: number; plan_name: str
 
 export function CustomPracticePage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [builder, setBuilder] = useState<'bank' | 'ai'>('bank');
+  const seedChapter = Number(searchParams.get('chapter') || '');
   const { data: aiLimits = studentLimitsFromPolicy(DEFAULT_AI_POLICY) } = useQuery({
     queryKey: ['student-ai-limits', user?.id],
     queryFn: async () => {
@@ -70,6 +72,11 @@ export function CustomPracticePage() {
     }
     return Array.from(map.entries());
   }, [chapters]);
+
+  useEffect(() => {
+    if (!Number.isFinite(seedChapter) || seedChapter < 1 || !chapters?.some((ch) => ch.id === seedChapter)) return;
+    setSelected((prev) => (prev.includes(seedChapter) ? prev : [seedChapter, ...prev].slice(0, chapterLimit)));
+  }, [seedChapter, chapters, chapterLimit]);
 
   const toggleChapter = (id: number) => {
     setError(null);
@@ -212,16 +219,22 @@ export function CustomPracticePage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-white">Create your DPP</h1>
-            <p className="text-sm text-navy-400">Build from published questions, or generate a private AI DPP within your plan.</p>
+            <p className="text-sm text-navy-400">Pick chapters, choose bank or AI, then start. Private AI sets stay only on your account.</p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => navigate('/dpp/custom/history')}>
             Your DPPs
           </Button>
         </div>
 
+        <ol className="grid gap-2 text-sm text-navy-300 sm:grid-cols-3">
+          <li className="rounded-xl border border-white/10 bg-white/[.04] px-3 py-2"><span className="font-semibold text-white">1.</span> Choose source</li>
+          <li className="rounded-xl border border-white/10 bg-white/[.04] px-3 py-2"><span className="font-semibold text-white">2.</span> Select chapters</li>
+          <li className="rounded-xl border border-white/10 bg-white/[.04] px-3 py-2"><span className="font-semibold text-white">3.</span> Create &amp; start</li>
+        </ol>
+
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setBuilder('bank')} className={cn('rounded-full px-4 py-2 text-sm font-semibold', builder === 'bank' ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-200')}>From the question bank</button>
-          <button type="button" onClick={() => { setBuilder('ai'); setSelected((prev) => prev.slice(0, aiLimits.max_chapters)); setCount((n) => Math.min(aiLimits.max_questions, Math.max(aiLimits.min_questions, n))); }} className={cn('rounded-full px-4 py-2 text-sm font-semibold', builder === 'ai' ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-200')}>Generate with AI</button>
+          <button type="button" onClick={() => { setBuilder('ai'); setSelected((prev) => prev.slice(0, aiLimits.max_chapters)); setCount((n) => Math.min(aiLimits.max_questions, Math.max(aiLimits.min_questions, n))); }} className={cn('inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold', builder === 'ai' ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-200')}><Sparkles className="h-3.5 w-3.5" /> Generate with AI</button>
         </div>
 
         {builder === 'ai' && (

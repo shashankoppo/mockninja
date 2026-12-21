@@ -181,9 +181,9 @@ export function AiGenerateForm() {
           </button>
         </div>
 
-        <p className="text-sm text-navy-300">
+        <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
           {mode === 'questions'
-            ? 'New questions stay in review. Students cannot see them until you publish each one.'
+            ? 'New questions stay in review with licence OWNED. Students cannot see them until you publish each one.'
             : 'The test is saved as a draft. Publish its questions first, then publish the test from Mock tests.'}
         </p>
 
