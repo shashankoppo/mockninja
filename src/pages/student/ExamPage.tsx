@@ -116,9 +116,9 @@ export function ExamPage() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!attemptId || loading) return;
+    if (!attemptId || loading || preStart) return;
     localStorage.setItem(`exam-position:${attemptId}`, String(currentIdx));
-  }, [attemptId, loading, currentIdx]);
+  }, [attemptId, loading, preStart, currentIdx]);
 
   useEffect(() => {
     if (!attemptId) return;
@@ -145,8 +145,11 @@ export function ExamPage() {
       }
       if (result.questions[0]) init[result.questions[0].id].visited = true;
       setAnswers(init);
-      const savedIdx = Number(localStorage.getItem(`exam-position:${attemptId}`));
-      if (Number.isInteger(savedIdx) && savedIdx >= 0 && savedIdx < result.questions.length) {
+      // localStorage miss is null → Number(null) === 0; only treat a real stored index as resume progress
+      const rawPos = localStorage.getItem(`exam-position:${attemptId}`);
+      const savedIdx = rawPos == null || rawPos === '' ? Number.NaN : Number(rawPos);
+      const hasSavedPosition = Number.isInteger(savedIdx) && savedIdx >= 0 && savedIdx < result.questions.length;
+      if (hasSavedPosition) {
         setCurrentIdx(savedIdx);
       }
       const startedAt = new Date(result.attempt.started_at).getTime();
@@ -159,13 +162,12 @@ export function ExamPage() {
         setTimeLeft(Math.max(0, total - elapsed));
       }
       const savedResponseCount = Object.keys(result.responses || {}).length;
-      const hasSavedPosition = Number.isInteger(savedIdx) && savedIdx >= 0;
-      const isResume = result.attempt.status === 'IN_PROGRESS' && (savedResponseCount > 0 || hasSavedPosition || elapsed > 15);
+      const isResume = result.attempt.status === 'IN_PROGRESS' && (savedResponseCount > 0 || hasSavedPosition);
       if (isResume) {
         setPreStart(false);
-        const startedAt = new Date();
-        questionStartRef.current = startedAt.getTime();
-        setQuestionStartedAt(startedAt);
+        const now = new Date();
+        questionStartRef.current = now.getTime();
+        setQuestionStartedAt(now);
         setQuestionElapsed(0);
       }
       setLoading(false);
