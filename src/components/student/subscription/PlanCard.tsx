@@ -111,7 +111,7 @@ export function PlanCard({
           )}
         </div>
 
-        {plan.mock_quota !== null && (
+        {typeof plan.mock_quota === 'number' && (
           <p className="mt-4 text-sm font-semibold text-white">{plan.mock_quota} mock tests included</p>
         )}
         {typeof plan.ai_dpp_monthly_quota === 'number' && (

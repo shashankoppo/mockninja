@@ -158,6 +158,16 @@ export function ExamPage() {
         const total = durationMin * 60;
         setTimeLeft(Math.max(0, total - elapsed));
       }
+      const savedResponseCount = Object.keys(result.responses || {}).length;
+      const hasSavedPosition = Number.isInteger(savedIdx) && savedIdx >= 0;
+      const isResume = result.attempt.status === 'IN_PROGRESS' && (savedResponseCount > 0 || hasSavedPosition || elapsed > 15);
+      if (isResume) {
+        setPreStart(false);
+        const startedAt = new Date();
+        questionStartRef.current = startedAt.getTime();
+        setQuestionStartedAt(startedAt);
+        setQuestionElapsed(0);
+      }
       setLoading(false);
     })();
     return () => { mounted = false; };
@@ -560,20 +570,7 @@ export function ExamPage() {
   // Thank-you screen
   if (showThankYou) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-gradient-to-b from-[#FAFAFF] to-[#F5F3FF] p-4">
-        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-govt-100 shadow-lg shadow-govt-200 animate-scale-in">
-          <CheckCircle2 className="h-12 w-12 text-govt-600" />
-        </div>
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-navy-900">{t('exam.submittedTitle')}</h1>
-          <p className="mt-2 text-sm text-navy-500">{t('exam.submittedDesc')}</p>
-        </div>
-        <Button variant="primary" size="lg" onClick={() => navigate(`/results/${attemptId}`)} className="animate-slide-up">
-          {t('exam.continueToResults')}
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-        <p className="text-xs text-navy-400">{t('app.independent')}</p>
-      </div>
+      <ThankYouScreen attemptId={attemptId!} />
     );
   }
 
@@ -1197,6 +1194,32 @@ export function ExamPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ThankYouScreen({ attemptId }: { attemptId: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const timer = window.setTimeout(() => navigate(`/results/${attemptId}`), 1800);
+    return () => window.clearTimeout(timer);
+  }, [attemptId, navigate]);
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-gradient-to-b from-[#FAFAFF] to-[#F5F3FF] p-4">
+      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-govt-100 shadow-lg shadow-govt-200 animate-scale-in">
+        <CheckCircle2 className="h-12 w-12 text-govt-600" />
+      </div>
+      <div className="text-center">
+        <h1 className="text-2xl font-bold text-navy-900">{t('exam.submittedTitle')}</h1>
+        <p className="mt-2 text-sm text-navy-500">{t('exam.submittedDesc')}</p>
+        <p className="mt-2 text-xs text-navy-400">Opening your results…</p>
+      </div>
+      <Button variant="primary" size="lg" onClick={() => navigate(`/results/${attemptId}`)} className="animate-slide-up">
+        {t('exam.continueToResults')}
+        <ChevronRight className="h-4 w-4" />
+      </Button>
+      <p className="text-xs text-navy-400">{t('app.independent')}</p>
     </div>
   );
 }

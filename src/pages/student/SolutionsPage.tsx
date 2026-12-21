@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -28,10 +28,16 @@ export function SolutionsPage() {
   const { attemptId } = useParams();
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialFilter = searchParams.get('filter');
   const [data, setData] = useState<ResultsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'wrong' | 'unattempted' | 'correct'>('all');
+  const [filter, setFilter] = useState<'all' | 'wrong' | 'unattempted' | 'correct'>(
+    initialFilter === 'correct' || initialFilter === 'unattempted' || initialFilter === 'all' || initialFilter === 'wrong'
+      ? initialFilter
+      : 'wrong',
+  );
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -48,7 +54,10 @@ export function SolutionsPage() {
       if ('error' in result) setError(result.error);
       else {
         setData(result);
-        setExpanded(new Set(result.results.map((item) => item.question_id)));
+        const needsLook = result.results
+          .filter((item) => item.is_correct === false || item.is_correct === null)
+          .map((item) => item.question_id);
+        setExpanded(new Set(needsLook.slice(0, 3)));
       }
       setLoading(false);
     };

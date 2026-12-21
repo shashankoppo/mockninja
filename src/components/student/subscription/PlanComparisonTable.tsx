@@ -15,7 +15,7 @@ interface PlanComparisonTableProps {
 
 export function PlanComparisonTable({ plans, currentPlanId }: PlanComparisonTableProps) {
   const allFeatures = [...new Set(plans.flatMap((p) => p.features_json || []))];
-  if (allFeatures.length === 0) return null;
+  if (plans.length === 0) return null;
 
   return (
     <Card>
@@ -46,6 +46,22 @@ export function PlanComparisonTable({ plans, currentPlanId }: PlanComparisonTabl
               {plans.map((p) => (
                 <td key={p.id} className="px-4 py-4 text-center font-bold text-white">
                   {p.price_inr === 0 ? 'Free' : `₹${p.price_inr}/${periodShort[p.billing_period] ?? 'mo'}`}
+                </td>
+              ))}
+            </tr>
+            <tr className="border-b border-white/5">
+              <th scope="row" className="px-6 py-3.5 text-left font-normal text-navy-200">Mock tests included</th>
+              {plans.map((p) => (
+                <td key={p.id} className="px-4 py-3.5 text-center text-white">
+                  {typeof p.mock_quota === 'number' ? p.mock_quota : '—'}
+                </td>
+              ))}
+            </tr>
+            <tr className="border-b border-white/5">
+              <th scope="row" className="px-6 py-3.5 text-left font-normal text-navy-200">AI DPPs / month</th>
+              {plans.map((p) => (
+                <td key={p.id} className="px-4 py-3.5 text-center text-white">
+                  {typeof p.ai_dpp_monthly_quota === 'number' ? p.ai_dpp_monthly_quota : '—'}
                 </td>
               ))}
             </tr>

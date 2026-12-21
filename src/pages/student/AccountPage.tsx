@@ -63,6 +63,34 @@ export function AccountPage() {
     enabled: !!user,
   });
 
+  const { data: currentSub } = useQuery({
+    queryKey: ['account-subscription', user?.id],
+    queryFn: async () => {
+      if (!user) return null;
+      const { data, error } = await supabase
+        .from('user_subscriptions')
+        .select('id, status, expires_at, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota, price_inr)')
+        .eq('user_id', user.id)
+        .eq('status', 'ACTIVE')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user,
+  });
+
+  const { data: aiQuota } = useQuery({
+    queryKey: ['ai-dpp-quota', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('student_ai_dpp_quota');
+      if (error) throw error;
+      return data as { quota: number; used: number; remaining: number; plan_name: string };
+    },
+    enabled: !!user,
+  });
+
   const { data: streakData } = useQuery({
     queryKey: ['account-streak', user?.id],
     queryFn: async () => {
@@ -91,6 +119,15 @@ export function AccountPage() {
     },
     enabled: !!user,
   });
+
+  const planRow = (() => {
+    const raw = currentSub?.plan as
+      | { name?: string; slug?: string; mock_quota?: number | null; ai_dpp_monthly_quota?: number | null; price_inr?: number }
+      | { name?: string; slug?: string; mock_quota?: number | null; ai_dpp_monthly_quota?: number | null; price_inr?: number }[]
+      | null
+      | undefined;
+    return Array.isArray(raw) ? raw[0] : raw;
+  })();
 
   const totalAttempts = (attempts || []).length;
   const avgScore = totalAttempts > 0
@@ -304,13 +341,28 @@ export function AccountPage() {
                     <p className="text-sm text-navy-300">Manage your subscription.</p>
                   </div>
                 </div>
-                <Badge variant="neutral">Free Plan</Badge>
+                <Badge variant="neutral">
+                  {planRow?.name || aiQuota?.plan_name || 'Free Plan'}
+                </Badge>
               </div>
             </CardHeader>
-            <CardContent>
-              <Link to="/pricing">
-                <Button variant="outline" size="sm">Upgrade to Premium</Button>
-              </Link>
+            <CardContent className="space-y-3">
+              {typeof aiQuota?.remaining === 'number' && (
+                <p className="text-sm text-navy-300">
+                  AI DPPs left this month: <span className="font-semibold text-white">{aiQuota.remaining}</span>
+                  {typeof aiQuota.quota === 'number' ? ` of ${aiQuota.quota}` : ''}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Link to="/subscription">
+                  <Button variant="outline" size="sm">
+                    {(planRow?.price_inr ?? 0) > 0 ? 'Manage plan' : 'Upgrade plan'}
+                  </Button>
+                </Link>
+                <Link to="/billing">
+                  <Button variant="secondary" size="sm">Billing</Button>
+                </Link>
+              </div>
             </CardContent>
           </Card>
 

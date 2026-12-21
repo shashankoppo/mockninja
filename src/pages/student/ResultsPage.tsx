@@ -47,8 +47,8 @@ export function ResultsPage() {
   const [data, setData] = useState<ResultsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'correct' | 'wrong' | 'unattempted'>('all');
-  const [showSolutions] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'correct' | 'wrong' | 'unattempted'>('wrong');
+  const [showSolutions, setShowSolutions] = useState(true);
   const [feedbackRating, setFeedbackRating] = useState(0);
   const [feedbackReview, setFeedbackReview] = useState('');
   const [feedbackComment, setFeedbackComment] = useState('');
@@ -750,8 +750,11 @@ export function ResultsPage() {
               </button>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => navigate(`/solution/${data.attempt.id}`)}>
+              <Button variant="primary" size="sm" onClick={() => navigate(`/solution/${data.attempt.id}?filter=wrong`)}>
                 {t('results.viewAllSolutions')}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowSolutions((v) => !v)}>
+                {showSolutions ? 'Hide quick review' : 'Show quick review'}
               </Button>
               <Button variant="outline" size="sm" onClick={() => navigate('/mocks')}>
                 {t('results.backToMocks')}
@@ -790,9 +793,14 @@ export function ResultsPage() {
                 {filteredResults.length === 0 ? (
                   <p className="py-8 text-center text-sm text-navy-400">{t('results.noQuestions')}</p>
                 ) : (
-                  filteredResults.map((r, idx) => (
+                  filteredResults.slice(0, 8).map((r, idx) => (
                     <ResultQuestionCard key={r.question_id} r={r} idx={idx} t={t} />
                   ))
+                )}
+                {filteredResults.length > 8 && (
+                  <Button variant="outline" size="sm" onClick={() => navigate(`/solution/${data.attempt.id}?filter=${filter}`)}>
+                    View all {filteredResults.length} in solutions
+                  </Button>
                 )}
               </div>
             </CardContent>

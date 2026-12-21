@@ -88,7 +88,7 @@ export function BillingPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('user_subscriptions')
-        .select('id, plan_id, status, expires_at, plan:plan_id(name, slug)')
+        .select('id, plan_id, status, expires_at, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota)')
         .eq('user_id', user!.id)
         .eq('status', 'ACTIVE')
         .order('created_at', { ascending: false })
@@ -99,6 +99,22 @@ export function BillingPage() {
     },
     enabled: !!user,
   });
+
+  const { data: aiQuota } = useQuery({
+    queryKey: ['ai-dpp-quota', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('student_ai_dpp_quota');
+      if (error) throw error;
+      return data as { quota: number; used: number; remaining: number; plan_name: string };
+    },
+    enabled: !!user,
+  });
+
+  type BillingPlan = { name?: string; slug?: string; mock_quota?: number | null; ai_dpp_monthly_quota?: number | null };
+  const billingPlan = (() => {
+    const raw = currentSub?.plan as BillingPlan | BillingPlan[] | null | undefined;
+    return Array.isArray(raw) ? raw[0] ?? null : raw ?? null;
+  })();
 
   const refundMutation = useMutation({
     mutationFn: async () => {
@@ -229,22 +245,44 @@ Not affiliated with NTA.`;
           </CardHeader>
           <CardContent>
             {currentSub ? (
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
                   <p className="text-sm font-semibold text-white">
-                    {(currentSub.plan as { name?: string })?.name || 'Active Plan'}
+                    {billingPlan?.name || 'Active Plan'}
                   </p>
                   <p className="text-xs text-navy-400">
                     Status: Active{currentSub.expires_at ? ` · Expires ${new Date(currentSub.expires_at).toLocaleDateString()}` : ''}
                   </p>
+                  {typeof billingPlan?.mock_quota === 'number' && (
+                    <p className="text-xs text-navy-300">{billingPlan.mock_quota} mock tests included</p>
+                  )}
+                  {typeof aiQuota?.remaining === 'number' && (
+                    <p className="text-xs text-navy-300">
+                      AI DPPs left this month: <span className="font-semibold text-white">{aiQuota.remaining}</span>
+                      {typeof aiQuota.quota === 'number' ? ` of ${aiQuota.quota}` : ''}
+                    </p>
+                  )}
                 </div>
-                <Button variant="outline" size="sm" onClick={() => navigate('/subscription')}>
-                  Manage Plan <ArrowRight className="h-4 w-4" />
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => navigate('/dpp/custom')}>
+                    Create DPP
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => navigate('/subscription')}>
+                    Manage Plan <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-navy-400">You are on the Free plan.</p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm text-navy-400">You are on the Free plan.</p>
+                  {typeof aiQuota?.remaining === 'number' && (
+                    <p className="mt-1 text-xs text-navy-300">
+                      AI DPPs left this month: <span className="font-semibold text-white">{aiQuota.remaining}</span>
+                      {typeof aiQuota.quota === 'number' ? ` of ${aiQuota.quota}` : ''}
+                    </p>
+                  )}
+                </div>
                 <Button variant="primary" size="sm" onClick={() => navigate('/subscription')}>
                   Upgrade <ArrowRight className="h-4 w-4" />
                 </Button>

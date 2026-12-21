@@ -340,16 +340,33 @@ export function AdminQuestionsPage() {
   const handleBulkPublish = async () => {
     if (selectedIds.size === 0) return;
     const ids = Array.from(selectedIds);
+    const { data: selectedRows, error: lookupError } = await supabase
+      .from('questions')
+      .select('id, licence')
+      .in('id', ids);
+    if (lookupError) {
+      toast.error('Failed to publish questions');
+      return;
+    }
+    const publishable = (selectedRows ?? []).filter((q) => q.licence !== 'UNKNOWN').map((q) => q.id);
+    const skippedUnknown = ids.length - publishable.length;
+    if (publishable.length === 0) {
+      toast.error(`None published. ${skippedUnknown} selected question(s) still have licence UNKNOWN.`);
+      return;
+    }
     const { error: bulkError } = await supabase
       .from('questions')
       .update({ review_status: 'PUBLISHED', reviewed_by: user?.id })
-      .in('id', ids)
-      .neq('licence', 'UNKNOWN');
+      .in('id', publishable);
     if (bulkError) {
       toast.error('Failed to publish questions');
       return;
     }
-    toast.success(`${ids.length} questions published`);
+    toast.success(
+      skippedUnknown > 0
+        ? `${publishable.length} published · ${skippedUnknown} skipped (unknown licence)`
+        : `${publishable.length} questions published`,
+    );
     setSelectedIds(new Set());
     paged.refetch();
   };
@@ -469,85 +486,31 @@ export function AdminQuestionsPage() {
           <div className="rounded-lg border border-error/20 bg-error/5 p-3 text-sm text-error">{error}</div>
         )}
 
-        {/* Stats strip */}
+        {/* Stats strip — click to filter */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          <Card>
-            <CardContent className="flex items-center gap-3 p-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-navy-300">
-                <FileQuestion className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-lg font-bold text-navy-200">{counts?.total ?? '—'}</div>
-                <div className="text-xs text-navy-400">Total</div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-3 p-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-300">
-                <Check className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-lg font-bold text-emerald-300">{counts?.published ?? '—'}</div>
-                <div className="text-xs text-navy-400">Published</div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-3 p-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-300">
-                <Pencil className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-lg font-bold text-navy-200">{counts?.draft ?? '—'}</div>
-                <div className="text-xs text-navy-400">Draft</div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-3 p-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-100 text-sky-300">
-                <ListFilter className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-lg font-bold text-navy-200">{counts?.review ?? '—'}</div>
-                <div className="text-xs text-navy-400">Review</div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-3 p-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-navy-300">
-                <span className="text-xs font-bold">MCQ</span>
-              </div>
-              <div>
-                <div className="text-lg font-bold text-navy-200">{counts?.mcq ?? '—'}</div>
-                <div className="text-xs text-navy-400">MCQ</div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-3 p-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-300">
-                <span className="text-xs font-bold">NUM</span>
-              </div>
-              <div>
-                <div className="text-lg font-bold text-navy-200">{counts?.numerical ?? '—'}</div>
-                <div className="text-xs text-navy-400">Numerical</div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className={cn('flex items-center gap-3 p-3', (counts?.unknownLicence ?? 0) > 0 && 'ring-1 border-red-500/30')}>
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-500/15 text-red-300">
-                <AlertCircle className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="text-lg font-bold text-red-700">{counts?.unknownLicence ?? '—'}</div>
-                <div className="text-xs text-navy-400">Unknown licence</div>
-              </div>
-            </CardContent>
-          </Card>
+          {([
+            { key: 'total', label: 'Total', value: counts?.total, filter: () => { updateFilter('status', ''); updateFilter('licence', ''); updateFilter('type', ''); }, icon: <FileQuestion className="h-4 w-4" />, tone: 'bg-white/5 text-navy-300', valueClass: 'text-navy-200' },
+            { key: 'published', label: 'Published', value: counts?.published, filter: () => updateFilter('status', 'PUBLISHED'), icon: <Check className="h-4 w-4" />, tone: 'bg-emerald-100 text-emerald-300', valueClass: 'text-emerald-300' },
+            { key: 'draft', label: 'Draft', value: counts?.draft, filter: () => updateFilter('status', 'DRAFT'), icon: <Pencil className="h-4 w-4" />, tone: 'bg-amber-100 text-amber-300', valueClass: 'text-navy-200' },
+            { key: 'review', label: 'Review', value: counts?.review, filter: () => updateFilter('status', 'REVIEW'), icon: <ListFilter className="h-4 w-4" />, tone: 'bg-sky-100 text-sky-300', valueClass: 'text-navy-200' },
+            { key: 'mcq', label: 'MCQ', value: counts?.mcq, filter: () => updateFilter('type', 'MCQ'), icon: <span className="text-xs font-bold">MCQ</span>, tone: 'bg-white/5 text-navy-300', valueClass: 'text-navy-200' },
+            { key: 'numerical', label: 'Numerical', value: counts?.numerical, filter: () => updateFilter('type', 'NUMERICAL'), icon: <span className="text-xs font-bold">NUM</span>, tone: 'bg-amber-100 text-amber-300', valueClass: 'text-navy-200' },
+            { key: 'unknown', label: 'Unknown licence', value: counts?.unknownLicence, filter: () => updateFilter('licence', 'UNKNOWN'), icon: <AlertCircle className="h-4 w-4" />, tone: 'bg-red-500/15 text-red-300', valueClass: 'text-red-700', warn: (counts?.unknownLicence ?? 0) > 0 },
+          ] as const).map((stat) => (
+            <button key={stat.key} type="button" onClick={stat.filter} className="text-left">
+              <Card className={cn('transition-colors hover:border-govt-400/40', 'warn' in stat && stat.warn && 'ring-1 border-red-500/30')}>
+                <CardContent className="flex items-center gap-3 p-3">
+                  <div className={cn('flex h-9 w-9 items-center justify-center rounded-lg', stat.tone)}>
+                    {stat.icon}
+                  </div>
+                  <div>
+                    <div className={cn('text-lg font-bold', stat.valueClass)}>{stat.value ?? '—'}</div>
+                    <div className="text-xs text-navy-400">{stat.label}</div>
+                  </div>
+                </CardContent>
+              </Card>
+            </button>
+          ))}
         </div>
 
         {/* Filters */}
