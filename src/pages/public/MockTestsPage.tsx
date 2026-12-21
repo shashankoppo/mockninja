@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 type FilterType = 'all' | 'full syllabus' | 'subject test' | 'chapter test';
@@ -31,9 +32,11 @@ function formatCategory(category: string): string {
 
 export function MockTestsPage() {
   const { t } = useTranslation();
+  const { session } = useAuth();
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<FilterType>('all');
   const [accessFilter, setAccessFilter] = useState<AccessFilter>('all');
+  const startTo = (mockId: string) => (session ? `/mocks/${mockId}` : `/login?next=${encodeURIComponent(`/mocks/${mockId}`)}`);
 
   const { data: mocks, isLoading, isError } = useQuery<PublicMock[]>({
     queryKey: ['public-mock-tests'],
@@ -127,7 +130,7 @@ export function MockTestsPage() {
                     <span className="flex items-center gap-1"><FileText className="h-3.5 w-3.5" /> {mock.question_count} {t('mocks.questions')}</span>
                     <span className="flex items-center gap-1"><Award className="h-3.5 w-3.5" /> {mock.total_marks} {t('mocks.marks')}</span>
                   </div>
-                  <Link to="/login" className="mt-auto"><Button variant="outline" fullWidth>{mock.access === 'FREE' ? t('common.start') : <><Lock className="h-4 w-4" /> {t('mocks.viewDetails')}</>}<ChevronRight className="h-4 w-4" /></Button></Link>
+                  <Link to={startTo(mock.id)} className="mt-auto"><Button variant="outline" fullWidth>{mock.access === 'FREE' ? t('common.start') : <><Lock className="h-4 w-4" /> {t('mocks.viewDetails')}</>}<ChevronRight className="h-4 w-4" /></Button></Link>
                 </CardContent>
               </Card>
             ))}

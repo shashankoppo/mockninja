@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Clock, FileText, ChevronRight, Search, Layers, BookOpen, Zap, Award, Target, ChevronDown } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
@@ -33,9 +33,12 @@ const MODE_LABELS: Record<string, string> = {
 
 export function MocksPage() {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const chapterParam = Number(searchParams.get('chapter') || '');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [showChapterPractice, setShowChapterPractice] = useState(false);
+  const [focusChapterId, setFocusChapterId] = useState<number | null>(null);
 
   const { data: mocks, isLoading, isError, refetch } = usePublishedMocks();
 
@@ -50,6 +53,21 @@ export function MocksPage() {
       return data || [];
     },
   });
+
+  const focusChapter = useMemo(
+    () => (chapters || []).find((ch) => ch.id === focusChapterId) ?? null,
+    [chapters, focusChapterId],
+  );
+
+  useEffect(() => {
+    if (!Number.isFinite(chapterParam) || chapterParam < 1 || !chapters?.length) return;
+    const match = chapters.find((ch) => ch.id === chapterParam);
+    if (!match) return;
+    setFocusChapterId(match.id);
+    setShowChapterPractice(true);
+    setCategory('CHAPTER_TEST');
+    setSearch(match.name);
+  }, [chapterParam, chapters]);
 
   const filtered = (mocks || []).filter((m) => {
     if (category && m.category !== category) return false;
@@ -81,6 +99,18 @@ export function MocksPage() {
           <p className="text-sm text-navy-400">{t('mocks.desc')}</p>
         </div>
 
+        {focusChapter && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-govt-400/30 bg-govt-500/10 px-4 py-3">
+            <div>
+              <p className="text-sm font-semibold text-white">Focused on {focusChapter.name}</p>
+              <p className="text-xs text-navy-300">Build a custom DPP for this chapter, or browse chapter tests below.</p>
+            </div>
+            <Link to={`/dpp/custom?chapter=${focusChapter.id}`}>
+              <Button variant="primary" size="sm">Practice this chapter</Button>
+            </Link>
+          </div>
+        )}
+
         {/* Chapterwise Practice Section */}
         <div className="rounded-xl border border-white/10 bg-[#11121c] p-5">
           <div className="flex items-center justify-between">
@@ -104,7 +134,11 @@ export function MocksPage() {
 
           {showChapterPractice && (
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {(chapters || []).slice(0, 18).map((ch) => {
+              {(chapters || [])
+                .filter((ch) => !focusChapterId || ch.id === focusChapterId)
+                .concat((chapters || []).filter((ch) => focusChapterId && ch.id !== focusChapterId))
+                .slice(0, focusChapterId ? 19 : 18)
+                .map((ch) => {
                 const subjectName = (ch.subject as { name?: string })?.name || 'Other';
                 const subjectColor: Record<string, string> = {
                   Physics: 'bg-sky-500/20 text-sky-300 border-sky-500/20',
@@ -115,9 +149,11 @@ export function MocksPage() {
                 return (
                   <Link
                     key={ch.id}
-                    to="/mocks"
-                    onClick={() => setCategory('CHAPTER_TEST')}
-                    className="group flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 p-3 transition-colors hover:border-white/20"
+                    to={`/dpp/custom?chapter=${ch.id}`}
+                    className={cn(
+                      'group flex items-center gap-3 rounded-lg border bg-white/5 p-3 transition-colors hover:border-white/20',
+                      focusChapterId === ch.id ? 'border-govt-400/50 ring-1 ring-govt-400/30' : 'border-white/10',
+                    )}
                   >
                     <div className={cn(
                       'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-xs font-bold',

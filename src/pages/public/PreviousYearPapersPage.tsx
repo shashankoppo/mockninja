@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/lib/auth';
 
 type PaperRow = {
   id: string;
@@ -46,8 +47,10 @@ function getPaperSubjects(sections: { section: string | null }[] | null): string
 
 export function PreviousYearPapersPage() {
   const { t } = useTranslation();
+  const { session } = useAuth();
   const [yearFilter, setYearFilter] = useState('all');
   const [subjectFilter, setSubjectFilter] = useState('all');
+  const startTo = (mockId: string) => (session ? `/mocks/${mockId}` : `/login?next=${encodeURIComponent(`/mocks/${mockId}`)}`);
 
   const { data: papers, isLoading, isError } = useQuery<Paper[]>({
     queryKey: ['pyq-papers'],
@@ -147,7 +150,7 @@ export function PreviousYearPapersPage() {
                     <span className="flex items-center gap-1"><FileText className="h-3.5 w-3.5" /> {paper.question_count} Qs</span>
                     <span className="flex items-center gap-1"><Award className="h-3.5 w-3.5" /> {paper.total_marks} marks</span>
                   </div>
-                  <Link to="/login" className="mt-auto">
+                  <Link to={startTo(paper.id)} className="mt-auto">
                     <Button variant="outline" fullWidth>{t('common.start')} <ChevronRight className="h-4 w-4" /></Button>
                   </Link>
                 </CardContent>

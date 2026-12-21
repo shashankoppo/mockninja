@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, FileText, Calculator, Video, Lock, Search, ExternalLink, Layers, TrendingUp } from 'lucide-react';
+import { BookOpen, FileText, Calculator, Search, ExternalLink, Layers, TrendingUp, Target } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -82,10 +82,10 @@ export function ResourcesPage() {
   });
 
   const resourceTypes = [
-    { icon: FileText, label: 'Notes', color: 'bg-govt-500/20 text-govt-300', free: true },
-    { icon: Calculator, label: 'Formulas', color: 'bg-emerald-500/20 text-emerald-300', free: true },
-    { icon: BookOpen, label: 'Examples', color: 'bg-govt-500/20 text-govt-300', free: true },
-    { icon: Video, label: 'Videos', color: 'bg-saffron-500/20 text-saffron-300', free: false },
+    { icon: FileText, label: 'Revision notes', color: 'bg-govt-500/20 text-govt-300', to: '/revision-vault/notes', desc: 'Chapter notes when published' },
+    { icon: Calculator, label: 'Formula cards', color: 'bg-emerald-500/20 text-emerald-300', to: '/revision-vault/flashcards', desc: 'Flashcards for quick revision' },
+    { icon: BookOpen, label: 'Custom DPP', color: 'bg-govt-500/20 text-govt-300', to: '/dpp/custom', desc: 'Build practice from the bank or AI' },
+    { icon: Target, label: 'Weak-topic focus', color: 'bg-amber-500/20 text-amber-300', to: '/focus', desc: 'Practice chapters that need work' },
   ];
 
   const totalQuestions = Object.values(questionCounts || {}).reduce((s, c) => s + c.total, 0);
@@ -135,21 +135,18 @@ export function ResourcesPage() {
           </div>
         </div>
 
-        {/* Resource type cards */}
+        {/* Resource type cards — only real destinations */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {resourceTypes.map((r) => {
             const Icon = r.icon;
             return (
-              <div key={r.label} className="rounded-xl border border-white/10 bg-[#11121c] p-4 transition-colors hover:border-white/20">
-                <div className="flex items-center justify-between">
-                  <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', r.color)}>
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  {!r.free && <Badge variant="warning"><Lock className="h-3 w-3" /> Premium</Badge>}
+              <Link key={r.label} to={r.to} className="rounded-xl border border-white/10 bg-[#11121c] p-4 transition-colors hover:border-white/20">
+                <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', r.color)}>
+                  <Icon className="h-5 w-5" />
                 </div>
                 <p className="mt-2 text-sm font-medium text-white">{r.label}</p>
-                <p className="text-xs text-navy-400">{r.free ? 'Practice companion' : 'Video lessons coming soon'}</p>
-              </div>
+                <p className="text-xs text-navy-400">{r.desc}</p>
+              </Link>
             );
           })}
         </div>
@@ -288,21 +285,6 @@ export function ResourcesPage() {
                     </div>
                   )}
 
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {resourceTypes.filter((r) => r.free).map((r) => {
-                      const Icon = r.icon;
-                      return (
-                        <span key={r.label} className={cn('flex items-center gap-1 rounded-lg px-2 py-1 text-xs', r.color)}>
-                          <Icon className="h-3 w-3" />
-                          {r.label}
-                        </span>
-                      );
-                    })}
-                    <span className="flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-xs text-navy-400">
-                      <Lock className="h-3 w-3" />
-                      Videos
-                    </span>
-                  </div>
                   <Link to={`/mocks?chapter=${c.id}`} className="mt-4 flex items-center justify-between rounded-lg bg-govt-400/10 px-3 py-2 text-xs font-semibold text-govt-300 transition-colors hover:bg-govt-400/20">
                     Practice this chapter <ExternalLink className="h-3.5 w-3.5" />
                   </Link>

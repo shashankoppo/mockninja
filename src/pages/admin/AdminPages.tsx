@@ -1155,14 +1155,8 @@ interface PlatformSetting {
   value: { enabled?: boolean; value?: string };
 }
 
+// Only flags that are actually read by the app. Cosmetic toggles were removed to avoid false control.
 const FEATURE_TOGGLES: { key: string; label: string; desc: string; icon: typeof Bell }[] = [
-  { key: 'feature_mock_tests', label: 'Mock Tests', desc: 'Show mock tests to students', icon: FileText },
-  { key: 'feature_daily_practice', label: 'Daily Practice (DPP)', desc: 'Enable daily practice sets', icon: Bell },
-  { key: 'feature_mistake_notebook', label: 'Mistake Notebook', desc: 'Let students review mistakes', icon: Activity },
-  { key: 'feature_leaderboard', label: 'Leaderboard', desc: 'National and per-subject rankings', icon: Trophy },
-  { key: 'feature_ai_studio', label: 'AI Studio', desc: 'AI-generated question practice', icon: BarChart3 },
-  { key: 'feature_bookmarks', label: 'Bookmarks', desc: 'Save questions for later', icon: Eye },
-  { key: 'feature_study_plan', label: 'Study Plan', desc: 'Personalized study schedules', icon: Clock },
   { key: 'feature_email_otp', label: 'Email OTP Verification', desc: 'Require 6-digit email code after signup', icon: ShieldCheck },
 ];
 
