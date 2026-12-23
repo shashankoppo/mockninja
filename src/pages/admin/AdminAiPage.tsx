@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,6 +13,7 @@ import { AiGenerationPolicyCard } from '@/components/admin/AiGenerationPolicyCar
 import { AiOpsStatusCard } from '@/components/admin/AiOpsStatusCard';
 import { AiProviderSettingsCard } from '@/components/admin/AiProviderSettingsCard';
 import { AiJobsTable } from '@/components/admin/AiJobsTable';
+import { cn } from '@/lib/utils';
 
 interface LedgerRow {
   id: string;
@@ -20,6 +23,16 @@ interface LedgerRow {
   cost_paise: number;
   created_at: string;
 }
+
+const TABS = [
+  { id: 'generate', label: 'Generate', hint: 'Make a draft' },
+  { id: 'pipeline', label: 'Pipeline', hint: 'Ready checks and next steps' },
+  { id: 'rules', label: 'Rules', hint: 'Limits and switches' },
+  { id: 'provider', label: 'Provider', hint: 'LiteLLM model' },
+  { id: 'jobs', label: 'Jobs and spend', hint: 'History and cost' },
+] as const;
+
+type TabId = (typeof TABS)[number]['id'];
 
 function useAiUsage() {
   return useQuery({
@@ -45,108 +58,151 @@ function formatRupees(paise: number) {
   return `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
+function isTabId(value: string | null): value is TabId {
+  return TABS.some((tab) => tab.id === value);
+}
+
 export function AdminAiPage() {
+  const [params, setParams] = useSearchParams();
+  const tab: TabId = isTabId(params.get('tab')) ? params.get('tab') as TabId : 'generate';
   const { data, isLoading, isError, refetch } = useAiUsage();
 
   const monthRows = (data ?? []).filter((r) => new Date(r.created_at).getTime() >= startOfMonth());
   const monthSpend = monthRows.reduce((sum, r) => sum + r.cost_paise, 0);
   const monthTokens = monthRows.reduce((sum, r) => sum + r.tokens_in + r.tokens_out, 0);
 
+  const setTab = (next: TabId) => {
+    const nextParams = new URLSearchParams(params);
+    if (next === 'generate') nextParams.delete('tab');
+    else nextParams.set('tab', next);
+    setParams(nextParams, { replace: true });
+  };
+
+  const usage = useMemo(() => data ?? [], [data]);
+
   return (
     <AdminLayout>
-      <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
+      <div className="mx-auto max-w-5xl space-y-6">
         <header className="space-y-3">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold text-navy-900">AI Question Studio</h1>
             <p className="text-sm text-navy-600">
-              Generate drafts here. Students only see content after you review questions and publish the test.
+              Generate drafts through LiteLLM. Students only see content after you review questions and publish the test.
             </p>
           </div>
           <ol className="grid gap-2 text-sm text-navy-600 sm:grid-cols-3">
             <li className="rounded-xl border border-navy-200 bg-white px-3 py-2"><span className="font-semibold text-navy-900">1.</span> Generate a draft</li>
-            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2"><span className="font-semibold text-navy-900">2.</span> Review AI questions</li>
-            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2"><span className="font-semibold text-navy-900">3.</span> Publish from Mock tests</li>
+            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2">
+              <span className="font-semibold text-navy-900">2.</span>{' '}
+              <Link to="/admin/questions?status=REVIEW&source=AI_GENERATED" className="underline">Review AI questions</Link>
+            </li>
+            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2">
+              <span className="font-semibold text-navy-900">3.</span>{' '}
+              <Link to="/admin/mocks" className="underline">Publish from Mock builder</Link>
+            </li>
           </ol>
         </header>
 
-        <ErrorBoundary compact><AiGenerateForm /></ErrorBoundary>
-        <ErrorBoundary compact><AiOpsStatusCard /></ErrorBoundary>
-        <ErrorBoundary compact><AiGenerationPolicyCard /></ErrorBoundary>
-        <ErrorBoundary compact><AiProviderSettingsCard /></ErrorBoundary>
-        <ErrorBoundary compact><AiJobsTable /></ErrorBoundary>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="AI studio sections">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              onClick={() => setTab(item.id)}
+              className={cn(
+                'rounded-xl border px-3 py-2 text-left text-sm transition-colors',
+                tab === item.id
+                  ? 'border-govt-400/50 bg-govt-500/15 text-white'
+                  : 'border-white/10 bg-white/[0.03] text-navy-300 hover:bg-white/[0.06] hover:text-white',
+              )}
+            >
+              <span className="block font-semibold">{item.label}</span>
+              <span className="block text-[11px] text-navy-400">{item.hint}</span>
+            </button>
+          ))}
+        </div>
 
-        {isLoading && <Skeleton className="h-32 w-full" />}
-
-        {isError && (
-          <ErrorState
-            title="Could not load AI usage"
-            action={<button className="text-sm font-medium text-govt-600 underline" onClick={() => refetch()}>Try again</button>}
-          />
-        )}
-
-        {data && (
-          <>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm font-medium text-navy-600">Spend this month</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-2xl font-bold tabular-nums text-navy-900">{formatRupees(monthSpend)}</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm font-medium text-navy-600">Tokens this month</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-2xl font-bold tabular-nums text-navy-900">{monthTokens.toLocaleString('en-IN')}</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm font-medium text-navy-600">Recorded calls</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-2xl font-bold tabular-nums text-navy-900">{data.length}</p>
-                </CardContent>
-              </Card>
-            </div>
-
-            {data.length === 0 ? (
-              <EmptyState title="No AI usage yet" description="Usage appears here once AI work is recorded." />
-            ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Recent usage</CardTitle>
-                </CardHeader>
-                <CardContent className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="text-left text-navy-500">
-                      <tr>
-                        <th className="py-2 pr-4 font-medium">When</th>
-                        <th className="py-2 pr-4 font-medium">Purpose</th>
-                        <th className="py-2 pr-4 text-right font-medium">Tokens in</th>
-                        <th className="py-2 pr-4 text-right font-medium">Tokens out</th>
-                        <th className="py-2 text-right font-medium">Cost</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.slice(0, 50).map((r) => (
-                        <tr key={r.id} className="border-t border-navy-100 text-navy-800">
-                          <td className="py-2 pr-4">{new Date(r.created_at).toLocaleString('en-IN')}</td>
-                          <td className="py-2 pr-4">{r.purpose === 'STUDIO' ? 'Admin studio' : r.purpose === 'STUDENT_DPP' ? 'Student AI DPP' : 'Daily top-up'}</td>
-                          <td className="py-2 pr-4 text-right tabular-nums">{r.tokens_in.toLocaleString('en-IN')}</td>
-                          <td className="py-2 pr-4 text-right tabular-nums">{r.tokens_out.toLocaleString('en-IN')}</td>
-                          <td className="py-2 text-right tabular-nums">{formatRupees(r.cost_paise)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardContent>
-              </Card>
+        {tab === 'generate' && <ErrorBoundary compact><AiGenerateForm /></ErrorBoundary>}
+        {tab === 'pipeline' && <ErrorBoundary compact><AiOpsStatusCard /></ErrorBoundary>}
+        {tab === 'rules' && <ErrorBoundary compact><AiGenerationPolicyCard /></ErrorBoundary>}
+        {tab === 'provider' && <ErrorBoundary compact><AiProviderSettingsCard /></ErrorBoundary>}
+        {tab === 'jobs' && (
+          <div className="space-y-6">
+            <ErrorBoundary compact><AiJobsTable /></ErrorBoundary>
+            {isLoading && <Skeleton className="h-32 w-full" />}
+            {isError && (
+              <ErrorState
+                title="Could not load AI usage"
+                action={<button className="text-sm font-medium text-govt-600 underline" onClick={() => refetch()}>Try again</button>}
+              />
             )}
-          </>
+            {data && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm font-medium text-navy-600">Spend this month</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-2xl font-bold tabular-nums text-navy-900">{formatRupees(monthSpend)}</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm font-medium text-navy-600">Tokens this month</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-2xl font-bold tabular-nums text-navy-900">{monthTokens.toLocaleString('en-IN')}</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm font-medium text-navy-600">Recorded calls</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-2xl font-bold tabular-nums text-navy-900">{usage.length}</p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {usage.length === 0 ? (
+                  <EmptyState title="No AI usage yet" description="Usage appears here once AI work is recorded." />
+                ) : (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Recent usage</CardTitle>
+                    </CardHeader>
+                    <CardContent className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead className="text-left text-navy-500">
+                          <tr>
+                            <th className="py-2 pr-4 font-medium">When</th>
+                            <th className="py-2 pr-4 font-medium">Purpose</th>
+                            <th className="py-2 pr-4 text-right font-medium">Tokens in</th>
+                            <th className="py-2 pr-4 text-right font-medium">Tokens out</th>
+                            <th className="py-2 text-right font-medium">Cost</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {usage.slice(0, 50).map((r) => (
+                            <tr key={r.id} className="border-t border-navy-100 text-navy-800">
+                              <td className="py-2 pr-4">{new Date(r.created_at).toLocaleString('en-IN')}</td>
+                              <td className="py-2 pr-4">{r.purpose === 'STUDIO' ? 'Admin studio' : r.purpose === 'STUDENT_DPP' ? 'Student AI DPP' : 'Daily top-up'}</td>
+                              <td className="py-2 pr-4 text-right tabular-nums">{r.tokens_in.toLocaleString('en-IN')}</td>
+                              <td className="py-2 pr-4 text-right tabular-nums">{r.tokens_out.toLocaleString('en-IN')}</td>
+                              <td className="py-2 text-right tabular-nums">{formatRupees(r.cost_paise)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </CardContent>
+                  </Card>
+                )}
+              </>
+            )}
+          </div>
         )}
       </div>
     </AdminLayout>

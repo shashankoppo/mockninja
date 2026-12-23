@@ -129,10 +129,23 @@ export function AdminDashboardPage() {
     { key: 'actionUsers', to: '/admin/users', icon: Users, desc: 'Manage user roles', color: 'bg-orange-500/15 text-orange-200 ring-orange-400/30' },
   ] as const;
 
+  const { data: aiReviewQueue } = useQuery({
+    queryKey: ['admin-ai-review-badge'],
+    queryFn: async () => {
+      const result = await supabase
+        .from('questions')
+        .select('*', { count: 'exact', head: true })
+        .eq('source', 'AI_GENERATED')
+        .eq('review_status', 'REVIEW');
+      if (result.error) throw new Error(result.error.message);
+      return result.count ?? 0;
+    },
+  });
+
   const checklist = [
-    { step: 1, key: 'stepQuestions', done: (stats?.questions ?? 0) > 0 },
-    { step: 2, key: 'stepMocks', done: (stats?.publishedMocks ?? 0) > 0 },
-    { step: 3, key: 'stepReports', done: false },
+    { step: 1, key: 'stepQuestions', done: (stats?.questions ?? 0) > 0, to: '/admin/questions' },
+    { step: 2, key: 'stepMocks', done: (stats?.publishedMocks ?? 0) > 0, to: '/admin/mocks' },
+    { step: 3, key: 'stepReports', done: (stats?.attempts ?? 0) > 0, to: '/admin/reports' },
   ] as const;
 
   return (
@@ -157,6 +170,16 @@ export function AdminDashboardPage() {
                 <AlertCircle className="h-4 w-4 text-red-300" />
                 <span className="text-sm font-semibold text-red-100">{stats?.openInquiries}</span>
                 <span className="text-xs text-red-200/80">open inquiries</span>
+              </button>
+            )}
+            {(aiReviewQueue ?? 0) > 0 && (
+              <button
+                onClick={() => navigate('/admin/questions?status=REVIEW&source=AI_GENERATED')}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 transition-colors hover:bg-amber-500/15"
+              >
+                <Sparkles className="h-4 w-4 text-amber-200" />
+                <span className="text-sm font-semibold text-amber-100">{aiReviewQueue}</span>
+                <span className="text-xs text-amber-200/80">AI questions to review</span>
               </button>
             )}
           </div>
@@ -334,7 +357,12 @@ export function AdminDashboardPage() {
             <CardContent>
               <div className="space-y-3">
                 {checklist.map((item) => (
-                  <div key={item.step} className="flex items-center gap-3">
+                  <button
+                    key={item.step}
+                    type="button"
+                    onClick={() => navigate(item.to)}
+                    className="flex w-full items-center gap-3 rounded-lg px-1 py-1 text-left hover:bg-white/5"
+                  >
                     <div
                       className={cn(
                         'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors',
@@ -346,9 +374,13 @@ export function AdminDashboardPage() {
                     <span className={cn('text-sm transition-colors', item.done ? 'text-navy-400 line-through' : 'text-navy-700')}>
                       {t(`admin.${item.key}`)}
                     </span>
-                  </div>
+                  </button>
                 ))}
                 <div className="mt-4 flex flex-col gap-2">
+                  <Button variant="outline" size="sm" onClick={() => navigate('/admin/ai')}>
+                    <Sparkles className="h-4 w-4" /> Open AI Question Studio
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
                   <Button variant="outline" size="sm" onClick={() => navigate('/admin/homepage')}>
                     <Sparkles className="h-4 w-4" /> Edit homepage
                     <ArrowRight className="h-3.5 w-3.5" />

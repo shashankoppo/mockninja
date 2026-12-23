@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { useAiGenerationPolicy } from '@/lib/use-ai-generation-policy';
+import { useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
 import { cn } from '@/lib/utils';
 
 type ProviderName = 'gemini' | 'openai' | 'litellm';
@@ -35,29 +36,7 @@ export function AiOpsStatusCard() {
     },
   });
 
-  const { data: runtime, isError: runtimeError } = useQuery({
-    queryKey: ['admin-ai-runtime'],
-    queryFn: async () => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      if (!token) throw new Error('Sign in required');
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-ai-questions`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
-        },
-      });
-      if (!res.ok) throw new Error('AI runtime status is unavailable');
-      return await res.json() as {
-        selected_provider: string;
-        selected_model: string;
-        configured: { gemini: boolean; openai: boolean; litellm: boolean };
-        ready_provider: string | null;
-        ready_model: string | null;
-      };
-    },
-    retry: false,
-  });
+  const { data: runtime, isError: runtimeError } = useAdminAiRuntime();
 
   const { data: jobStats, isLoading: jobsLoading } = useQuery({
     queryKey: ['admin-ai-ops-stats'],
@@ -89,7 +68,7 @@ export function AiOpsStatusCard() {
   const checks = [
     {
       ok: Boolean(policy?.admin_studio_enabled),
-      label: policy?.admin_studio_enabled ? 'Admin AI studio is on' : 'Admin AI studio is off',
+      label: policy?.admin_studio_enabled ? 'Admin AI studio is on' : 'Admin AI studio is off — turn it on in Rules',
     },
     {
       ok: Boolean(policy?.student_ai_dpp_enabled),
@@ -97,17 +76,17 @@ export function AiOpsStatusCard() {
     },
     {
       ok: Boolean(provider),
-      label: provider ? `Provider: ${provider.provider} · ${provider.model}` : 'Provider not loaded',
+      label: provider ? `Saved model: ${provider.model}` : 'Model settings not loaded',
     },
     {
       ok: runtimeError ? false : runtime ? Boolean(runtime.ready_provider) : true,
       label: runtimeError
-        ? 'Could not check whether the server has an AI provider key'
+        ? 'Could not check whether LiteLLM is ready on the server'
         : runtime?.ready_provider
           ? `Server can generate with ${runtime.ready_provider} · ${runtime.ready_model}`
           : runtime
-            ? 'No AI provider key is configured on the server'
-            : 'Checking whether the server has an AI provider key',
+            ? 'LiteLLM is not configured on the server'
+            : 'Checking whether LiteLLM is ready',
     },
     {
       ok: (jobStats?.running ?? 0) === 0,
@@ -118,7 +97,7 @@ export function AiOpsStatusCard() {
     {
       ok: (jobStats?.failedWeek ?? 0) === 0,
       label: (jobStats?.failedWeek ?? 0) > 0
-        ? `${jobStats?.failedWeek} failed job(s) in the last 7 days`
+        ? `${jobStats?.failedWeek} failed job(s) in the last 7 days — open Jobs and spend`
         : 'No failed jobs in the last 7 days',
     },
   ];
@@ -127,16 +106,16 @@ export function AiOpsStatusCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Activity className="h-4 w-4" aria-hidden /> Operations overview
+          <Activity className="h-4 w-4" aria-hidden /> Pipeline
         </CardTitle>
         <CardDescription>
-          Live controls for generation, review, spend, and plan allowances. Secrets stay in Coolify; this page only shows what is safe for staff.
+          Check readiness, then review drafts. Secrets stay in Coolify. This page only shows what staff can safely see.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {loading && <Skeleton className="h-24 w-full" />}
         {policyError && (
-          <p role="alert" className="text-sm text-amber-800">
+          <p role="alert" className="text-sm text-amber-200">
             Generation rules could not be loaded. Defaults are used until the database update that adds AI_GENERATION_POLICY is applied.
           </p>
         )}
@@ -151,10 +130,10 @@ export function AiOpsStatusCard() {
 
             <ul className="space-y-2">
               {checks.map((check) => (
-                <li key={check.label} className="flex items-start gap-2 text-sm text-navy-700">
+                <li key={check.label} className="flex items-start gap-2 text-sm text-navy-200">
                   {check.ok
-                    ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
-                    : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />}
+                    ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden />
+                    : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden />}
                   <span>{check.label}</span>
                 </li>
               ))}
@@ -170,17 +149,17 @@ export function AiOpsStatusCard() {
               <Link to="/admin/subscriptions" className={linkClass}>
                 Plan AI DPP quotas <ExternalLink className="h-3.5 w-3.5" />
               </Link>
-              <a href="#ai-provider-settings" className={linkClass}>
-                <Settings2 className="h-3.5 w-3.5" /> Provider settings
-              </a>
-              <a href="#ai-generation-rules" className={linkClass}>
+              <Link to="/admin/ai?tab=provider" className={linkClass}>
+                <Settings2 className="h-3.5 w-3.5" /> Choose model
+              </Link>
+              <Link to="/admin/ai?tab=rules" className={linkClass}>
                 <Settings2 className="h-3.5 w-3.5" /> Generation rules
-              </a>
+              </Link>
             </div>
 
-            <p className="text-sm text-navy-600">
-              Generation goes through LiteLLM. Set <code className="rounded bg-navy-100 px-1">LITELLM_BASE_URL</code> in Coolify
-              (and <code className="rounded bg-navy-100 px-1">LITELLM_API_KEY</code> if needed). Vendor keys stay on the LiteLLM server.
+            <p className="text-sm text-navy-400">
+              Generation goes through LiteLLM. Set <code className="rounded bg-white/10 px-1">LITELLM_BASE_URL</code> in Coolify
+              (and <code className="rounded bg-white/10 px-1">LITELLM_API_KEY</code> if needed). Vendor keys stay on the LiteLLM server.
             </p>
           </>
         )}
@@ -190,15 +169,15 @@ export function AiOpsStatusCard() {
 }
 
 const linkClass = cn(
-  'inline-flex h-10 items-center gap-1.5 rounded-lg border border-navy-200 bg-white px-3 text-sm font-semibold text-navy-800 hover:bg-navy-50',
+  'inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 text-sm font-semibold text-navy-100 hover:bg-white/10',
 );
 
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-xl border border-navy-200 bg-navy-50/60 p-3">
-      <p className="text-xs font-medium uppercase tracking-wide text-navy-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums text-navy-900">{value}</p>
-      <p className="text-xs text-navy-500">{hint}</p>
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <p className="text-xs font-medium uppercase tracking-wide text-navy-400">{label}</p>
+      <p className="mt-1 text-2xl font-bold tabular-nums text-white">{value}</p>
+      <p className="text-xs text-navy-400">{hint}</p>
     </div>
   );
 }

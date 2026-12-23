@@ -510,6 +510,7 @@ export default {
   'leaderboard.rankingsDesc': 'केवल हैंडल — आपका वास्तविक नाम कभी नहीं दिखता।',
   'leaderboard.questions': 'प्रश्न',
   'leaderboard.you': 'आप',
+  'admin.aiTitle': 'एआई प्रश्न स्टूडियो',
   'admin.dashboardTitle': 'डैशबोर्ड',
   'admin.dashboardDesc': 'प्लेटफ़ॉर्म गतिविधि और सामग्री का अवलोकन',
   'admin.statQuestions': 'प्रश्न',

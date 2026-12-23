@@ -463,13 +463,18 @@ export function AdminQuestionsPage() {
           <div>
             <h1 className="text-2xl font-bold text-white">{t('admin.questionBank')}</h1>
             <p className="text-sm text-navy-400">{t('admin.questionBankDesc')}</p>
+            {filters.status === 'REVIEW' && filters.source === 'AI_GENERATED' && (
+              <p className="mt-2 rounded-lg border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+                AI review queue. Read each draft, fix anything wrong, then publish. Students cannot see these until you publish them.
+              </p>
+            )}
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={handleExportQuestions} disabled={exporting || total === 0}>
               <Download className="h-4 w-4" />
               {exporting ? 'Exporting...' : 'Export CSV'}
             </Button>
-            <a href="/admin/import">
+            <a href="/admin/questions/import">
               <Button variant="outline">
                 <Upload className="h-4 w-4" />
                 Import

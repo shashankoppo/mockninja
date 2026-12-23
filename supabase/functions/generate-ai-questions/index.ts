@@ -4,9 +4,11 @@ import {
   configuredProviders,
   costPaise,
   DEFAULT_MODELS,
+  listLiteLlmModels,
   missingProviderMessage,
   PROVIDER_NAMES,
   providerKeyName,
+  recommendLiteLlmModel,
   resolveReadySettings,
   type ProviderName,
   type ProviderSettings,
@@ -213,12 +215,15 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       const selected = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
       const ready = resolveReadySettings(selected);
+      const availableModels = await listLiteLlmModels();
       return json({
         selected_provider: selected.provider,
         selected_model: selected.model,
         configured: configuredProviders(),
         ready_provider: ready?.provider ?? null,
         ready_model: ready?.model ?? null,
+        available_models: availableModels,
+        recommended_model: recommendLiteLlmModel(availableModels, ready?.model ?? selected.model),
       });
     }
 

@@ -51,12 +51,14 @@ export function AiJobsTable() {
       if (error) throw error;
       return (rows ?? []) as unknown as JobRow[];
     },
+    refetchInterval: (query) => (query.state.data ?? []).some((job) => job.status === 'RUNNING' || job.status === 'QUEUED') ? 8_000 : false,
   });
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Generation jobs</CardTitle>
+        <p className="text-sm text-navy-400">Each run is listed here. Failed rows show the server error so you can fix the model or chapters and try again.</p>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {isLoading && <Skeleton className="h-32 w-full" />}

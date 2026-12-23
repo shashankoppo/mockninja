@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ReactElement } from 'react';
+import { Navigate } from 'react-router-dom';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { PublicOnlyRoute } from '@/components/auth/PublicOnlyRoute';
 import { LoadingScreen } from '@/components/auth/LoadingScreen';
@@ -190,6 +191,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/admin/topics', element: withAdmin(<AdminTopicsPage />) },
   { path: '/admin/questions', element: withAdmin(<AdminQuestionsPage />) },
   { path: '/admin/questions/import', element: withAdmin(<AdminImportPage />) },
+  { path: '/admin/import', element: withAdmin(<Navigate to="/admin/questions/import" replace />) },
   { path: '/admin/mocks', element: withAdmin(<AdminMocksPage />) },
   { path: '/admin/pyq', element: withAdmin(<AdminPyqPage />) },
   { path: '/admin/exam-settings', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminExamSettingsPage /></Suspense>) },

@@ -1,86 +1,24 @@
-import { type ReactNode, useState, useRef, useLayoutEffect } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import {
-  LayoutDashboard, BookMarked, FileQuestion, Upload,
-  ClipboardList, Settings, ListChecks, Trophy, ShieldCheck, Droplet,
-  Users, CreditCard, FolderOpen, LayoutTemplate, LifeBuoy, BarChart3, ClipboardCheck, Megaphone,
-  Cog, Menu, X, ChevronRight, Receipt, Tag, Activity, Globe, Layers, MessageSquareText, Bell,
-} from 'lucide-react';
+import { Bell, ChevronRight, Globe, Menu, Search, X } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { ProfileMenu } from '@/layouts/StudentLayout';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/common/ThemeSwitcher';
+import { AdminPageGuide } from '@/components/admin/AdminPageGuide';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { countExpiringPaidSubscriptions } from '@/lib/subscription-expiry';
+import {
+  filterAdminNavGroups,
+  isAdminNavActive,
+  matchAdminNavItem,
+  type AdminNavBadge,
+  type AdminNavItem,
+} from '@/lib/admin-nav';
 import { cn } from '@/lib/utils';
-
-type NavItem = {
-  to: string;
-  labelKey: string;
-  icon: typeof LayoutDashboard;
-  end: boolean;
-  badgeKey?: 'open-inquiries';
-};
-
-const navGroups: { label: string; items: NavItem[] }[] = [
-  {
-    label: 'Overview',
-    items: [
-      { to: '/admin', labelKey: 'admin.dashboardTitle', icon: LayoutDashboard, end: true },
-    ],
-  },
-  {
-    label: 'Content',
-    items: [
-      { to: '/admin/topics', labelKey: 'admin.topicsTitle', icon: BookMarked, end: false },
-      { to: '/admin/questions', labelKey: 'admin.questionBank', icon: FileQuestion, end: false },
-      { to: '/admin/question-reports', labelKey: 'admin.navQuestionReports', icon: ClipboardCheck, end: false },
-      { to: '/admin/questions/import', labelKey: 'admin.importTitle', icon: Upload, end: false },
-      { to: '/admin/mocks', labelKey: 'admin.mockBuilder', icon: ClipboardList, end: false },
-      { to: '/admin/pyq', labelKey: 'admin.pyqLibrary', icon: FileQuestion, end: false },
-      { to: '/admin/test-series', labelKey: 'admin.testSeriesTitle', icon: Layers, end: false },
-      { to: '/admin/test-feedback', labelKey: 'admin.testFeedbackTitle', icon: MessageSquareText, end: false },
-      { to: '/admin/homepage', labelKey: 'admin.actionHomepage', icon: LayoutTemplate, end: false },
-      { to: '/admin/content', labelKey: 'admin.contentTitle', icon: FolderOpen, end: false },
-      { to: '/admin/resources', labelKey: 'admin.resourcesTitle', icon: FolderOpen, end: false },
-    ],
-  },
-  {
-    label: 'Students',
-    items: [
-      { to: '/admin/attempts', labelKey: 'admin.attemptsTitle', icon: ListChecks, end: false },
-      { to: '/admin/rankings', labelKey: 'admin.rankingsTitle', icon: Trophy, end: false },
-      { to: '/admin/users', labelKey: 'admin.usersTitle', icon: Users, end: true },
-      { to: '/admin/users/deletions', labelKey: 'admin.deletionRequests', icon: Users, end: false },
-      { to: '/admin/reports', labelKey: 'admin.reportsTitle', icon: BarChart3, end: false },
-    ],
-  },
-  {
-    label: 'System',
-    items: [
-      { to: '/admin/exam-settings', labelKey: 'admin.examSettingsTitle', icon: Settings, end: false },
-      { to: '/admin/proctoring', labelKey: 'admin.proctoringTitle', icon: ShieldCheck, end: false },
-      { to: '/admin/integrity', labelKey: 'admin.integrityTitle', icon: ClipboardCheck, end: false },
-      { to: '/admin/settings/watermark', labelKey: 'admin.watermarksTitle', icon: Droplet, end: false },
-      { to: '/admin/billing', labelKey: 'admin.billingTitle', icon: CreditCard, end: false },
-      { to: '/admin/subscriptions', labelKey: 'admin.subscriptionPlans', icon: CreditCard, end: false },
-      { to: '/admin/user-subscriptions', labelKey: 'admin.navUserSubscriptions', icon: CreditCard, end: false },
-      { to: '/admin/announcement', labelKey: 'admin.navAnnouncement', icon: Megaphone, end: false },
-      { to: '/admin/transactions', labelKey: 'admin.navTransactions', icon: Receipt, end: false },
-      { to: '/admin/reconciliation', labelKey: 'admin.navReconciliation', icon: Activity, end: false },
-      { to: '/admin/promo-codes', labelKey: 'admin.navPromoCodes', icon: Tag, end: false },
-      { to: '/admin/support', labelKey: 'admin.supportTitle', icon: LifeBuoy, end: false, badgeKey: 'open-inquiries' },
-      { to: '/admin/analytics', labelKey: 'admin.analyticsTitle', icon: BarChart3, end: false },
-      { to: '/admin/ai', labelKey: 'admin.aiTitle', icon: Cog, end: false },
-      { to: '/admin/settings', labelKey: 'admin.settingsTitle', icon: Cog, end: false },
-      { to: '/admin/settings/site', labelKey: 'admin.siteSettingsTitle', icon: Globe, end: false },
-      { to: '/admin/settings/leaderboard', labelKey: 'admin.leaderboardSettingsTitle', icon: Trophy, end: false },
-    ],
-  },
-] as const;
 
 export function AdminLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -88,14 +26,31 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { profile, user, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const sidebarScrollRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const mobileSearchRef = useRef<HTMLInputElement>(null);
   const savedScrollRef = useRef(0);
+  const current = matchAdminNavItem(location.pathname);
+  const groups = useMemo(() => filterAdminNavGroups(query), [query]);
 
   useLayoutEffect(() => {
     if (sidebarScrollRef.current) {
       sidebarScrollRef.current.scrollTop = savedScrollRef.current;
     }
   }, [location.pathname]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        (mobileOpen ? mobileSearchRef.current : searchRef.current)?.focus();
+      }
+      if (event.key === 'Escape') setQuery('');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
   const handleNavClick = () => {
     if (sidebarScrollRef.current) {
@@ -117,70 +72,118 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     refetchInterval: 60_000,
   });
 
+  const { data: reviewQueue } = useQuery({
+    queryKey: ['admin-ai-review-badge'],
+    queryFn: async () => {
+      const result = await supabase
+        .from('questions')
+        .select('*', { count: 'exact', head: true })
+        .eq('source', 'AI_GENERATED')
+        .eq('review_status', 'REVIEW');
+      if (result.error) throw new Error(result.error.message);
+      return result.count ?? 0;
+    },
+    refetchInterval: 60_000,
+  });
+
   const { data: expiringSubscriptions } = useQuery({
     queryKey: ['admin-expiring-subscriptions-badge'],
     queryFn: countExpiringPaidSubscriptions,
     refetchInterval: 60_000,
   });
 
-  const isActive = (item: { to: string; end: boolean }) =>
-    item.end ? location.pathname === item.to : location.pathname.startsWith(item.to);
+  const badgeCount = (badge?: AdminNavBadge) => {
+    if (badge === 'open-inquiries') return openInquiries ?? 0;
+    if (badge === 'ai-review') return reviewQueue ?? 0;
+    if (badge === 'expiring-subscriptions') return expiringSubscriptions ?? 0;
+    return 0;
+  };
 
   const handleSignOut = async () => {
     await signOut();
     navigate('/', { replace: true });
   };
 
-  const renderNavGroups = (mobile: boolean) =>
-    navGroups.map((group) => (
-      <div key={group.label} className={mobile ? 'mb-3 px-3 pt-3' : undefined}>
-        <p className={cn('mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider', mobile ? 'text-navy-500' : 'text-navy-400')}>
-          {group.label}
-        </p>
-        <div className="space-y-0.5">
-          {group.items.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item);
-            const badge = item.badgeKey === 'open-inquiries' ? openInquiries ?? 0 : 0;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                onClick={mobile ? () => setMobileOpen(false) : handleNavClick}
-                className={cn(
-                  mobile
-                    ? 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors'
-                    : 'group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-200 tap-target',
-                  mobile && (active ? 'bg-white/10 text-white' : 'text-navy-300 hover:bg-white/5 hover:text-white'),
-                  !mobile && (active
-                    ? 'bg-gradient-to-r from-govt-500/20 to-vibe-500/10 text-white shadow-[inset_3px_0_0_#22d3ee]'
-                    : 'text-navy-300 hover:bg-white/5 hover:text-white'),
-                )}
-              >
-                <Icon
-                  className={cn(
-                    'h-5 w-5 shrink-0',
-                    !mobile && cn('transition-colors', active ? 'text-govt-300' : 'text-navy-500 group-hover:text-govt-300'),
-                  )}
-                  aria-hidden
-                />
-                <span className={mobile ? 'flex-1' : 'flex-1 truncate'}>{t(item.labelKey)}</span>
-                {badge > 0 && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
-                    {badge}
-                  </span>
-                )}
-                {!mobile && active && <ChevronRight className="h-3.5 w-3.5 text-govt-600" />}
-              </NavLink>
-            );
-          })}
+  const renderSearch = (mobile: boolean) => (
+    <label className="relative block">
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-500" aria-hidden />
+      <input
+        ref={mobile ? mobileSearchRef : searchRef}
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Find a page  Ctrl+K"
+        className="h-10 w-full rounded-lg border border-white/10 bg-white/5 pl-9 pr-3 text-sm text-white placeholder:text-navy-500 focus:border-govt-500 focus:outline-none"
+        aria-label="Search admin pages"
+      />
+    </label>
+  );
+
+  const renderItem = (item: AdminNavItem, mobile: boolean) => {
+    const Icon = item.icon;
+    const active = isAdminNavActive(location.pathname, item);
+    const badge = badgeCount(item.badge);
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.end}
+        title={item.hint}
+        onClick={mobile ? () => setMobileOpen(false) : handleNavClick}
+        className={cn(
+          mobile
+            ? 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors'
+            : 'group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-200 tap-target',
+          mobile && (active ? 'bg-white/10 text-white' : 'text-navy-300 hover:bg-white/5 hover:text-white'),
+          !mobile && (active
+            ? 'bg-gradient-to-r from-govt-500/20 to-vibe-500/10 text-white shadow-[inset_3px_0_0_#22d3ee]'
+            : 'text-navy-300 hover:bg-white/5 hover:text-white'),
+        )}
+      >
+        <Icon
+          className={cn(
+            'h-5 w-5 shrink-0',
+            !mobile && cn('transition-colors', active ? 'text-govt-300' : 'text-navy-500 group-hover:text-govt-300'),
+          )}
+          aria-hidden
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{item.label}</span>
+          {(query || active) && (
+            <span className="block truncate text-[11px] font-normal text-navy-400">{item.hint}</span>
+          )}
+        </span>
+        {badge > 0 && (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+            {badge}
+          </span>
+        )}
+        {!mobile && active && <ChevronRight className="h-3.5 w-3.5 text-govt-600" />}
+      </NavLink>
+    );
+  };
+
+  const renderNavGroups = (mobile: boolean) => (
+    <>
+      {groups.length === 0 && (
+        <p className="px-3 py-4 text-sm text-navy-400">No page matches “{query}”. Try AI, PYQ, billing, or users.</p>
+      )}
+      {groups.map((group) => (
+        <div key={group.id} className={mobile ? 'mb-3 px-3 pt-3' : undefined}>
+          <p className={cn('mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider', mobile ? 'text-navy-500' : 'text-navy-400')}>
+            {group.label}
+          </p>
+          <div className="space-y-0.5">
+            {group.items.map((item) => renderItem(item, mobile))}
+          </div>
         </div>
-      </div>
-    ));
+      ))}
+    </>
+  );
 
   const navList = (
     <nav ref={sidebarScrollRef} className="flex-1 space-y-4 overflow-y-auto p-3 [overscroll-behavior:contain]">
+      {renderSearch(false)}
       {renderNavGroups(false)}
     </nav>
   );
@@ -191,8 +194,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         <span /><span /><span />
       </div>
 
-      {/* Desktop sidebar */}
-      <aside className="relative z-30 hidden h-full w-56 shrink-0 flex-col border-r border-white/10 bg-[#101117]/95 pt-1.5 shadow-[12px_0_30px_-28px_rgba(0,0,0,.8)] backdrop-blur md:flex">
+      <aside className="relative z-30 hidden h-full w-72 shrink-0 flex-col border-r border-white/10 bg-[#101117]/95 pt-1.5 shadow-[12px_0_30px_-28px_rgba(0,0,0,.8)] backdrop-blur md:flex">
         <BrandLogo to="/admin" variant="admin" className="h-16 border-b border-white/10 px-4" />
         {navList}
         <div className="space-y-1 border-t border-white/10 p-3">
@@ -204,16 +206,18 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Mobile drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-navy-900/60" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-[min(17rem,calc(100vw-2rem))] flex-col bg-navy-900 pt-1.5 shadow-xl animate-slide-in-left">
+          <aside className="absolute inset-y-0 left-0 flex w-[min(20rem,calc(100vw-2rem))] flex-col bg-navy-900 pt-1.5 shadow-xl animate-slide-in-left">
             <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
               <BrandLogo to="/admin" variant="admin" className="" />
-              <button onClick={() => setMobileOpen(false)} className="rounded-lg p-2 text-navy-400 hover:bg-white/10">
+              <button onClick={() => setMobileOpen(false)} className="rounded-lg p-2 text-navy-400 hover:bg-white/10" aria-label="Close menu">
                 <X className="h-5 w-5" />
               </button>
+            </div>
+            <div className="border-b border-white/10 p-3">
+              {renderSearch(true)}
             </div>
             <div className="flex-1 overflow-y-auto bg-navy-900">
               {renderNavGroups(true)}
@@ -240,7 +244,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="truncate text-sm font-semibold tracking-wide text-navy-200">Admin Console</span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold tracking-wide text-navy-200">
+                {current?.label ?? 'Admin Console'}
+              </p>
+              <p className="hidden truncate text-[11px] text-navy-500 sm:block">
+                {current?.hint ?? 'Search the menu to find a page.'}
+              </p>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <Link
@@ -276,7 +287,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto p-3 [overscroll-behavior:contain] sm:p-4 md:p-6 lg:p-8">{children}</main>
+        <main className="min-h-0 flex-1 overflow-y-auto p-3 [overscroll-behavior:contain] sm:p-4 md:p-6 lg:p-8">
+          <AdminPageGuide />
+          {children}
+        </main>
       </div>
     </div>
   );

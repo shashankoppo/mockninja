@@ -22,7 +22,7 @@ import {
 import { useAiGenerationPolicy } from '@/lib/use-ai-generation-policy';
 
 const inputClass =
-  'w-full rounded-lg border border-navy-200 bg-white px-3 py-2 text-sm text-navy-900 focus:border-govt-500 focus:outline-none';
+  'w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white focus:border-govt-500 focus:outline-none';
 
 function toggleItem<T extends string>(list: T[], item: T) {
   return list.includes(item) ? list.filter((value) => value !== item) : [...list, item];
@@ -108,13 +108,13 @@ export function AiGenerationPolicyCard() {
               </p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex items-center gap-2 text-sm text-navy-800">
-                <input type="checkbox" checked={safeForm.admin_studio_enabled} onChange={(e) => setForm((f) => ({ ...(f ?? DEFAULT_AI_POLICY), admin_studio_enabled: e.target.checked }))} />
-                Admin AI studio is on
+              <label className="flex items-start gap-2 text-sm text-navy-800">
+                <input className="mt-1" type="checkbox" checked={safeForm.admin_studio_enabled} onChange={(e) => setForm((f) => ({ ...(f ?? DEFAULT_AI_POLICY), admin_studio_enabled: e.target.checked }))} />
+                <span>Admin AI studio is on. Staff can generate drafts from Generate.</span>
               </label>
-              <label className="flex items-center gap-2 text-sm text-navy-800">
-                <input type="checkbox" checked={safeForm.student_ai_dpp_enabled} onChange={(e) => setForm((f) => ({ ...(f ?? DEFAULT_AI_POLICY), student_ai_dpp_enabled: e.target.checked }))} />
-                Students can generate AI DPPs
+              <label className="flex items-start gap-2 text-sm text-navy-800">
+                <input className="mt-1" type="checkbox" checked={safeForm.student_ai_dpp_enabled} onChange={(e) => setForm((f) => ({ ...(f ?? DEFAULT_AI_POLICY), student_ai_dpp_enabled: e.target.checked }))} />
+                <span>Students can generate AI DPPs. Those stay private to the student.</span>
               </label>
             </div>
 

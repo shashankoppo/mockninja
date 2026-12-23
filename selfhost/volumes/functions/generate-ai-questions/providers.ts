@@ -199,3 +199,49 @@ export function costPaise(tokensIn: number, tokensOut: number, settings: Provide
   const raw = (tokensIn * settings.input_paise_per_million + tokensOut * settings.output_paise_per_million) / 1_000_000;
   return Math.ceil(raw);
 }
+
+const SKIP_MODEL = /(embed|whisper|tts|transcri|moderation|rerank|dall-e|image|audio|realtime)/i;
+
+function modelsUrl(baseUrl: string): string {
+  const trimmed = baseUrl.replace(/\/+$/, "");
+  return trimmed.endsWith("/v1") ? `${trimmed}/models` : `${trimmed}/v1/models`;
+}
+
+export async function listLiteLlmModels(): Promise<string[]> {
+  const baseUrl = (Deno.env.get("LITELLM_BASE_URL") ?? "").replace(/\/+$/, "");
+  if (!baseUrl) return [];
+  const apiKey = (Deno.env.get("LITELLM_API_KEY") ?? "").trim();
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  try {
+    const response = await fetch(modelsUrl(baseUrl), {
+      headers,
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return [];
+    const body = await response.json() as { data?: Array<{ id?: unknown }> };
+    const ids = (body.data ?? [])
+      .map((row) => (typeof row.id === "string" ? row.id.trim() : ""))
+      .filter((id) => id.length > 0 && !SKIP_MODEL.test(id));
+    return Array.from(new Set(ids)).sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+}
+
+export function rankGatewayModel(id: string): number {
+  const value = id.toLowerCase();
+  if (SKIP_MODEL.test(value)) return -100;
+  if (/(opus|gpt-5|o3-pro|o1-pro)/.test(value)) return 100;
+  if (/(gpt-4\.1(?!-mini)|sonnet-4|claude-4|gemini-2\.5-pro|gemini-3.*pro)/.test(value)) return 90;
+  if (/(gpt-4o(?!-mini)|sonnet|gemini-2\.0-pro)/.test(value)) return 80;
+  if (/(gpt-4\.1-mini|o4-mini|o3-mini|gemini-2\.5-flash)/.test(value)) return 60;
+  if (/(gpt-4o-mini|haiku|flash-lite|mini|flash)/.test(value)) return 40;
+  return 20;
+}
+
+export function recommendLiteLlmModel(models: string[], current?: string): string | null {
+  const usable = models.filter((id) => rankGatewayModel(id) >= 0);
+  if (usable.length === 0) return current?.trim() || null;
+  return [...usable].sort((a, b) => rankGatewayModel(b) - rankGatewayModel(a) || a.localeCompare(b))[0] ?? null;
+}

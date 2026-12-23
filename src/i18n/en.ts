@@ -505,6 +505,7 @@ export default {
   'leaderboard.rankingsDesc': 'Handle-only — your real name is never shown.',
   'leaderboard.questions': 'questions',
   'leaderboard.you': 'you',
+  'admin.aiTitle': 'AI Question Studio',
   'admin.dashboardTitle': 'Dashboard',
   'admin.dashboardDesc': 'Overview of platform activity and content',
   'admin.statQuestions': 'Questions',

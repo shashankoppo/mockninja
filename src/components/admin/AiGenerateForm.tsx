@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Sparkles, FileText, ClipboardList } from 'lucide-react';
+import { ClipboardList, FileText, Search, Sparkles } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import { DEFAULT_AI_POLICY, coerceAiPolicyQuery, type AiDifficulty, type AiKind, type AiType } from '@/lib/ai-generation-policy';
 import { useAiGenerationPolicy } from '@/lib/use-ai-generation-policy';
+import { useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
 
 interface ChapterOption {
   id: number;
@@ -45,6 +46,7 @@ export function AiGenerateForm() {
   const [mode, setMode] = useState<GenMode>('mock_test');
   const [kind, setKind] = useState<TestKind>('DPP');
   const [chapterIds, setChapterIds] = useState<number[]>([]);
+  const [chapterQuery, setChapterQuery] = useState('');
   const [type, setType] = useState<QuestionType>('MIXED');
   const [difficulty, setDifficulty] = useState<'EASY' | 'MEDIUM' | 'HARD'>('MEDIUM');
   const [count, setCount] = useState(10);
@@ -53,11 +55,13 @@ export function AiGenerateForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [createdCount, setCreatedCount] = useState<number | null>(null);
 
   const { data: policyQuery } = useAiGenerationPolicy();
   const policy = { ...DEFAULT_AI_POLICY, ...coerceAiPolicyQuery(policyQuery).policy };
+  const { data: runtime, isError: runtimeError } = useAdminAiRuntime();
 
-  const { data: chapters } = useQuery({
+  const { data: chapters, isError: chaptersError } = useQuery({
     queryKey: ['admin-ai-chapters'],
     queryFn: async () => {
       const { data, error: fetchError } = await supabase
@@ -73,6 +77,8 @@ export function AiGenerateForm() {
   const kinds = KINDS.filter((item) => (policy.enabled_kinds ?? []).includes(item.value));
   const maxChapters = mode === 'questions' || kind === 'Chapter Test' ? 1 : (policy.admin_max_chapters ?? 4);
   const maxCount = mode === 'questions' ? (policy.admin_questions_only_max ?? 10) : (policy.admin_max_questions ?? 15);
+  const ready = Boolean(runtime?.ready_provider);
+  const studioOn = Boolean(policy?.admin_studio_enabled);
 
   useEffect(() => {
     if (kinds.length > 0 && !kinds.some((item) => item.value === kind)) {
@@ -84,13 +90,17 @@ export function AiGenerateForm() {
   }, [kinds, kind, maxCount, policy.admin_max_duration_min]);
 
   const grouped = useMemo(() => {
+    const needle = chapterQuery.trim().toLowerCase();
     const map = new Map<string, ChapterOption[]>();
     for (const chapter of chapters ?? []) {
-      const key = chapter.subject?.name ?? 'Other';
-      map.set(key, [...(map.get(key) ?? []), chapter]);
+      const subject = chapter.subject?.name ?? 'Other';
+      if (needle && !chapter.name.toLowerCase().includes(needle) && !subject.toLowerCase().includes(needle)) continue;
+      map.set(subject, [...(map.get(subject) ?? []), chapter]);
     }
     return Array.from(map.entries());
-  }, [chapters]);
+  }, [chapters, chapterQuery]);
+
+  const selectedChapters = (chapters ?? []).filter((chapter) => chapterIds.includes(chapter.id));
 
   const chooseKind = (next: TestKind) => {
     const preset = KINDS.find((item) => item.value === next)!;
@@ -100,11 +110,13 @@ export function AiGenerateForm() {
     setChapterIds((current) => current.slice(0, next === 'Chapter Test' ? 1 : policy.admin_max_chapters));
     setError(null);
     setDraftId(null);
+    setCreatedCount(null);
   };
 
   const toggleChapter = (id: number) => {
     setError(null);
     setDraftId(null);
+    setCreatedCount(null);
     setChapterIds((current) => {
       if (current.includes(id)) return current.filter((item) => item !== id);
       if (maxChapters === 1) return [id];
@@ -114,17 +126,22 @@ export function AiGenerateForm() {
   };
 
   const handleGenerate = async () => {
+    if (!ready) {
+      setError('The server cannot generate yet. Open Provider and confirm LiteLLM is ready.');
+      return;
+    }
     if (chapterIds.length === 0) {
       setError(maxChapters === 1 ? 'Choose a chapter.' : 'Choose at least one chapter.');
       return;
     }
     if (mode === 'mock_test' && !title.trim()) {
-      setError('Enter a title.');
+      setError('Enter a title so you can find this draft later.');
       return;
     }
     setSubmitting(true);
     setError(null);
     setDraftId(null);
+    setCreatedCount(null);
     const payload: Record<string, unknown> = {
       mode: mode === 'questions' ? 'questions' : kind === 'DPP' ? 'dpp' : 'mock_test',
       category: mode === 'questions' ? 'Chapter Test' : kind,
@@ -143,6 +160,8 @@ export function AiGenerateForm() {
     setSubmitting(false);
     queryClient.invalidateQueries({ queryKey: ['admin-ai-jobs'] });
     queryClient.invalidateQueries({ queryKey: ['ai-usage-ledger'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-ai-ops-stats'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-ai-review-badge'] });
 
     let serverMessage = data?.error || data?.message;
     const context = invokeError && typeof invokeError === 'object' && 'context' in invokeError
@@ -157,55 +176,122 @@ export function AiGenerateForm() {
       }
     }
     if (invokeError || !data || data.status !== 'SUCCEEDED' || typeof data.created !== 'number') {
-      setError(serverMessage || 'Generation did not finish. Check the jobs below, then try again.');
+      setError(serverMessage || 'Generation did not finish. Check Jobs, then try again.');
       return;
     }
     toast.success(data.message);
     setDraftId(data.mock_test_id ?? null);
+    setCreatedCount(data.created);
   };
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Sparkles className="h-4 w-4" aria-hidden /> AI Studio
+          <Sparkles className="h-4 w-4" aria-hidden /> Generate a draft
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => { setMode('mock_test'); setError(null); }} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium ${mode === 'mock_test' ? 'bg-govt-600 text-white' : 'bg-white/10 text-navy-200'}`}>
-            <ClipboardList className="h-4 w-4" aria-hidden /> Build a test
-          </button>
-          <button type="button" onClick={() => { setMode('questions'); setError(null); setDraftId(null); }} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium ${mode === 'questions' ? 'bg-govt-600 text-white' : 'bg-white/10 text-navy-200'}`}>
-            <FileText className="h-4 w-4" aria-hidden /> Questions only
-          </button>
-        </div>
+      <CardContent className="space-y-5">
+        <ol className="grid gap-2 text-sm sm:grid-cols-4">
+          {[
+            ['1', 'What to make'],
+            ['2', 'Chapters'],
+            ['3', 'Difficulty and count'],
+            ['4', 'Generate, then review'],
+          ].map(([num, label]) => (
+            <li key={num} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-navy-200">
+              <span className="font-semibold text-white">{num}.</span> {label}
+            </li>
+          ))}
+        </ol>
 
-        <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
-          {mode === 'questions'
-            ? 'New questions stay in review with licence OWNED. Students cannot see them until you publish each one.'
-            : 'The test is saved as a draft. Publish its questions first, then publish the test from Mock tests.'}
-        </p>
-
-        {mode === 'mock_test' && (
-          <div className="flex flex-wrap gap-2">
-            {kinds.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => chooseKind(item.value)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold ${kind === item.value ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-200'}`}
-              >
-                {item.value}
-              </button>
-            ))}
-          </div>
+        {!studioOn && (
+          <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+            AI studio is turned off. Open Rules and turn Admin AI studio on.
+          </p>
         )}
-        {mode === 'mock_test' && <p className="text-sm text-navy-400">{KINDS.find((item) => item.value === kind)?.hint}</p>}
+        {runtimeError && (
+          <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+            Could not check LiteLLM from this page. You can still try Generate. If it fails, open Provider.
+          </p>
+        )}
+        {runtime && !ready && (
+          <p className="rounded-xl border border-red-400/20 bg-red-500/10 px-3 py-2 text-sm text-red-100">
+            LiteLLM is not ready on the server. Set LITELLM_BASE_URL in Coolify, then redeploy. Secrets are not entered on this page.
+          </p>
+        )}
+        {ready && (
+          <p className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
+            Ready with {runtime?.ready_provider} · {runtime?.ready_model}. Students never see a draft until you review it.
+          </p>
+        )}
 
-        <div className="space-y-2">
-          <p className="text-sm text-navy-200">Chapters ({chapterIds.length}/{maxChapters})</p>
-          <div className="max-h-56 space-y-3 overflow-y-auto rounded-xl border border-white/10 p-3">
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-white">1. What do you want to make?</h3>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => { setMode('mock_test'); setError(null); }} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium ${mode === 'mock_test' ? 'bg-govt-600 text-white' : 'bg-white/10 text-navy-200'}`}>
+              <ClipboardList className="h-4 w-4" aria-hidden /> A practice test
+            </button>
+            <button type="button" onClick={() => { setMode('questions'); setError(null); setDraftId(null); }} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium ${mode === 'questions' ? 'bg-govt-600 text-white' : 'bg-white/10 text-navy-200'}`}>
+              <FileText className="h-4 w-4" aria-hidden /> Questions only
+            </button>
+          </div>
+          <p className="text-sm text-navy-400">
+            {mode === 'questions'
+              ? 'Questions land in the review queue. Publish each one before it can enter a public test.'
+              : 'The test is saved as a draft. Review its questions first, then publish the test from Mock builder.'}
+          </p>
+          {mode === 'mock_test' && (
+            <div className="flex flex-wrap gap-2">
+              {kinds.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => chooseKind(item.value)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${kind === item.value ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-200'}`}
+                >
+                  {item.value}
+                </button>
+              ))}
+            </div>
+          )}
+          {mode === 'mock_test' && <p className="text-sm text-navy-400">{KINDS.find((item) => item.value === kind)?.hint}</p>}
+        </section>
+
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h3 className="text-sm font-semibold text-white">2. Choose chapters ({chapterIds.length}/{maxChapters})</h3>
+            {chapterIds.length > 0 && (
+              <button type="button" className="text-xs font-semibold text-govt-300 underline" onClick={() => setChapterIds([])}>
+                Clear selection
+              </button>
+            )}
+          </div>
+          <label className="relative block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-500" aria-hidden />
+            <input
+              type="search"
+              value={chapterQuery}
+              onChange={(event) => setChapterQuery(event.target.value)}
+              placeholder="Search chapters or subjects"
+              className={`${fieldClass} pl-9`}
+            />
+          </label>
+          {selectedChapters.length > 0 && (
+            <p className="text-xs text-navy-300">
+              Selected: {selectedChapters.map((chapter) => chapter.name).join(', ')}
+            </p>
+          )}
+          {chaptersError && <p className="text-sm text-red-300">Chapters could not be loaded. Open Topics and try again.</p>}
+          {chapters && chapters.length === 0 && (
+            <p className="text-sm text-amber-200">
+              No chapters yet. Add them in <Link to="/admin/topics" className="font-semibold underline">Topics</Link> first.
+            </p>
+          )}
+          <div className="max-h-64 space-y-3 overflow-y-auto rounded-xl border border-white/10 p-3">
+            {grouped.length === 0 && (chapters?.length ?? 0) > 0 && (
+              <p className="text-sm text-navy-400">No chapter matches that search.</p>
+            )}
             {grouped.map(([subject, list]) => (
               <div key={subject}>
                 <p className="mb-1 text-xs font-bold uppercase tracking-wide text-navy-400">{subject}</p>
@@ -227,60 +313,72 @@ export function AiGenerateForm() {
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-1 text-sm text-navy-200">
-            Type
-            <select value={mode === 'questions' && type === 'MIXED' ? 'MCQ' : type} onChange={(e) => setType(e.target.value as QuestionType)} className={fieldClass}>
-              {(policy.enabled_types.filter((item) => mode === 'mock_test' || item !== 'MIXED').length > 0
-                ? policy.enabled_types.filter((item) => mode === 'mock_test' || item !== 'MIXED')
-                : ['MCQ' as const]).map((item) => (
-                <option key={item} value={item}>{item === 'MCQ' ? 'Single choice' : item === 'NUMERICAL' ? 'Numerical' : 'Mixed'}</option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm text-navy-200">
-            Difficulty
-            <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as AiDifficulty)} className={fieldClass}>
-              {policy.enabled_difficulties.map((item) => (
-                <option key={item} value={item}>{item[0] + item.slice(1).toLowerCase()}</option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm text-navy-200">
-            How many (1 to {maxCount})
-            <input type="number" min={1} max={maxCount} value={count} onChange={(e) => setCount(Math.min(maxCount, Math.max(1, Number(e.target.value) || 1)))} className={fieldClass} />
-          </label>
-          {mode === 'mock_test' && (
-            <>
-              <label className="space-y-1 text-sm text-navy-200">
-                Duration (minutes)
-                <input type="number" min={5} max={policy.admin_max_duration_min} value={durationMin} onChange={(e) => setDurationMin(Math.min(policy.admin_max_duration_min, Math.max(5, Number(e.target.value) || 30)))} className={fieldClass} />
-              </label>
-              <label className="space-y-1 text-sm text-navy-200 sm:col-span-2">
-                Title
-                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'DPP' ? 'DPP — Rotational motion' : `${kind} — Kinematics`} className={fieldClass} />
-              </label>
-            </>
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-white">3. Set the paper</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-1 text-sm text-navy-200">
+              Type
+              <select value={mode === 'questions' && type === 'MIXED' ? 'MCQ' : type} onChange={(e) => setType(e.target.value as QuestionType)} className={fieldClass}>
+                {(policy.enabled_types.filter((item) => mode === 'mock_test' || item !== 'MIXED').length > 0
+                  ? policy.enabled_types.filter((item) => mode === 'mock_test' || item !== 'MIXED')
+                  : ['MCQ' as const]).map((item) => (
+                  <option key={item} value={item}>{item === 'MCQ' ? 'Single choice' : item === 'NUMERICAL' ? 'Numerical' : 'Mixed'}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-sm text-navy-200">
+              Difficulty
+              <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as AiDifficulty)} className={fieldClass}>
+                {policy.enabled_difficulties.map((item) => (
+                  <option key={item} value={item}>{item[0] + item.slice(1).toLowerCase()}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-sm text-navy-200">
+              How many (1 to {maxCount})
+              <input type="number" min={1} max={maxCount} value={count} onChange={(e) => setCount(Math.min(maxCount, Math.max(1, Number(e.target.value) || 1)))} className={fieldClass} />
+            </label>
+            {mode === 'mock_test' && (
+              <>
+                <label className="space-y-1 text-sm text-navy-200">
+                  Duration (minutes)
+                  <input type="number" min={5} max={policy.admin_max_duration_min} value={durationMin} onChange={(e) => setDurationMin(Math.min(policy.admin_max_duration_min, Math.max(5, Number(e.target.value) || 30)))} className={fieldClass} />
+                </label>
+                <label className="space-y-1 text-sm text-navy-200 sm:col-span-2">
+                  Title
+                  <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'DPP' ? 'DPP — Rotational motion' : `${kind} — Kinematics`} className={fieldClass} />
+                </label>
+              </>
+            )}
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-white">4. Generate, then review</h3>
+          {submitting && (
+            <p className="text-sm text-navy-300">Generating can take a couple of minutes. Keep this page open.</p>
           )}
-        </div>
-
-        {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-        {draftId && (
-          <p className="text-sm text-emerald-200">
-            Draft saved. <Link to="/admin/questions?status=REVIEW&source=AI_GENERATED" className="font-semibold underline">Review the questions</Link>, then <Link to="/admin/mocks" className="font-semibold underline">publish the test</Link>.
-          </p>
-        )}
-        {!draftId && mode === 'questions' && (
-          <p className="text-sm text-navy-400">
-            After generation, open the <Link to="/admin/questions?status=REVIEW&source=AI_GENERATED" className="font-semibold text-govt-300 underline">review queue</Link>.
-          </p>
-        )}
-        {!policy?.admin_studio_enabled && <p className="text-sm text-amber-200">AI studio is turned off in generation rules.</p>}
-        <Button variant="primary" onClick={handleGenerate} loading={submitting} disabled={submitting || !policy?.admin_studio_enabled || kinds.length === 0}>
-          {mode === 'questions' ? 'Generate questions' : `Create ${kind}`}
-        </Button>
+          {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+          {createdCount !== null && (
+            <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-3 text-sm text-emerald-100">
+              <p className="font-semibold">{createdCount} question{createdCount === 1 ? '' : 's'} saved as drafts.</p>
+              <p className="mt-1">
+                Next: <Link to="/admin/questions?status=REVIEW&source=AI_GENERATED" className="font-semibold underline">review the questions</Link>
+                {draftId ? <> , then <Link to="/admin/mocks" className="font-semibold underline">publish the test</Link></> : null}.
+              </p>
+            </div>
+          )}
+          <Button
+            variant="primary"
+            onClick={handleGenerate}
+            loading={submitting}
+            disabled={submitting || !studioOn || kinds.length === 0}
+          >
+            {mode === 'questions' ? 'Generate questions' : `Create ${kind}`}
+          </Button>
+        </section>
       </CardContent>
     </Card>
   );
