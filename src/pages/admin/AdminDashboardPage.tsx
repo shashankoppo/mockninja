@@ -120,7 +120,7 @@ export function AdminDashboardPage() {
   ] as const;
 
   const quickActions = [
-    { key: 'actionQuestions', to: '/admin/questions?status=REVIEW', icon: Plus, desc: t('admin.stepQuestions'), color: 'bg-govt-500/15 text-govt-200 ring-govt-400/30' },
+    { key: 'actionQuestions', to: '/admin/questions?status=REVIEW', icon: Plus, desc: 'Review unpublished questions', color: 'bg-govt-500/15 text-govt-200 ring-govt-400/30' },
     { key: 'actionAi', to: '/admin/ai', icon: Sparkles, desc: 'Create a test with AI', color: 'bg-vibe-500/15 text-vibe-200 ring-vibe-400/30' },
     { key: 'actionMocks', to: '/admin/mocks', icon: ClipboardList, desc: t('admin.stepMocks'), color: 'bg-emerald-500/15 text-emerald-200 ring-emerald-400/30' },
     { key: 'actionReports', to: '/admin/reports', icon: BarChart3, desc: t('admin.stepReports'), color: 'bg-amber-500/15 text-amber-200 ring-amber-400/30' },
@@ -142,6 +142,24 @@ export function AdminDashboardPage() {
     },
   });
 
+  const { data: workQueue } = useQuery({
+    queryKey: ['admin-work-queue'],
+    queryFn: async () => {
+      const [review, drafts, reports, rejected] = await Promise.all([
+        supabase.from('questions').select('*', { count: 'exact', head: true }).eq('review_status', 'REVIEW'),
+        supabase.from('mock_tests').select('*', { count: 'exact', head: true }).eq('status', 'DRAFT').eq('visibility', 'PUBLIC'),
+        supabase.from('question_reports').select('*', { count: 'exact', head: true }).eq('status', 'OPEN'),
+        supabase.from('questions').select('*', { count: 'exact', head: true }).eq('review_status', 'REJECTED'),
+      ]);
+      return {
+        review: requireCount(review, 'review questions'),
+        drafts: requireCount(drafts, 'draft tests'),
+        reports: requireCount(reports, 'open question reports'),
+        rejected: requireCount(rejected, 'rejected questions'),
+      };
+    },
+  });
+
   const checklist = [
     { step: 1, key: 'stepQuestions', done: (stats?.questions ?? 0) > 0, to: '/admin/questions' },
     { step: 2, key: 'stepMocks', done: (stats?.publishedMocks ?? 0) > 0, to: '/admin/mocks' },
@@ -153,8 +171,8 @@ export function AdminDashboardPage() {
       <div className="space-y-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-navy-900 govt-heading">{t('admin.dashboardTitle')}</h1>
-            <p className="text-sm text-navy-500">{t('admin.dashboardDesc')}</p>
+            <h1 className="text-2xl font-bold text-white govt-heading">{t('admin.dashboardTitle')}</h1>
+            <p className="text-sm text-navy-300">{t('admin.dashboardDesc')}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3">
@@ -174,7 +192,7 @@ export function AdminDashboardPage() {
             )}
             {(aiReviewQueue ?? 0) > 0 && (
               <button
-                onClick={() => navigate('/admin/questions?status=REVIEW&source=AI_GENERATED')}
+                onClick={() => navigate('/admin/ai')}
                 className="inline-flex h-9 items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 transition-colors hover:bg-amber-500/15"
               >
                 <Sparkles className="h-4 w-4 text-amber-200" />
@@ -193,6 +211,34 @@ export function AdminDashboardPage() {
           />
         )}
 
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg text-white">Work queue</CardTitle>
+            <CardDescription>Start with the jobs that unblock students.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              { label: 'AI questions to review', count: aiReviewQueue ?? 0, to: '/admin/ai', hint: 'Generate, review, then publish' },
+              { label: 'All questions in review', count: workQueue?.review ?? 0, to: '/admin/questions?status=REVIEW', hint: 'Open the question bank queue' },
+              { label: 'Draft tests', count: workQueue?.drafts ?? 0, to: '/admin/mocks?status=DRAFT', hint: 'Publish after questions are ready' },
+              { label: 'Open support tickets', count: stats?.openInquiries ?? 0, to: '/admin/support', hint: 'Reply, then close' },
+              { label: 'Open question reports', count: workQueue?.reports ?? 0, to: '/admin/question-reports', hint: 'Fix the question, then close' },
+              { label: 'Rejected questions', count: workQueue?.rejected ?? 0, to: '/admin/questions?status=REJECTED', hint: 'Edit or leave unpublished' },
+            ].map((item) => (
+              <button
+                key={item.to}
+                type="button"
+                onClick={() => navigate(item.to)}
+                className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left transition-colors hover:border-govt-400/40 hover:bg-white/[0.06]"
+              >
+                <p className="text-2xl font-bold tabular-nums text-white">{item.count}</p>
+                <p className="mt-1 text-sm font-semibold text-white">{item.label}</p>
+                <p className="text-xs text-navy-400">{item.hint}</p>
+              </button>
+            ))}
+          </CardContent>
+        </Card>
+
         {/* Stat cards */}
         {!isError && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {isLoading
@@ -206,7 +252,7 @@ export function AdminDashboardPage() {
                         <Icon className={cn('h-6 w-6', card.color)} aria-hidden />
                       </div>
                       <div>
-                        <p className="text-3xl font-bold text-navy-900 govt-heading tabular-nums">{card.value ?? 0}</p>
+                        <p className="text-3xl font-bold text-white govt-heading tabular-nums">{card.value ?? 0}</p>
                         <p className="text-xs text-navy-500">{t(`admin.${card.key}`)}</p>
                       </div>
                     </CardContent>
@@ -263,7 +309,7 @@ export function AdminDashboardPage() {
                       ) : null}
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-navy-900">{t(`admin.${action.key}`) || action.key}</p>
+                      <p className="text-sm font-semibold text-white">{t(`admin.${action.key}`) || action.key}</p>
                       <p className="text-xs text-navy-400">{action.desc}</p>
                     </div>
                     <span className="mt-auto flex items-center gap-1 text-xs font-medium text-govt-300 transition-[gap] group-hover:gap-2">
@@ -324,7 +370,7 @@ export function AdminDashboardPage() {
                             {att.status === 'SUBMITTED' ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
                           </div>
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-navy-900">
+                            <p className="truncate text-sm font-medium text-white">
                               {profile?.full_name || 'Unknown student'}
                             </p>
                             <p className="truncate text-xs text-navy-500">
@@ -334,7 +380,7 @@ export function AdminDashboardPage() {
                         </div>
                         <div className="flex items-center gap-2">
                           {att.score !== null && (
-                            <span className="text-sm font-bold text-navy-900 tabular-nums">{Math.round(att.score)}</span>
+                            <span className="text-sm font-bold text-white tabular-nums">{Math.round(att.score)}</span>
                           )}
                           <Badge variant={att.status === 'SUBMITTED' ? 'success' : 'warning'}>
                             {att.status}

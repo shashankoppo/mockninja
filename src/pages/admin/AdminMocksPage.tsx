@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { MediaUpload } from '@/components/admin/MediaUpload';
 import { MockQuestionCsvImport } from '@/components/admin/MockQuestionCsvImport';
@@ -15,6 +15,9 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { Math } from '@/components/Math';
 import { useMockTests, useQuestions, useChapters } from '@/lib/queries';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/lib/auth';
+import { toast } from '@/lib/toast';
+import { inspectMockPublish, mockPublishBlocker, publishLinkedReviewQuestions, publishMockTest } from '@/lib/admin-mock-publish';
 import { cn } from '@/lib/utils';
 import type { MockMode, MockAccess, MockStatus, QuestionWithChapter } from '@/lib/types';
 
@@ -68,6 +71,8 @@ const CATEGORY_FILTERS = ['All', 'Full Syllabus', 'Subject Test', 'Chapter Test'
 
 export function AdminMocksPage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [showForm, setShowForm] = useState(false);
   const [showQuestions, setShowQuestions] = useState(false);
   const [form, setForm] = useState<MockForm>(emptyMockForm);
@@ -78,7 +83,8 @@ export function AdminMocksPage() {
   const [questionChapter, setQuestionChapter] = useState('');
   const [linkedIds, setLinkedIds] = useState<Set<string>>(new Set());
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
-  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<string>(searchParams.get('status') === 'DRAFT' ? 'DRAFT' : 'All');
+  const [publishHelp, setPublishHelp] = useState<{ id: string; title: string; blocked: number; ready: number } | null>(null);
   const [showPrivate, setShowPrivate] = useState(false);
   const [mockSearch, setMockSearch] = useState('');
   const [linkedPreview, setLinkedPreview] = useState<{ id: string; position: number; statement_tex: string; review_status: string }[]>([]);
@@ -165,10 +171,11 @@ export function AdminMocksPage() {
     }
 
     if (requestedStatus === 'PUBLISHED' && savedId) {
-      const { error: publishError } = await supabase.rpc('admin_publish_mock_test', { p_mock_id: savedId });
-      if (publishError) {
+      try {
+        await publishMockTest(savedId);
+      } catch (publishError) {
         setSaving(false);
-        setError(publishError.message);
+        setError(publishError instanceof Error ? publishError.message : 'Could not publish this test.');
         refetch();
         return;
       }
@@ -196,12 +203,47 @@ export function AdminMocksPage() {
       setError('Add at least one question before publishing this test.');
       return;
     }
-    const { error } = await supabase.rpc('admin_publish_mock_test', { p_mock_id: id });
-    if (error) {
-      setError(error.message);
-      return;
+    setError(null);
+    try {
+      const inspection = await inspectMockPublish(id);
+      const blocker = mockPublishBlocker(inspection);
+      if (blocker) {
+        setPublishHelp({
+          id,
+          title: mock.title,
+          blocked: inspection.unpublished.length,
+          ready: inspection.publishable.length,
+        });
+        setError(blocker);
+        return;
+      }
+      await publishMockTest(id);
+      setPublishHelp(null);
+      toast.success(`Published “${mock.title}”`);
+      refetch();
+    } catch (publishError) {
+      setError(publishError instanceof Error ? publishError.message : 'Could not publish this test.');
     }
-    refetch();
+  };
+
+  const handlePublishReadyQuestions = async () => {
+    if (!publishHelp) return;
+    try {
+      const published = await publishLinkedReviewQuestions(publishHelp.id, user?.id);
+      if (published === 0) {
+        setError('No review questions on this test were ready to publish. Open the question bank and check licence and status.');
+        return;
+      }
+      toast.success(`${published} linked question${published === 1 ? '' : 's'} published`);
+      await publishMockTest(publishHelp.id);
+      toast.success(`Published “${publishHelp.title}”`);
+      setPublishHelp(null);
+      setError(null);
+      refetch();
+    } catch (publishError) {
+      setError(publishError instanceof Error ? publishError.message : 'Could not publish this test.');
+      refetch();
+    }
   };
 
   const openQuestionPicker = async (mockId: string) => {
@@ -299,11 +341,31 @@ export function AdminMocksPage() {
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm text-navy-300">
-          <span className="font-semibold text-white">Publish path:</span> attach only published questions → publish the test. Private student sets stay out of the public catalog.
+          <span className="font-semibold text-white">Publish path:</span> review linked questions → publish those questions → publish the test. If a publish fails, this page will tell you which questions are still in review. Private student sets stay out of the public catalog.
         </div>
 
         {error && (
           <div className="rounded-lg border border-error/20 bg-error/5 p-3 text-sm text-error">{error}</div>
+        )}
+        {publishHelp && (
+          <div className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+            <p className="font-semibold">{publishHelp.title} is still a draft.</p>
+            <p className="mt-1">{publishHelp.blocked} linked question(s) still need review. Publish those questions, then publish the test.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link to="/admin/ai" className="inline-flex h-9 items-center rounded-lg border border-white/15 px-3 text-xs font-semibold text-white hover:bg-white/10">
+                Review AI questions
+              </Link>
+              <Link to="/admin/questions?status=REVIEW" className="inline-flex h-9 items-center rounded-lg border border-white/15 px-3 text-xs font-semibold text-white hover:bg-white/10">
+                Open question bank
+              </Link>
+              {publishHelp.ready > 0 && (
+                <Button variant="primary" size="sm" onClick={() => void handlePublishReadyQuestions()}>
+                  Publish {publishHelp.ready} ready question{publishHelp.ready === 1 ? '' : 's'} and this test
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => { setPublishHelp(null); setError(null); }}>Dismiss</Button>
+            </div>
+          </div>
         )}
 
         {/* Category filter + search bar */}

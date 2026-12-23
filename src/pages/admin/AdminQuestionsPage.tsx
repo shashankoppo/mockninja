@@ -1,7 +1,7 @@
 import { useState, useMemo, Fragment, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Plus, Search, Pencil, Trash2, X, Eye, Check, Copy, FileQuestion,
+  Plus, Search, Pencil, Trash2, X, Eye, Check, Copy, FileQuestion, Ban,
   ListFilter, ChevronDown, ChevronUp, ChevronLeft, ChevronRight,
   Download, Upload, AlertCircle, FileText,
   RotateCcw, Columns3,
@@ -337,6 +337,19 @@ export function AdminQuestionsPage() {
     toast.success('Question published');
   };
 
+  const handleReject = async (q: QuestionWithChapter) => {
+    const { error: rejectError } = await supabase
+      .from('questions')
+      .update({ review_status: 'REJECTED', reviewed_by: user?.id })
+      .eq('id', q.id);
+    if (rejectError) {
+      setError(rejectError.message);
+      return;
+    }
+    paged.refetch();
+    toast.success('Question rejected');
+  };
+
   const handleBulkPublish = async () => {
     if (selectedIds.size === 0) return;
     const ids = Array.from(selectedIds);
@@ -463,9 +476,11 @@ export function AdminQuestionsPage() {
           <div>
             <h1 className="text-2xl font-bold text-white">{t('admin.questionBank')}</h1>
             <p className="text-sm text-navy-400">{t('admin.questionBankDesc')}</p>
-            {filters.status === 'REVIEW' && filters.source === 'AI_GENERATED' && (
+            {filters.status === 'REVIEW' && (
               <p className="mt-2 rounded-lg border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
-                AI review queue. Read each draft, fix anything wrong, then publish. Students cannot see these until you publish them.
+                {filters.source === 'AI_GENERATED'
+                  ? 'AI review queue. Read each draft, fix anything wrong, then publish or reject. After every linked question is published, open Mock builder and publish the test.'
+                  : 'These questions are waiting for review. Publish only after the statement, answer, and licence look right.'}
               </p>
             )}
           </div>
@@ -696,6 +711,20 @@ export function AdminQuestionsPage() {
                 <Check className="h-4 w-4" />
                 Publish All
               </Button>
+              <Button variant="outline" size="sm" onClick={async () => {
+                const ids = Array.from(selectedIds);
+                const { error: bulkRejectError } = await supabase.from('questions').update({ review_status: 'REJECTED', reviewed_by: user?.id }).in('id', ids);
+                if (bulkRejectError) {
+                  toast.error(bulkRejectError.message);
+                  return;
+                }
+                toast.success(`${ids.length} questions rejected`);
+                setSelectedIds(new Set());
+                paged.refetch();
+              }}>
+                <Ban className="h-4 w-4" />
+                Reject All
+              </Button>
             </div>
           </div>
         )}
@@ -817,6 +846,15 @@ export function AdminQuestionsPage() {
                                 disabled={q.licence === 'UNKNOWN'}
                               >
                                 <Check className="h-4 w-4" />
+                              </button>
+                            )}
+                            {q.review_status !== 'REJECTED' && q.review_status !== 'PUBLISHED' && (
+                              <button
+                                onClick={() => handleReject(q)}
+                                className="rounded-lg p-2 text-red-300 hover:bg-red-500/10"
+                                title="Reject"
+                              >
+                                <Ban className="h-4 w-4" />
                               </button>
                             )}
                             <button
@@ -944,6 +982,25 @@ export function AdminQuestionsPage() {
                         >
                           <Eye className="h-4 w-4" />
                         </button>
+                        {q.review_status !== 'PUBLISHED' && (
+                          <button
+                            onClick={() => handlePublish(q)}
+                            className="rounded-lg p-2 text-emerald-300 hover:bg-emerald-500/10"
+                            disabled={q.licence === 'UNKNOWN'}
+                            title="Publish"
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                        )}
+                        {q.review_status !== 'REJECTED' && q.review_status !== 'PUBLISHED' && (
+                          <button
+                            onClick={() => handleReject(q)}
+                            className="rounded-lg p-2 text-red-300 hover:bg-red-500/10"
+                            title="Reject"
+                          >
+                            <Ban className="h-4 w-4" />
+                          </button>
+                        )}
                         <button
                           onClick={() => openEdit(q)}
                           className="rounded-lg p-2 text-navy-300 hover:bg-white/5"

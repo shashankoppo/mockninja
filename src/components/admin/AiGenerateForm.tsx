@@ -101,6 +101,9 @@ export function AiGenerateForm() {
   }, [chapters, chapterQuery]);
 
   const selectedChapters = (chapters ?? []).filter((chapter) => chapterIds.includes(chapter.id));
+  const suggestedTitle = selectedChapters.length > 0
+    ? `${kind} — ${selectedChapters.map((chapter) => chapter.name).slice(0, 2).join(', ')}`
+    : '';
 
   const chooseKind = (next: TestKind) => {
     const preset = KINDS.find((item) => item.value === next)!;
@@ -134,10 +137,12 @@ export function AiGenerateForm() {
       setError(maxChapters === 1 ? 'Choose a chapter.' : 'Choose at least one chapter.');
       return;
     }
-    if (mode === 'mock_test' && !title.trim()) {
-      setError('Enter a title so you can find this draft later.');
+    const paperTitle = title.trim() || suggestedTitle;
+    if (mode === 'mock_test' && !paperTitle) {
+      setError('Choose chapters so the draft can be titled.');
       return;
     }
+    if (mode === 'mock_test' && !title.trim()) setTitle(paperTitle);
     setSubmitting(true);
     setError(null);
     setDraftId(null);
@@ -151,7 +156,7 @@ export function AiGenerateForm() {
       count: Math.min(maxCount, Math.max(1, count)),
     };
     if (mode === 'mock_test') {
-      payload.title = title.trim();
+      payload.title = paperTitle;
       payload.duration_min = durationMin;
     }
     const { data, error: invokeError } = await supabase.functions.invoke<GenerateResult>('generate-ai-questions', {
@@ -162,6 +167,9 @@ export function AiGenerateForm() {
     queryClient.invalidateQueries({ queryKey: ['ai-usage-ledger'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-ops-stats'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-review-badge'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-ai-review-queue'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-ai-draft-tests'] });
+    queryClient.invalidateQueries({ queryKey: ['mock-tests'] });
 
     let serverMessage = data?.error || data?.message;
     const context = invokeError && typeof invokeError === 'object' && 'context' in invokeError
@@ -182,6 +190,9 @@ export function AiGenerateForm() {
     toast.success(data.message);
     setDraftId(data.mock_test_id ?? null);
     setCreatedCount(data.created);
+    window.setTimeout(() => {
+      document.getElementById('ai-review-queue')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   };
 
   return (
@@ -244,7 +255,7 @@ export function AiGenerateForm() {
           <p className="text-sm text-navy-400">
             {mode === 'questions'
               ? 'Questions land in the review queue. Publish each one before it can enter a public test.'
-              : 'The test is saved as a draft. Review its questions first, then publish the test from Mock builder.'}
+              : 'The test is saved as a draft. Review its questions on this page, then publish the test below.'}
           </p>
           {mode === 'mock_test' && (
             <div className="flex flex-wrap gap-2">
@@ -353,7 +364,8 @@ export function AiGenerateForm() {
                 </label>
                 <label className="space-y-1 text-sm text-navy-200 sm:col-span-2">
                   Title
-                  <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'DPP' ? 'DPP — Rotational motion' : `${kind} — Kinematics`} className={fieldClass} />
+                  <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={suggestedTitle || (kind === 'DPP' ? 'DPP — Rotational motion' : `${kind} — Kinematics`)} className={fieldClass} />
+                  {!title.trim() && suggestedTitle && <span className="block text-xs text-navy-400">Leave blank to use “{suggestedTitle}”.</span>}
                 </label>
               </>
             )}
@@ -370,8 +382,8 @@ export function AiGenerateForm() {
             <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-3 text-sm text-emerald-100">
               <p className="font-semibold">{createdCount} question{createdCount === 1 ? '' : 's'} saved as drafts.</p>
               <p className="mt-1">
-                Next: <Link to="/admin/questions?status=REVIEW&source=AI_GENERATED" className="font-semibold underline">review the questions</Link>
-                {draftId ? <> , then <Link to="/admin/mocks" className="font-semibold underline">publish the test</Link></> : null}.
+                Next: review the questions below, then publish the draft test
+                {draftId ? ' when every linked question is published.' : '.'}
               </p>
             </div>
           )}

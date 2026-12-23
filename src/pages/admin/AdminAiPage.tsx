@@ -13,6 +13,9 @@ import { AiGenerationPolicyCard } from '@/components/admin/AiGenerationPolicyCar
 import { AiOpsStatusCard } from '@/components/admin/AiOpsStatusCard';
 import { AiProviderSettingsCard } from '@/components/admin/AiProviderSettingsCard';
 import { AiJobsTable } from '@/components/admin/AiJobsTable';
+import { AiReviewQueue } from '@/components/admin/AiReviewQueue';
+import { AiDraftTests } from '@/components/admin/AiDraftTests';
+import { useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
 import { cn } from '@/lib/utils';
 
 interface LedgerRow {
@@ -66,6 +69,19 @@ export function AdminAiPage() {
   const [params, setParams] = useSearchParams();
   const tab: TabId = isTabId(params.get('tab')) ? params.get('tab') as TabId : 'generate';
   const { data, isLoading, isError, refetch } = useAiUsage();
+  const { data: runtime } = useAdminAiRuntime();
+  const { data: reviewCount } = useQuery({
+    queryKey: ['admin-ai-review-badge'],
+    queryFn: async () => {
+      const result = await supabase
+        .from('questions')
+        .select('*', { count: 'exact', head: true })
+        .eq('source', 'AI_GENERATED')
+        .eq('review_status', 'REVIEW');
+      if (result.error) throw new Error(result.error.message);
+      return result.count ?? 0;
+    },
+  });
 
   const monthRows = (data ?? []).filter((r) => new Date(r.created_at).getTime() >= startOfMonth());
   const monthSpend = monthRows.reduce((sum, r) => sum + r.cost_paise, 0);
@@ -85,22 +101,25 @@ export function AdminAiPage() {
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="space-y-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold text-navy-900">AI Question Studio</h1>
-            <p className="text-sm text-navy-600">
-              Generate drafts through LiteLLM. Students only see content after you review questions and publish the test.
+            <h1 className="text-2xl font-bold text-white">AI Question Studio</h1>
+            <p className="text-sm text-navy-300">
+              Generate a draft, review the questions on this page, then publish the test.
             </p>
           </div>
-          <ol className="grid gap-2 text-sm text-navy-600 sm:grid-cols-3">
-            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2"><span className="font-semibold text-navy-900">1.</span> Generate a draft</li>
-            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2">
-              <span className="font-semibold text-navy-900">2.</span>{' '}
-              <Link to="/admin/questions?status=REVIEW&source=AI_GENERATED" className="underline">Review AI questions</Link>
-            </li>
-            <li className="rounded-xl border border-navy-200 bg-white px-3 py-2">
-              <span className="font-semibold text-navy-900">3.</span>{' '}
-              <Link to="/admin/mocks" className="underline">Publish from Mock builder</Link>
-            </li>
-          </ol>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-navy-200">
+              <p className="text-[11px] uppercase tracking-wide text-navy-400">LiteLLM</p>
+              <p className="font-semibold text-white">{runtime?.ready_model || 'Checking model…'}</p>
+            </div>
+            <button type="button" onClick={() => setTab('generate')} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left text-sm text-navy-200">
+              <p className="text-[11px] uppercase tracking-wide text-navy-400">Waiting review</p>
+              <p className="font-semibold text-white">{reviewCount ?? 0} questions</p>
+            </button>
+            <Link to="/admin/mocks" className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-navy-200">
+              <p className="text-[11px] uppercase tracking-wide text-navy-400">Next</p>
+              <p className="font-semibold text-white">Publish the draft test</p>
+            </Link>
+          </div>
         </header>
 
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="AI studio sections">
@@ -124,7 +143,15 @@ export function AdminAiPage() {
           ))}
         </div>
 
-        {tab === 'generate' && <ErrorBoundary compact><AiGenerateForm /></ErrorBoundary>}
+        {tab === 'generate' && (
+          <div className="space-y-6">
+            <ErrorBoundary compact><AiGenerateForm /></ErrorBoundary>
+            <div id="ai-review-queue">
+              <ErrorBoundary compact><AiReviewQueue /></ErrorBoundary>
+            </div>
+            <ErrorBoundary compact><AiDraftTests /></ErrorBoundary>
+          </div>
+        )}
         {tab === 'pipeline' && <ErrorBoundary compact><AiOpsStatusCard /></ErrorBoundary>}
         {tab === 'rules' && <ErrorBoundary compact><AiGenerationPolicyCard /></ErrorBoundary>}
         {tab === 'provider' && <ErrorBoundary compact><AiProviderSettingsCard /></ErrorBoundary>}
@@ -146,7 +173,7 @@ export function AdminAiPage() {
                       <CardTitle className="text-sm font-medium text-navy-600">Spend this month</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-2xl font-bold tabular-nums text-navy-900">{formatRupees(monthSpend)}</p>
+                      <p className="text-2xl font-bold tabular-nums text-white">{formatRupees(monthSpend)}</p>
                     </CardContent>
                   </Card>
                   <Card>
@@ -154,7 +181,7 @@ export function AdminAiPage() {
                       <CardTitle className="text-sm font-medium text-navy-600">Tokens this month</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-2xl font-bold tabular-nums text-navy-900">{monthTokens.toLocaleString('en-IN')}</p>
+                      <p className="text-2xl font-bold tabular-nums text-white">{monthTokens.toLocaleString('en-IN')}</p>
                     </CardContent>
                   </Card>
                   <Card>
@@ -162,7 +189,7 @@ export function AdminAiPage() {
                       <CardTitle className="text-sm font-medium text-navy-600">Recorded calls</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-2xl font-bold tabular-nums text-navy-900">{usage.length}</p>
+                      <p className="text-2xl font-bold tabular-nums text-white">{usage.length}</p>
                     </CardContent>
                   </Card>
                 </div>

@@ -69,11 +69,11 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         steps: [
           'Confirm the server can generate with LiteLLM.',
           'Pick chapters, difficulty, and a title.',
-          'Generate, then review AI questions, then publish the mock.',
+          'Generate, then review the questions on this page, then publish the draft test.',
         ],
         next: [
-          { label: 'Review AI questions', to: '/admin/questions?status=REVIEW&source=AI_GENERATED' },
-          { label: 'Publish mocks', to: '/admin/mocks' },
+          { label: 'Review AI questions', to: '/admin/ai' },
+          { label: 'Publish draft tests', to: '/admin/mocks?status=DRAFT' },
         ],
         icon: Sparkles,
         badge: 'ai-review',
