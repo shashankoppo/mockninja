@@ -1,12 +1,20 @@
--- Keep AI generation on a currently served Gemini model, and restore the
--- audited save function if a partial migration left it missing.
+-- Route AI generation through LiteLLM, and restore the audited save
+-- function if a partial migration left it missing.
 
-UPDATE public.platform_settings
-SET value = jsonb_set(value, '{model}', '"gemini-3.5-flash-lite"'::jsonb, true),
+INSERT INTO public.platform_settings (key, value)
+VALUES (
+  'AI_PROVIDER_SETTINGS',
+  jsonb_build_object(
+    'provider', 'litellm',
+    'model', 'gpt-4o-mini',
+    'input_paise_per_million', 2500,
+    'output_paise_per_million', 21000
+  )
+)
+ON CONFLICT (key) DO UPDATE
+SET value = jsonb_set(public.platform_settings.value, '{provider}', '"litellm"'::jsonb, true),
     updated_at = now()
-WHERE key = 'AI_PROVIDER_SETTINGS'
-  AND coalesce(value->>'provider', 'gemini') = 'gemini'
-  AND coalesce(value->>'model', '') IN ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-1.5-flash', '');
+WHERE coalesce(public.platform_settings.value->>'provider', '') IS DISTINCT FROM 'litellm';
 
 CREATE OR REPLACE FUNCTION public.admin_save_ai_generation_policy(p_settings jsonb)
 RETURNS jsonb

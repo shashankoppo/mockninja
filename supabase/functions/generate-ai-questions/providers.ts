@@ -13,7 +13,7 @@ export interface ProviderSettings {
   output_paise_per_million: number;
 }
 
-export const PROVIDER_NAMES: ProviderName[] = ["gemini", "openai", "litellm"];
+export const PROVIDER_NAMES: ProviderName[] = ["litellm", "openai", "gemini"];
 
 export const DEFAULT_MODELS: Record<ProviderName, string> = {
   gemini: "gemini-3.5-flash-lite",
@@ -155,28 +155,31 @@ export function configuredProviders(): Record<ProviderName, boolean> {
 }
 
 export function resolveReadySettings(settings: ProviderSettings): ProviderSettings | null {
-  if (providerConfigured(settings.provider)) {
-    return settings.provider === "gemini"
-      ? { ...settings, model: resolveGeminiModel(settings.model) }
-      : settings;
+  // This stack generates through LiteLLM. Use it whenever the gateway URL is present,
+  // even if an older settings row still says gemini.
+  if (providerConfigured("litellm")) {
+    return {
+      ...settings,
+      provider: "litellm",
+      model: settings.model.trim() || DEFAULT_MODELS.litellm,
+    };
+  }
+  if (providerConfigured(settings.provider) && settings.provider !== "gemini") {
+    return settings;
   }
   for (const provider of PROVIDER_NAMES) {
-    if (!providerConfigured(provider)) continue;
+    if (provider === "gemini" || !providerConfigured(provider)) continue;
     return {
       ...settings,
       provider,
-      model: DEFAULT_MODELS[provider],
+      model: settings.provider === provider ? settings.model : DEFAULT_MODELS[provider],
     };
   }
   return null;
 }
 
-export function missingProviderMessage(selected: ProviderName): string {
-  if (selected === "litellm") {
-    return "LiteLLM is not configured yet. Set LITELLM_BASE_URL (and LITELLM_API_KEY if your proxy needs it), then try again.";
-  }
-  const keyName = providerKeyName(selected);
-  return `AI provider ${selected} is not configured yet. Add ${keyName} in Coolify, or configure OpenAI / LiteLLM, then redeploy.`;
+export function missingProviderMessage(_selected: ProviderName): string {
+  return "LiteLLM is not configured yet. Set LITELLM_BASE_URL (and LITELLM_API_KEY if your proxy needs it) in Coolify, then redeploy.";
 }
 
 export function callProvider(

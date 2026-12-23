@@ -11,10 +11,10 @@ type ProviderName = 'gemini' | 'openai' | 'litellm';
 
 function parseProvider(value: unknown): { provider: ProviderName; model: string } {
   const v = (value ?? {}) as { provider?: string; model?: string };
-  const provider = v.provider === 'openai' || v.provider === 'litellm' ? v.provider : 'gemini';
+  const provider = v.provider === 'openai' || v.provider === 'gemini' ? v.provider : 'litellm';
   return {
     provider,
-    model: typeof v.model === 'string' && v.model.trim() ? v.model : 'gemini-3.5-flash-lite',
+    model: typeof v.model === 'string' && v.model.trim() ? v.model : 'gpt-4o-mini',
   };
 }
 
@@ -178,22 +178,10 @@ export function AiOpsStatusCard() {
               </a>
             </div>
 
-            {provider?.provider === 'litellm' && (
-              <p className="text-sm text-navy-600">
-                LiteLLM is selected. Set <code className="rounded bg-navy-100 px-1">LITELLM_BASE_URL</code> in Coolify
-                (and <code className="rounded bg-navy-100 px-1">LITELLM_API_KEY</code> if needed). Vendor keys stay on the LiteLLM server.
-              </p>
-            )}
-            {provider?.provider === 'gemini' && (
-              <p className="text-sm text-navy-600">
-                Gemini is selected. Set <code className="rounded bg-navy-100 px-1">GEMINI_API_KEY</code> in Coolify before generating.
-              </p>
-            )}
-            {provider?.provider === 'openai' && (
-              <p className="text-sm text-navy-600">
-                OpenAI is selected. Set <code className="rounded bg-navy-100 px-1">OPENAI_API_KEY</code> in Coolify before generating.
-              </p>
-            )}
+            <p className="text-sm text-navy-600">
+              Generation goes through LiteLLM. Set <code className="rounded bg-navy-100 px-1">LITELLM_BASE_URL</code> in Coolify
+              (and <code className="rounded bg-navy-100 px-1">LITELLM_API_KEY</code> if needed). Vendor keys stay on the LiteLLM server.
+            </p>
           </>
         )}
       </CardContent>

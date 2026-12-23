@@ -26,8 +26,8 @@ const json = (body: unknown, status = 200) =>
   });
 
 const DEFAULT_SETTINGS: ProviderSettings = {
-  provider: "gemini",
-  model: DEFAULT_MODELS.gemini,
+  provider: "litellm",
+  model: DEFAULT_MODELS.litellm,
   input_paise_per_million: 2500,
   output_paise_per_million: 21000,
 };

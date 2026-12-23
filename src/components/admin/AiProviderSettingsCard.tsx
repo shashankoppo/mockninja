@@ -17,16 +17,16 @@ interface ProviderSettings {
 }
 
 const DEFAULTS: ProviderSettings = {
-  provider: 'gemini',
-  model: 'gemini-3.5-flash-lite',
+  provider: 'litellm',
+  model: 'gpt-4o-mini',
   input_paise_per_million: 2500,
   output_paise_per_million: 21000,
 };
 
 const PROVIDER_LABELS: Record<ProviderName, string> = {
-  gemini: 'Google Gemini (needs GEMINI_API_KEY)',
-  openai: 'OpenAI (needs OPENAI_API_KEY)',
   litellm: 'LiteLLM gateway (needs LITELLM_BASE_URL; routes Claude, GPT, Groq, etc.)',
+  openai: 'OpenAI (needs OPENAI_API_KEY)',
+  gemini: 'Google Gemini (needs GEMINI_API_KEY)',
 };
 
 const MODEL_HINTS: Record<ProviderName, string> = {
@@ -41,7 +41,7 @@ const inputClass =
 function parseSettings(value: unknown): ProviderSettings {
   const v = (value ?? {}) as Partial<ProviderSettings>;
   return {
-    provider: v.provider === 'openai' || v.provider === 'litellm' ? v.provider : 'gemini',
+    provider: v.provider === 'openai' || v.provider === 'gemini' ? v.provider : 'litellm',
     model: typeof v.model === 'string' && v.model.trim() ? v.model : DEFAULTS.model,
     input_paise_per_million: Number.isFinite(v.input_paise_per_million) ? Number(v.input_paise_per_million) : DEFAULTS.input_paise_per_million,
     output_paise_per_million: Number.isFinite(v.output_paise_per_million) ? Number(v.output_paise_per_million) : DEFAULTS.output_paise_per_million,
@@ -86,8 +86,7 @@ export function AiProviderSettingsCard() {
     setError(null);
     const { error: saveError } = await supabase
       .from('platform_settings')
-      .update({ value: { ...form, model }, updated_at: new Date().toISOString() })
-      .eq('key', 'AI_PROVIDER_SETTINGS');
+      .upsert({ key: 'AI_PROVIDER_SETTINGS', value: { ...form, model }, updated_at: new Date().toISOString() });
     setSaving(false);
     if (saveError) {
       setError('Settings could not be saved. Try again.');
