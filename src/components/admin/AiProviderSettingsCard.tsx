@@ -18,7 +18,7 @@ interface ProviderSettings {
 
 const DEFAULTS: ProviderSettings = {
   provider: 'gemini',
-  model: 'gemini-2.5-flash',
+  model: 'gemini-3.5-flash-lite',
   input_paise_per_million: 2500,
   output_paise_per_million: 21000,
 };
@@ -30,7 +30,7 @@ const PROVIDER_LABELS: Record<ProviderName, string> = {
 };
 
 const MODEL_HINTS: Record<ProviderName, string> = {
-  gemini: 'Example: gemini-2.5-flash',
+  gemini: 'Example: gemini-3.5-flash-lite',
   openai: 'Example: gpt-4o-mini',
   litellm: 'Use the LiteLLM model id, e.g. claude-3-5-sonnet, gpt-4o-mini, or gemini/gemini-2.0-flash',
 };

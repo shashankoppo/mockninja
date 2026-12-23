@@ -1,13 +1,17 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   callProvider,
+  configuredProviders,
   costPaise,
+  DEFAULT_MODELS,
+  missingProviderMessage,
   PROVIDER_NAMES,
   providerKeyName,
+  resolveReadySettings,
   type ProviderName,
   type ProviderSettings,
 } from "./providers.ts";
-import { buildPrompt, isValidQuestion, itemType, type GeneratedQuestion } from "./prompt.ts";
+import { buildPrompt, isValidQuestion, itemType, normalizeQuestion, type GeneratedQuestion } from "./prompt.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,7 +27,7 @@ const json = (body: unknown, status = 200) =>
 
 const DEFAULT_SETTINGS: ProviderSettings = {
   provider: "gemini",
-  model: "gemini-2.5-flash",
+  model: DEFAULT_MODELS.gemini,
   input_paise_per_million: 2500,
   output_paise_per_million: 21000,
 };
@@ -121,19 +125,26 @@ function parseSettings(value: unknown): ProviderSettings | null {
 
 function parseAiText(text: string): unknown[] | null {
   const cleaned = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-  try {
-    const parsed = JSON.parse(cleaned);
-    if (Array.isArray(parsed)) return parsed;
-    if (parsed && typeof parsed === "object") {
-      const record = parsed as Record<string, unknown>;
-      for (const key of ["questions", "items", "data"]) {
-        if (Array.isArray(record[key])) return record[key] as unknown[];
+  const candidates = [cleaned];
+  const objectMatch = cleaned.match(/\{[\s\S]*\}/);
+  const arrayMatch = cleaned.match(/\[[\s\S]*\]/);
+  if (objectMatch) candidates.push(objectMatch[0]);
+  if (arrayMatch) candidates.push(arrayMatch[0]);
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate);
+      if (Array.isArray(parsed)) return parsed;
+      if (parsed && typeof parsed === "object") {
+        const record = parsed as Record<string, unknown>;
+        for (const key of ["questions", "items", "data"]) {
+          if (Array.isArray(record[key])) return record[key] as unknown[];
+        }
       }
+    } catch {
+      // try the next candidate
     }
-    return null;
-  } catch {
-    return null;
   }
+  return null;
 }
 
 async function studentDppAllowance(admin: ReturnType<typeof createClient>, userId: string) {
@@ -191,6 +202,25 @@ Deno.serve(async (req: Request) => {
     const { data: userData, error: userError } = await userClient.auth.getUser();
     if (userError || !userData.user) return json({ error: "Sign in required" }, 401);
     const userId = userData.user.id;
+
+    if (req.method === "GET") {
+      const { data: staffProfile } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+      if (staffProfile?.role !== "ADMIN") return json({ error: "Admin access required" }, 403);
+      const { data: settingRow } = await admin
+        .from("platform_settings")
+        .select("value")
+        .eq("key", "AI_PROVIDER_SETTINGS")
+        .maybeSingle();
+      const selected = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
+      const ready = resolveReadySettings(selected);
+      return json({
+        selected_provider: selected.provider,
+        selected_model: selected.model,
+        configured: configuredProviders(),
+        ready_provider: ready?.provider ?? null,
+        ready_model: ready?.model ?? null,
+      });
+    }
 
     const { data: profile, error: profileError } = await admin
       .from("profiles")
@@ -271,17 +301,10 @@ Deno.serve(async (req: Request) => {
       .eq("key", "AI_PROVIDER_SETTINGS")
       .maybeSingle();
     if (settingError) throw settingError;
-    const settings = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
-
-    if (settings.provider === "litellm") {
-      if (!(Deno.env.get("LITELLM_BASE_URL") ?? "").trim()) {
-        return json({ error: "LiteLLM is not configured yet. Set LITELLM_BASE_URL (and LITELLM_API_KEY if your proxy needs it), then try again." }, 503);
-      }
-    } else {
-      const apiKey = Deno.env.get(providerKeyName(settings.provider));
-      if (!apiKey) {
-        return json({ error: `AI provider ${settings.provider} is not configured yet. Add its key in the server environment, then try again.` }, 503);
-      }
+    const selectedSettings = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
+    const settings = resolveReadySettings(selectedSettings);
+    if (!settings) {
+      return json({ error: missingProviderMessage(selectedSettings.provider) }, 503);
     }
 
     const staleBefore = new Date(Date.now() - 3 * 60 * 1000).toISOString();
@@ -296,15 +319,16 @@ Deno.serve(async (req: Request) => {
       .select("id, name, subject:subject_id(name)")
       .in("id", chapterIds);
     if (chapterError) throw chapterError;
-    const chapters = (chapterRows ?? []).map((row) => {
+    const chapterMap = new Map((chapterRows ?? []).map((row) => {
       const subject = (row as { subject?: { name?: string } | { name?: string }[] | null }).subject;
       const subjectRecord = Array.isArray(subject) ? subject[0] : subject;
-      return {
+      return [(row as { id: number }).id, {
         id: (row as { id: number }).id,
         name: (row as { name: string }).name,
         subjectName: subjectRecord?.name ?? "",
-      };
-    });
+      }] as const;
+    }));
+    const chapters = chapterIds.map((id) => chapterMap.get(id)).filter((chapter): chapter is { id: number; name: string; subjectName: string } => Boolean(chapter));
     if (chapters.length !== chapterIds.length) return json({ error: "Chapter not found" }, 404);
 
     const jobRow = {
@@ -326,7 +350,6 @@ Deno.serve(async (req: Request) => {
     jobId = job.id;
 
     const perChapter = Math.max(1, Math.ceil(count / chapters.length));
-    let remaining = count;
     let tokensIn = 0;
     let tokensOut = 0;
     let parsedOk = true;
@@ -334,28 +357,38 @@ Deno.serve(async (req: Request) => {
     const valid: { q: GeneratedQuestion; chapterId: number; itemType: "MCQ" | "NUMERICAL" }[] = [];
     const apiKey = Deno.env.get(providerKeyName(settings.provider)) ?? "";
 
-    for (const chapter of chapters) {
-      if (remaining <= 0) break;
-      const ask = Math.min(perChapter, remaining);
-      const subjectName = chapter.subjectName;
-      const prompt = buildPrompt(subjectName, chapter.name, type, difficulty, ask, category);
+    const chapterResults = await Promise.all(chapters.map(async (chapter, index) => {
+      const already = index * perChapter;
+      const ask = Math.min(perChapter, Math.max(0, count - already));
+      if (ask <= 0) return { parsed: [] as unknown[], tokensIn: 0, tokensOut: 0, parsedOk: true };
+      const prompt = buildPrompt(chapter.subjectName, chapter.name, type, difficulty, ask, category);
       const result = await callProvider(settings.provider, settings.model, prompt, apiKey);
+      return {
+        parsed: parseAiText(result.text),
+        tokensIn: result.tokensIn,
+        tokensOut: result.tokensOut,
+        parsedOk: true,
+        chapterId: chapter.id,
+      };
+    }));
+
+    for (const [index, chapter] of chapters.entries()) {
+      const result = chapterResults[index];
       tokensIn += result.tokensIn;
       tokensOut += result.tokensOut;
-      const parsed = parseAiText(result.text);
-      if (!parsed) {
+      if (!result.parsed) {
         parsedOk = false;
         continue;
       }
-      const accepted = (parsed as GeneratedQuestion[]).filter((q) => isValidQuestion(q, type));
-      skipped += parsed.length - accepted.length;
+      const normalized = result.parsed.map((item) => normalizeQuestion(item)).filter((item): item is GeneratedQuestion => Boolean(item));
+      const accepted = normalized.filter((q) => isValidQuestion(q, type));
+      skipped += result.parsed.length - accepted.length;
       for (const q of accepted) {
         if (valid.length >= count) break;
         const kind = itemType(q, type);
         if (!kind) continue;
         valid.push({ q, chapterId: chapter.id, itemType: kind });
       }
-      remaining = count - valid.length;
     }
     const cost = costPaise(tokensIn, tokensOut, settings);
 
@@ -499,6 +532,7 @@ Deno.serve(async (req: Request) => {
         })
         .eq("id", jobId);
     }
-    return json({ job_id: jobId, status: "FAILED", error: "Question generation failed. Try again." }, 500);
+    const detail = err instanceof Error ? err.message.slice(0, 220) : "Unknown error";
+    return json({ job_id: jobId, status: "FAILED", error: `Question generation failed. ${detail}` }, 500);
   }
 });

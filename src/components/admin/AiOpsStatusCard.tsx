@@ -14,7 +14,7 @@ function parseProvider(value: unknown): { provider: ProviderName; model: string 
   const provider = v.provider === 'openai' || v.provider === 'litellm' ? v.provider : 'gemini';
   return {
     provider,
-    model: typeof v.model === 'string' && v.model.trim() ? v.model : 'gemini-2.5-flash',
+    model: typeof v.model === 'string' && v.model.trim() ? v.model : 'gemini-3.5-flash-lite',
   };
 }
 
@@ -33,6 +33,30 @@ export function AiOpsStatusCard() {
       if (error) throw error;
       return parseProvider(data?.value);
     },
+  });
+
+  const { data: runtime, isError: runtimeError } = useQuery({
+    queryKey: ['admin-ai-runtime'],
+    queryFn: async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('Sign in required');
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-ai-questions`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+        },
+      });
+      if (!res.ok) throw new Error('AI runtime status is unavailable');
+      return await res.json() as {
+        selected_provider: string;
+        selected_model: string;
+        configured: { gemini: boolean; openai: boolean; litellm: boolean };
+        ready_provider: string | null;
+        ready_model: string | null;
+      };
+    },
+    retry: false,
   });
 
   const { data: jobStats, isLoading: jobsLoading } = useQuery({
@@ -74,6 +98,16 @@ export function AiOpsStatusCard() {
     {
       ok: Boolean(provider),
       label: provider ? `Provider: ${provider.provider} · ${provider.model}` : 'Provider not loaded',
+    },
+    {
+      ok: runtimeError ? false : runtime ? Boolean(runtime.ready_provider) : true,
+      label: runtimeError
+        ? 'Could not check whether the server has an AI provider key'
+        : runtime?.ready_provider
+          ? `Server can generate with ${runtime.ready_provider} · ${runtime.ready_model}`
+          : runtime
+            ? 'No AI provider key is configured on the server'
+            : 'Checking whether the server has an AI provider key',
     },
     {
       ok: (jobStats?.running ?? 0) === 0,

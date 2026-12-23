@@ -156,7 +156,7 @@ export function CustomPracticePage() {
       setError(`Choose at most ${aiLimits.max_chapters} chapters.`);
       return;
     }
-    if ((quota?.remaining ?? 0) <= 0) {
+    if (quota && quota.remaining <= 0) {
       setError('Your plan has no AI DPPs left this month.');
       return;
     }
@@ -429,7 +429,7 @@ export function CustomPracticePage() {
               <Button
                 onClick={builder === 'ai' ? handleAiBuild : handleBuild}
                 loading={submitting}
-                disabled={selected.length === 0 || submitting || (builder === 'ai' && (!aiLimits.enabled || (quota?.remaining ?? 0) <= 0))}
+                disabled={selected.length === 0 || submitting || (builder === 'ai' && (!aiLimits.enabled || Boolean(quota && quota.remaining <= 0)))}
               >
                 <Sparkles className="mr-2 h-4 w-4" />
                 {submitting ? 'Building DPP' : builder === 'ai' ? 'Generate and start AI DPP' : 'Build and start DPP'}

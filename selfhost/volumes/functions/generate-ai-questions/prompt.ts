@@ -8,6 +8,54 @@ export interface GeneratedQuestion {
   solution_tex: string;
 }
 
+const OPTION_IDS = ["a", "b", "c", "d"] as const;
+
+function asFiniteNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+function optionId(value: unknown, index: number): string {
+  if (typeof value === "string" && value.trim()) return value.trim().toLowerCase();
+  return OPTION_IDS[index] ?? String(index);
+}
+
+export function normalizeQuestion(raw: unknown): GeneratedQuestion | null {
+  if (!raw || typeof raw !== "object") return null;
+  const q = raw as Record<string, unknown>;
+  const statement = typeof q.statement_tex === "string" ? q.statement_tex : typeof q.question === "string" ? q.question : "";
+  const solution = typeof q.solution_tex === "string" ? q.solution_tex : typeof q.solution === "string" ? q.solution : "";
+  const optionsRaw = Array.isArray(q.options) ? q.options : null;
+  const options = optionsRaw?.map((item, index) => {
+    if (typeof item === "string") return { id: OPTION_IDS[index] ?? String(index), text: item };
+    if (item && typeof item === "object") {
+      const row = item as { id?: unknown; text?: unknown; label?: unknown };
+      const text = typeof row.text === "string" ? row.text : typeof row.label === "string" ? row.label : "";
+      return { id: optionId(row.id, index), text };
+    }
+    return { id: OPTION_IDS[index] ?? String(index), text: "" };
+  });
+  const correctRaw = q.correct_option ?? q.answer ?? q.correct;
+  const correctOption = typeof correctRaw === "string" ? correctRaw.trim().toLowerCase() : undefined;
+  const inferredType = typeof q.type === "string"
+    ? q.type.toUpperCase()
+    : options && options.length === 4
+      ? "MCQ"
+      : asFiniteNumber(q.correct_value ?? q.answer) != null
+        ? "NUMERICAL"
+        : undefined;
+  return {
+    type: inferredType,
+    statement_tex: statement,
+    options,
+    correct_option: correctOption,
+    correct_value: asFiniteNumber(q.correct_value ?? (inferredType === "NUMERICAL" ? q.answer : null)) ?? undefined,
+    tolerance: asFiniteNumber(q.tolerance) ?? (inferredType === "NUMERICAL" ? 0 : undefined),
+    solution_tex: solution,
+  };
+}
+
 export function itemType(q: GeneratedQuestion, requested: string): "MCQ" | "NUMERICAL" | null {
   const raw = requested === "MIXED" ? q.type : requested;
   return raw === "MCQ" || raw === "NUMERICAL" ? raw : null;
@@ -41,7 +89,7 @@ export function buildPrompt(
     styleLine,
     `Write exactly ${count} questions. Use LaTeX inside $...$ for maths.`,
     shape,
-    `Return only a JSON array, with no prose. If your API requires a JSON object, return {"questions":[...]} and nothing else.`,
+    `Return only a JSON object {"questions":[...]} with no prose.`,
   ].join("\n");
 }
 
