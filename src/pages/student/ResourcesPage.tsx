@@ -90,6 +90,7 @@ export function ResourcesPage() {
     { icon: Calculator, label: 'Formula cards', color: 'bg-emerald-500/20 text-emerald-300', to: '/revision-vault/flashcards', desc: 'Flashcards for quick revision' },
     { icon: BookOpen, label: 'Custom DPP', color: 'bg-govt-500/20 text-govt-300', to: '/dpp/custom', desc: 'Build practice from the bank or AI' },
     { icon: Target, label: 'Weak-topic focus', color: 'bg-amber-500/20 text-amber-300', to: '/focus', desc: 'Practice chapters that need work' },
+    { icon: FileText, label: 'PYQ library', color: 'bg-teal-500/20 text-teal-300', to: '/previous-year-papers', desc: 'View papers on site; download on paid plans' },
   ];
 
   const totalQuestions = Object.values(questionCounts || {}).reduce((s, c) => s + c.total, 0);

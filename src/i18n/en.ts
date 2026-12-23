@@ -176,6 +176,7 @@ export default {
   'admin.confirmDelete': 'Delete this question?',
   'admin.titleRequired': 'Title is required.',
 
+  'admin.pyqLibrary': 'PYQ Library',
   'admin.mockBuilder': 'Mock Builder',
   'admin.mockBuilderDesc': 'Build mocks, set marking schemes, and manage questions.',
   'admin.newMock': 'New Mock',
@@ -577,7 +578,7 @@ export default {
   'page.mockTestsTitle': 'Mock Tests',
   'page.mockTestsDesc': 'Browse our full catalog of JEE-style mock tests.',
   'page.pyqsTitle': 'Previous Year Papers',
-  'page.pyqsDesc': 'Practice with real JEE Main previous year questions.',
+  'page.pyqsDesc': 'View 42 years of JEE, AIEEE, and IIT-JEE papers on the site. Download is available on paid plans.',
   'page.chaptersTitle': 'Chapter Practice',
   'page.chaptersDesc': 'Practice chapter-wise questions to build mastery.',
   'page.revisionVaultTitle': 'Revision Vault',

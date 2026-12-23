@@ -177,6 +177,7 @@ export default {
   'admin.confirmDelete': 'इस प्रश्न को हटाएँ?',
   'admin.titleRequired': 'शीर्षक आवश्यक है।',
 
+  'admin.pyqLibrary': 'PYQ लाइब्रेरी',
   'admin.mockBuilder': 'मॉक बिल्डर',
   'admin.testFeedbackTitle': 'टेस्ट फीडबैक',
   'admin.mockBuilderDesc': 'मॉक बनाएँ, मार्किंग योजना सेट करें, और प्रश्न प्रबंधित करें।',

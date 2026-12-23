@@ -56,6 +56,7 @@ const PrivacyPage = lazy(() => import('@/pages/public/PrivacyPage').then((m) => 
 const TermsPage = lazy(() => import('@/pages/public/TermsPage').then((m) => ({ default: m.TermsPage })));
 const MockTestsPage = lazy(() => import('@/pages/public/MockTestsPage').then((m) => ({ default: m.MockTestsPage })));
 const PreviousYearPapersPage = lazy(() => import('@/pages/public/PreviousYearPapersPage').then((m) => ({ default: m.PreviousYearPapersPage })));
+const PyqPaperPage = lazy(() => import('@/pages/public/PyqPaperPage').then((m) => ({ default: m.PyqPaperPage })));
 const ChaptersPage = lazy(() => import('@/pages/public/ChaptersPage').then((m) => ({ default: m.ChaptersPage })));
 const RevisionVaultPage = lazy(() => import('@/pages/public/RevisionVaultPage').then((m) => ({ default: m.RevisionVaultPage })));
 const PricingPage = lazy(() => import('@/pages/public/PricingPage').then((m) => ({ default: m.PricingPage })));
@@ -91,6 +92,7 @@ const AdminAnnouncementPage = lazy(() => import('@/pages/admin/AdminAnnouncement
 const AdminReconciliationPage = lazy(() => import('@/pages/admin/AdminReconciliationPage').then((m) => ({ default: m.AdminReconciliationPage })));
 const AdminPromoCodesPage = lazy(() => import('@/pages/admin/AdminPromoCodesPage').then((m) => ({ default: m.AdminPromoCodesPage })));
 const AdminTestSeriesPage = lazy(() => import('@/pages/admin/AdminTestSeriesPage').then((m) => ({ default: m.AdminTestSeriesPage })));
+const AdminPyqPage = lazy(() => import('@/pages/admin/AdminPyqPage').then((m) => ({ default: m.AdminPyqPage })));
 const AdminTestFeedbackPage = lazy(() => import('@/pages/admin/AdminTestFeedbackPage').then((m) => ({ default: m.AdminTestFeedbackPage })));
 const AdminLeaderboardSettingsPage = lazy(() => import('@/pages/admin/AdminLeaderboardSettingsPage').then((m) => ({ default: m.AdminLeaderboardSettingsPage })));
 const AdminIntegrityPage = lazy(() => import('@/pages/admin/AdminIntegrityPage').then((m) => ({ default: m.AdminIntegrityPage })));
@@ -132,6 +134,8 @@ export const appRoutes: AppRoute[] = [
   { path: '/terms', element: withSuspense(<TermsPage />) },
   { path: '/mock-tests', element: withSuspense(<MockTestsPage />) },
   { path: '/previous-year-papers', element: withSuspense(<PreviousYearPapersPage />) },
+  { path: '/previous-year-papers/:paperId', element: withSuspense(<PyqPaperPage />) },
+  { path: '/pyqs', element: withSuspense(<PreviousYearPapersPage />) },
   { path: '/chapters', element: withSuspense(<ChaptersPage />) },
   { path: '/revision-vault', element: withSuspense(<RevisionVaultPage />) },
   { path: '/dpp', element: withAuth(<DppStudentPage />) },
@@ -187,6 +191,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/admin/questions', element: withAdmin(<AdminQuestionsPage />) },
   { path: '/admin/questions/import', element: withAdmin(<AdminImportPage />) },
   { path: '/admin/mocks', element: withAdmin(<AdminMocksPage />) },
+  { path: '/admin/pyq', element: withAdmin(<AdminPyqPage />) },
   { path: '/admin/exam-settings', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminExamSettingsPage /></Suspense>) },
   { path: '/admin/attempts', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminAttemptsPage /></Suspense>) },
   { path: '/admin/rankings', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminRankingsPage /></Suspense>) },

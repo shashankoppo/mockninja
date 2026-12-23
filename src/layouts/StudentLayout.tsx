@@ -30,6 +30,7 @@ const navGroups: NavGroup[] = [
       { to: '/mocks', labelKey: 'nav.mocks', icon: ClipboardList },
       { to: '/attempted-tests', labelKey: 'nav.attemptedTests', icon: History },
       { to: '/dpp', labelKey: 'nav.dpp', icon: Flame },
+      { to: '/previous-year-papers', labelKey: 'nav.pyqs', icon: BookOpen },
       { to: '/series', labelKey: 'nav.testSeries', icon: Layers },
     ],
   },

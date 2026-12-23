@@ -40,6 +40,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { to: '/admin/question-reports', labelKey: 'admin.navQuestionReports', icon: ClipboardCheck, end: false },
       { to: '/admin/questions/import', labelKey: 'admin.importTitle', icon: Upload, end: false },
       { to: '/admin/mocks', labelKey: 'admin.mockBuilder', icon: ClipboardList, end: false },
+      { to: '/admin/pyq', labelKey: 'admin.pyqLibrary', icon: FileQuestion, end: false },
       { to: '/admin/test-series', labelKey: 'admin.testSeriesTitle', icon: Layers, end: false },
       { to: '/admin/test-feedback', labelKey: 'admin.testFeedbackTitle', icon: MessageSquareText, end: false },
       { to: '/admin/homepage', labelKey: 'admin.actionHomepage', icon: LayoutTemplate, end: false },

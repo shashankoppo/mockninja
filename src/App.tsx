@@ -29,7 +29,7 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
   '/': { title: 'Mock Ninja — JEE mock tests that tell you what to fix next', description: 'Independent JEE Main and JEE Advanced mock-test and practice platform. Realistic tests, honest scoring, clear weak-topic tracking.' },
   '/about': { title: 'About Mock Ninja', description: 'An independent JEE practice platform built for honest, data-driven preparation. Not affiliated with NTA.' },
   '/mock-tests': { title: 'Mock Tests — JEE Main & Advanced', description: 'Browse full-length, subject-wise, and chapter mock tests for JEE Main and Advanced.' },
-  '/previous-year-papers': { title: 'Previous Year Papers — JEE', description: 'Practice with previous-year JEE questions organised by year, subject, and chapter.' },
+  '/previous-year-papers': { title: 'Previous Year Papers — JEE', description: 'View 42 years of JEE, AIEEE, and IIT-JEE papers on site. Download is available on paid plans.' },
   '/chapters': { title: 'Chapter Practice — JEE PCM', description: 'Practice questions by chapter across Physics, Chemistry, and Mathematics.' },
   '/revision-vault': { title: 'Revision Vault', description: 'Revision notes and formula flashcards for JEE Physics, Chemistry, and Mathematics.' },
   '/pricing': { title: 'Pricing — Mock Ninja', description: 'Free and paid plans for JEE mock-test practice. No hidden charges.' },
@@ -61,6 +61,7 @@ function getRouteMeta(pathname: string): { title: string; description: string; n
     pathname.startsWith('/forgot-password') || pathname.startsWith('/verify-email') ||
     pathname.startsWith('/revision-vault/notes') || pathname.startsWith('/revision-vault/flashcards');
   if (ROUTE_META[pathname]) return { ...ROUTE_META[pathname], noindex };
+  if (pathname.startsWith('/previous-year-papers/')) return { title: 'Previous Year Paper — Mock Ninja', description: 'View this previous-year paper on Mock Ninja.', noindex: false };
   if (pathname.startsWith('/login')) return { title: 'Sign In — Mock Ninja', description: 'Sign in to your Mock Ninja account.', noindex: true };
   if (pathname.startsWith('/signup')) return { title: 'Sign Up — Mock Ninja', description: 'Create a Mock Ninja account and start practising.', noindex: true };
   return { title: 'Mock Ninja', description: '', noindex };

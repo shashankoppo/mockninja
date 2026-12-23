@@ -1,119 +1,155 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
-import { FileText, Clock, Award, Search, ChevronRight, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileText, Search, ChevronRight, SlidersHorizontal, Download, Eye, Layers } from 'lucide-react';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/lib/auth';
-
-type PaperRow = {
-  id: string;
-  title: string;
-  duration_min: number;
-  total_marks: number;
-  access: string;
-  created_at: string;
-  mock_test_questions: { section: string | null }[] | null;
-};
-
-type Paper = PaperRow & {
-  question_count: number;
-  year: string;
-  subjects: string[];
-};
-
-const SUBJECTS = ['Physics', 'Chemistry', 'Mathematics'] as const;
-
-function getPaperYear(title: string, createdAt: string): string {
-  const match = title.match(/20\d{2}/);
-  return match?.[0] ?? new Date(createdAt).getFullYear().toString();
-}
-
-function getPaperSubjects(sections: { section: string | null }[] | null): string[] {
-  const found = new Set<string>();
-  for (const item of sections ?? []) {
-    const section = item.section?.toLowerCase() ?? '';
-    for (const subject of SUBJECTS) {
-      if (section.includes(subject.toLowerCase())) found.add(subject);
-    }
-  }
-  return found.size > 0 ? [...found] : [...SUBJECTS];
-}
+import {
+  PYQ_EXAMS,
+  examLabel,
+  fetchPyqCatalog,
+  fetchPyqLibraryStats,
+  fetchPyqYearStats,
+  formatFileSize,
+  languageLabel,
+  paperMetaLine,
+  subjectLabel,
+} from '@/lib/pyq';
 
 export function PreviousYearPapersPage() {
   const { t } = useTranslation();
-  const { session } = useAuth();
-  const [yearFilter, setYearFilter] = useState('all');
-  const [subjectFilter, setSubjectFilter] = useState('all');
-  const startTo = (mockId: string) => (session ? `/mocks/${mockId}` : `/login?next=${encodeURIComponent(`/mocks/${mockId}`)}`);
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const [yearFilter, setYearFilter] = useState(searchParams.get('year') || 'all');
+  const [examFilter, setExamFilter] = useState('all');
+  const [search, setSearch] = useState('');
 
-  const { data: papers, isLoading, isError } = useQuery<Paper[]>({
-    queryKey: ['pyq-papers'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('mock_tests')
-        .select('id, title, duration_min, total_marks, access, created_at, mock_test_questions(section)')
-        .eq('status', 'PUBLISHED')
-        .eq('visibility', 'PUBLIC')
-        .ilike('category', '%pyq%')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-
-      return ((data ?? []) as unknown as PaperRow[]).map((paper) => ({
-        ...paper,
-        question_count: paper.mock_test_questions?.length ?? 0,
-        year: getPaperYear(paper.title, paper.created_at),
-        subjects: getPaperSubjects(paper.mock_test_questions),
-      }));
-    },
+  const { data: stats } = useQuery({
+    queryKey: ['pyq-library-stats'],
+    queryFn: fetchPyqLibraryStats,
+  });
+  const { data: yearStats } = useQuery({
+    queryKey: ['pyq-year-stats'],
+    queryFn: fetchPyqYearStats,
+  });
+  const { data: papers, isLoading, isError } = useQuery({
+    queryKey: ['pyq-catalog', yearFilter, examFilter, search],
+    queryFn: () => fetchPyqCatalog({
+      year: yearFilter === 'all' ? null : Number(yearFilter),
+      exam: examFilter === 'all' ? null : examFilter,
+      query: search.trim() || null,
+    }),
   });
 
-  const years = useMemo(() => [...new Set((papers ?? []).map((paper) => paper.year))].sort((a, b) => b.localeCompare(a)), [papers]);
-  const filteredPapers = useMemo(() => (papers ?? []).filter((paper) => {
-    const matchesYear = yearFilter === 'all' || paper.year === yearFilter;
-    const matchesSubject = subjectFilter === 'all' || paper.subjects.includes(subjectFilter);
-    return matchesYear && matchesSubject;
-  }), [papers, subjectFilter, yearFilter]);
+  useEffect(() => {
+    const channel = supabase
+      .channel('pyq-catalog-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pyq_papers' }, () => {
+        void queryClient.invalidateQueries({ queryKey: ['pyq-catalog'] });
+        void queryClient.invalidateQueries({ queryKey: ['pyq-year-stats'] });
+        void queryClient.invalidateQueries({ queryKey: ['pyq-library-stats'] });
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
+  const archiveYears = useMemo(() => {
+    const start = stats?.archive_start_year ?? new Date().getFullYear() - 41;
+    const end = stats?.archive_end_year ?? new Date().getFullYear();
+    return Array.from({ length: end - start + 1 }, (_, i) => end - i);
+  }, [stats]);
+
+  const publishedYears = new Set((yearStats ?? []).map((row) => row.year));
 
   return (
     <PublicLayout>
       <div className="container-app py-10">
         <div className="mb-8 rounded-3xl border border-white/10 bg-gradient-to-br from-white/[.08] to-vibe-500/[.08] p-6 sm:p-8">
-          <p className="text-sm font-semibold uppercase tracking-[.18em] text-teal-300">Previous-year practice</p>
+          <p className="text-sm font-semibold uppercase tracking-[.18em] text-teal-300">Previous-year library</p>
           <h1 className="mt-3 text-3xl font-bold text-navy-900 govt-heading sm:text-4xl">{t('page.pyqsTitle')}</h1>
           <p className="mt-2 max-w-2xl text-navy-500">{t('page.pyqsDesc')}</p>
+          <div className="mt-5 flex flex-wrap gap-3 text-sm text-navy-300">
+            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{stats?.published_papers ?? 0} published papers</span>
+            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{stats?.covered_years ?? 0} years covered</span>
+            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
+              Archive {stats?.archive_start_year ?? '—'}–{stats?.archive_end_year ?? '—'}
+            </span>
+            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">View on site · Download on paid plans</span>
+          </div>
+        </div>
+
+        <div className="mb-6 overflow-x-auto pb-2">
+          <div className="flex min-w-max gap-2">
+            <button
+              type="button"
+              onClick={() => setYearFilter('all')}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${yearFilter === 'all' ? 'bg-govt-500 text-white' : 'border border-white/10 bg-white/5 text-navy-300'}`}
+            >
+              All years
+            </button>
+            {archiveYears.map((year) => (
+              <button
+                key={year}
+                type="button"
+                onClick={() => setYearFilter(String(year))}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                  yearFilter === String(year)
+                    ? 'bg-govt-500 text-white'
+                    : publishedYears.has(year)
+                      ? 'border border-teal-400/30 bg-teal-500/10 text-teal-200'
+                      : 'border border-white/10 bg-white/5 text-navy-500'
+                }`}
+              >
+                {year}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="mb-8 rounded-2xl border border-white/10 bg-white/[.04] p-4 shadow-lg sm:p-5">
           <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">
             <SlidersHorizontal className="h-4 w-4 text-teal-300" aria-hidden />
-            Narrow your practice set
+            Find a paper
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-3">
             <label className="flex flex-col gap-2 text-sm text-navy-300">
-              Exam year
-              <select value={yearFilter} onChange={(event) => setYearFilter(event.target.value)} className="rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white outline-none transition-colors focus:border-teal-300 focus:ring-2 focus:ring-teal-300/20">
-                <option value="all">All years</option>
-                {years.map((year) => <option key={year} value={year}>{year}</option>)}
+              Search
+              <span className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Year, exam, session, or shift"
+                  className="w-full rounded-xl border border-white/15 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-navy-400 focus:border-teal-300"
+                />
+              </span>
+            </label>
+            <label className="flex flex-col gap-2 text-sm text-navy-300">
+              Exam
+              <select value={examFilter} onChange={(event) => setExamFilter(event.target.value)} className="rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white outline-none focus:border-teal-300">
+                <option value="all">All exams</option>
+                {PYQ_EXAMS.map((exam) => <option key={exam.code} value={exam.code}>{exam.label}</option>)}
               </select>
             </label>
             <label className="flex flex-col gap-2 text-sm text-navy-300">
-              Subject
-              <select value={subjectFilter} onChange={(event) => setSubjectFilter(event.target.value)} className="rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white outline-none transition-colors focus:border-teal-300 focus:ring-2 focus:ring-teal-300/20">
-                <option value="all">All subjects</option>
-                {SUBJECTS.map((subject) => <option key={subject} value={subject}>{subject}</option>)}
+              Exam year
+              <select value={yearFilter} onChange={(event) => setYearFilter(event.target.value)} className="rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white outline-none focus:border-teal-300">
+                <option value="all">All years</option>
+                {archiveYears.map((year) => <option key={year} value={year}>{year}</option>)}
               </select>
             </label>
           </div>
           <div className="mt-4 flex items-center justify-between gap-3 text-sm text-navy-400">
-            <span>{filteredPapers.length} paper{filteredPapers.length === 1 ? '' : 's'} match your filters</span>
-            {(yearFilter !== 'all' || subjectFilter !== 'all') && (
-              <button type="button" onClick={() => { setYearFilter('all'); setSubjectFilter('all'); }} className="font-semibold text-teal-300 transition-colors hover:text-white">Clear filters</button>
+            <span>{(papers ?? []).length} paper{(papers ?? []).length === 1 ? '' : 's'} match your filters</span>
+            {(yearFilter !== 'all' || examFilter !== 'all' || search) && (
+              <button type="button" onClick={() => { setYearFilter('all'); setExamFilter('all'); setSearch(''); }} className="font-semibold text-teal-300 hover:text-white">Clear filters</button>
             )}
           </div>
         </div>
@@ -123,41 +159,49 @@ export function PreviousYearPapersPage() {
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-48 w-full" />)}
           </div>
         ) : isError ? (
-          <div className="rounded-2xl border border-red-300/20 bg-red-500/10 p-8 text-center text-red-100">We couldn’t load the previous-year papers right now. Please try again shortly.</div>
-        ) : filteredPapers.length === 0 ? (
+          <div className="rounded-2xl border border-red-300/20 bg-red-500/10 p-8 text-center text-red-100">The previous-year library could not be loaded right now.</div>
+        ) : (papers ?? []).length === 0 ? (
           <div className="py-16 text-center">
             <Search className="mx-auto mb-3 h-12 w-12 text-navy-300" />
-            <p className="text-navy-400">{(papers ?? []).length === 0 ? 'Previous-year papers will appear here as they are published.' : 'No papers match these filters yet.'}</p>
-            <p className="mt-1 text-sm text-navy-400">{(papers ?? []).length === 0 ? 'Meanwhile you can practise with the published mock tests.' : 'Try another year or choose all subjects.'}</p>
-            {(papers ?? []).length === 0 && (
-              <Link to="/mock-tests" className="mt-4 inline-block">
-                <Button variant="outline">Browse mock tests</Button>
-              </Link>
-            )}
+            <p className="text-navy-400">
+              {yearFilter !== 'all' || examFilter !== 'all' || search
+                ? 'No published papers match these filters yet.'
+                : 'Published previous-year papers will appear here as they are added to the library.'}
+            </p>
+            <p className="mt-1 text-sm text-navy-400">The archive is built for 42 years of JEE, AIEEE, and IIT-JEE papers.</p>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredPapers.map((paper) => (
+            {(papers ?? []).map((paper) => (
               <Card key={paper.id} className="group flex flex-col transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-teal-300/40 hover:shadow-card-hover">
                 <CardContent className="flex flex-1 flex-col p-5">
                   <div className="mb-3 flex items-start justify-between gap-3">
                     <div>
-                      <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-teal-300">{paper.year} PYQ</p>
-                      <h3 className="font-bold text-navy-900">{paper.title}</h3>
+                      <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-teal-300">{paper.year} · {examLabel(paper.exam_code)}</p>
+                      <h2 className="font-bold text-navy-900">{paper.title}</h2>
                     </div>
-                    <Badge variant="neutral"><ShieldCheck className="h-3 w-3" /> Verified</Badge>
+                    <Badge variant="neutral"><FileText className="h-3 w-3" /> PDF</Badge>
                   </div>
-                  <div className="mb-3 flex flex-wrap gap-2">
-                    {paper.subjects.map((subject) => <span key={subject} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-navy-300">{subject}</span>)}
+                  <p className="text-sm text-navy-400">{paperMetaLine(paper)}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-navy-300">{subjectLabel(paper.subject_scope)}</span>
+                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-navy-300">{languageLabel(paper.language)}</span>
+                    {paper.has_answer_key && <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-navy-300">Answer key</span>}
+                    {paper.has_solution && <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-navy-300">Solution</span>}
                   </div>
-                  <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-navy-500">
-                    <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {paper.duration_min} min</span>
-                    <span className="flex items-center gap-1"><FileText className="h-3.5 w-3.5" /> {paper.question_count} Qs</span>
-                    <span className="flex items-center gap-1"><Award className="h-3.5 w-3.5" /> {paper.total_marks} marks</span>
+                  <div className="mb-4 mt-4 flex flex-wrap items-center gap-3 text-xs text-navy-500">
+                    <span className="flex items-center gap-1"><Layers className="h-3.5 w-3.5" /> {paper.page_count ? `${paper.page_count} pages` : 'PDF paper'}</span>
+                    <span>{formatFileSize(paper.file_size_bytes)}</span>
+                    {paper.question_count ? <span>{paper.question_count} Qs</span> : null}
                   </div>
-                  <Link to={startTo(paper.id)} className="mt-auto">
-                    <Button variant="outline" fullWidth>{t('common.start')} <ChevronRight className="h-4 w-4" /></Button>
-                  </Link>
+                  <div className="mt-auto grid gap-2">
+                    <Link to={`/previous-year-papers/${paper.id}`}>
+                      <Button variant="primary" fullWidth><Eye className="h-4 w-4" /> View paper <ChevronRight className="h-4 w-4" /></Button>
+                    </Link>
+                    <p className="flex items-center justify-center gap-1 text-xs text-navy-400">
+                      <Download className="h-3.5 w-3.5" /> Download unlocks with a paid plan
+                    </p>
+                  </div>
                 </CardContent>
               </Card>
             ))}

@@ -23,6 +23,7 @@ import { ExamNavigatorSection } from '@/features/home/components/ExamNavigatorSe
 import { PopularMockTestsSection } from '@/features/home/components/PopularMockTestsSection';
 import { FreeOnMockNinjaSection } from '@/features/home/components/FreeOnMockNinjaSection';
 import { useHomepageContent, usePlatformStats, useSubscriptionPlans } from '@/features/home/services/queries';
+import { fetchPyqLibraryStats, fetchPyqYearStats } from '@/lib/pyq';
 import { isSectionEnabled, getSectionContent } from '@/features/home/services/home-service';
 import { HomeAdsSection } from '@/features/home/components/HomeAdsSection';
 import type { AdItem } from '@/features/home/types/advertisements';
@@ -47,7 +48,8 @@ const defaultLandingFaqs = [
   { id: 'mock-tests', question: 'What are Mock Ninja mock tests?', answer: 'JEE-style full-length, subject, chapter, and daily practice tests with timed exam flows, detailed solutions, and performance insights.' },
   { id: 'free-tests', question: 'Can I start with free mock tests?', answer: 'Yes. Create an account to save attempts and continue tracking your progress. No credit card is required to start.' },
   { id: 'ai-dpp', question: 'Can I generate practice with AI?', answer: 'Signed-in students can build a private AI DPP from chosen chapters within their plan quota. Those questions stay private until an admin publishes reviewed content.' },
-  { id: 'plans', question: 'What do paid plans include?', answer: 'Paid plans unlock the full mock catalogue, analytics, and a higher monthly AI DPP quota. Checkout uses Razorpay once the payment gateway is connected.' },
+  { id: 'plans', question: 'What do paid plans include?', answer: 'Paid plans unlock the full mock catalogue, analytics, a higher monthly AI DPP quota, and previous-year paper downloads. Checkout uses Razorpay once the payment gateway is connected.' },
+  { id: 'pyq-access', question: 'Can I view previous-year papers without paying?', answer: 'Yes. Published papers can be viewed on the site. Downloading the PDF is available on paid plans.' },
 ];
 
 function formatStatValue(n: number): string {
@@ -96,6 +98,8 @@ export function LandingPage() {
   const portalTo = homePathForRole(profile?.role);
   const { data: homeContent } = useHomepageContent();
   const { data: liveStats } = usePlatformStats();
+  const { data: pyqYears } = useQuery({ queryKey: ['pyq-year-stats'], queryFn: fetchPyqYearStats });
+  const { data: pyqLibrary } = useQuery({ queryKey: ['pyq-library-stats'], queryFn: fetchPyqLibraryStats });
 
   const { data: testimonials } = useQuery({
     queryKey: ['home-testimonials'],
@@ -346,21 +350,32 @@ export function LandingPage() {
         <div className="container-app">
           <div className="mb-8 text-center">
             <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Previous-Year Papers</h2>
-            <p className="mx-auto mt-2 max-w-xl text-navy-400">Practice with JEE Main papers by year, session, and shift.</p>
+            <p className="mx-auto mt-2 max-w-xl text-navy-400">
+              View published papers from the {pyqLibrary?.archive_start_year ?? new Date().getFullYear() - 41}–{pyqLibrary?.archive_end_year ?? new Date().getFullYear()} archive on the site. Download is available on paid plans.
+            </p>
           </div>
+          {(pyqYears ?? []).length === 0 ? (
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-8 text-center">
+              <p className="text-navy-300">Published previous-year papers will appear here as they are added to the library.</p>
+              <Link to="/previous-year-papers" className="mt-4 inline-block">
+                <Button variant="outline" size="sm">Open PYQ library <ChevronRight className="h-4 w-4" /></Button>
+              </Link>
+            </div>
+          ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {['2024', '2023', '2022', '2021'].map((year) => (
-              <Card key={year} className="text-center transition-shadow hover:shadow-card-hover">
+            {(pyqYears ?? []).slice(0, 4).map((row) => (
+              <Card key={row.year} className="text-center transition-shadow hover:shadow-card-hover">
                 <CardContent className="p-5">
-                  <p className="text-3xl font-bold text-govt-300 govt-heading">{year}</p>
-                  <p className="mt-1 text-sm text-navy-400">JEE Main Papers</p>
-                  <Link to="/previous-year-papers" className="mt-3 inline-block">
+                  <p className="text-3xl font-bold text-govt-300 govt-heading">{row.year}</p>
+                  <p className="mt-1 text-sm text-navy-400">{row.paper_count} published paper{row.paper_count === 1 ? '' : 's'}</p>
+                  <Link to={`/previous-year-papers?year=${row.year}`} className="mt-3 inline-block">
                     <Button variant="outline" size="sm">Browse <ChevronRight className="h-4 w-4" /></Button>
                   </Link>
                 </CardContent>
               </Card>
             ))}
           </div>
+          )}
         </div>
       </section>
       )}
