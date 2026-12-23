@@ -201,10 +201,8 @@ export function DashboardPage() {
         }
       }
 
-      const { count: totalQuestions } = await supabase
-        .from('questions')
-        .select('*', { count: 'exact', head: true })
-        .eq('review_status', 'PUBLISHED');
+      const statsRpc = await supabase.rpc('public_platform_stats').maybeSingle();
+      const totalQuestions = (statsRpc.data as { published_questions?: number } | null)?.published_questions ?? 0;
 
       return {
         subjects: subjectMastery,

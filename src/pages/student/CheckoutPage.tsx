@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
+import { displayPlanFeatures } from '@/lib/plan-features';
 
 interface Plan {
   id: string;
@@ -65,6 +66,7 @@ export function CheckoutPage() {
   const [appliedReferral, setAppliedReferral] = useState<{ code: string; discount: number } | null>(null);
   const [referralLoading, setReferralLoading] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [gatewayDown, setGatewayDown] = useState(false);
   const scriptLoadedRef = useRef(false);
 
   const { data: plan, isLoading } = useQuery({
@@ -80,6 +82,26 @@ export function CheckoutPage() {
       return data as Plan | null;
     },
   });
+
+  const { data: gatewayConfigured } = useQuery({
+    queryKey: ['payment-gateway-status'],
+    queryFn: async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) return null;
+      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/razorpay-order`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+        },
+      });
+      if (!response.ok) return null;
+      const payload = await response.json().catch(() => ({})) as { configured?: boolean };
+      return typeof payload.configured === 'boolean' ? payload.configured : null;
+    },
+  });
+  const paymentsOffline = gatewayConfigured === false || gatewayDown;
 
   const originalAmount = plan?.price_inr || 0;
   const promoDiscount = appliedPromo?.discount || 0;
@@ -170,6 +192,10 @@ export function CheckoutPage() {
 
   const handlePayment = async () => {
     if (!plan || totalAmount <= 0) return;
+    if (paymentsOffline) {
+      toast.error('Paid checkout is not available yet. Please try again after payments go live, or contact support.');
+      return;
+    }
     setPaying(true);
     try {
       const scriptOk = await loadRazorpayScript();
@@ -202,6 +228,7 @@ export function CheckoutPage() {
 
       if (!orderResponse.ok) {
         const errData = await orderResponse.json().catch(() => ({}));
+        if (orderResponse.status === 503) setGatewayDown(true);
         toast.error(errData.error || 'Could not initiate payment. Please try again.');
         setPaying(false);
         return;
@@ -288,6 +315,16 @@ export function CheckoutPage() {
           </div>
         </div>
 
+        {paymentsOffline && (
+          <div className="flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+            <div>
+              <p className="text-sm font-semibold text-amber-100">Paid checkout is not live yet</p>
+              <p className="mt-1 text-sm text-amber-100/80">Razorpay is not connected on this site, so Pro and Elite cannot be purchased right now. You can keep using the Free plan, or contact support if you need help.</p>
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
           {/* Left: Payment info */}
           <div className="space-y-5">
@@ -295,7 +332,7 @@ export function CheckoutPage() {
             <Card className="border-white/10 bg-[#11121c]">
               <CardHeader>
                 <CardTitle className="text-base text-white">Payment Method</CardTitle>
-                <CardDescription className="text-navy-400">Pay securely via Razorpay</CardDescription>
+                <CardDescription className="text-navy-400">{paymentsOffline ? 'Payments are paused until the gateway is connected' : 'Pay securely via Razorpay'}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.02] p-4">
@@ -434,9 +471,9 @@ export function CheckoutPage() {
                   </div>
                 </div>
 
-                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={totalAmount <= 0}>
+                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={totalAmount <= 0 || paymentsOffline}>
                   <Lock className="h-4 w-4" />
-                  {paying ? 'Processing...' : `Pay ₹${totalAmount}`}
+                  {paymentsOffline ? 'Payments unavailable' : paying ? 'Processing...' : `Pay ₹${totalAmount}`}
                 </Button>
 
                 <p className="text-center text-xs text-navy-500">
@@ -452,7 +489,7 @@ export function CheckoutPage() {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {(plan.features_json || []).map((feat, i) => (
+                  {displayPlanFeatures(plan.features_json).map((feat, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm text-navy-200">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-govt-400" />
                       <span>{feat}</span>

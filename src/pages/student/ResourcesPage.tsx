@@ -40,19 +40,23 @@ export function ResourcesPage() {
   const { data: questionCounts } = useQuery({
     queryKey: ['resources-question-counts'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('questions')
-        .select('chapter_id, difficulty')
-        .eq('review_status', 'PUBLISHED');
-      if (error) throw error;
+      const rpc = await supabase.rpc('public_chapter_practice_stats');
+      if (!rpc.error && Array.isArray(rpc.data)) {
+        const counts: Record<number, { total: number; easy: number; medium: number; hard: number }> = {};
+        for (const row of rpc.data as { chapter_id: number; question_count: number; easy_count: number; medium_count: number; hard_count: number }[]) {
+          counts[row.chapter_id] = {
+            total: row.question_count,
+            easy: row.easy_count,
+            medium: row.medium_count,
+            hard: row.hard_count,
+          };
+        }
+        return counts;
+      }
+      const fallback = await supabase.rpc('public_chapter_question_counts');
       const counts: Record<number, { total: number; easy: number; medium: number; hard: number }> = {};
-      for (const q of data || []) {
-        const cid = q.chapter_id as number;
-        if (!counts[cid]) counts[cid] = { total: 0, easy: 0, medium: 0, hard: 0 };
-        counts[cid].total++;
-        if (q.difficulty === 'EASY') counts[cid].easy++;
-        else if (q.difficulty === 'MEDIUM') counts[cid].medium++;
-        else if (q.difficulty === 'HARD') counts[cid].hard++;
+      for (const row of (fallback.data || []) as { chapter_id: number; question_count: number }[]) {
+        counts[row.chapter_id] = { total: row.question_count, easy: 0, medium: 0, hard: 0 };
       }
       return counts;
     },

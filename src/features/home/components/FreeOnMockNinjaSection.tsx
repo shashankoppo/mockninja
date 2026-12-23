@@ -35,7 +35,7 @@ export function FreeOnMockNinjaSection() {
         </div>
 
         <div className="mt-10 flex flex-col items-center gap-3 text-center">
-          <Link to="/mocks">
+          <Link to="/mock-tests">
             <Button size="lg" className="bg-gradient-to-r from-govt-400 to-aurora-500 text-white shadow-glow-teal hover:from-govt-500 hover:to-aurora-600">
               Explore all free tests
               <ArrowRight className="h-5 w-5" />

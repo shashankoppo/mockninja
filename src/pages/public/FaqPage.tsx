@@ -43,7 +43,7 @@ export function FaqPage() {
         <div className="mx-auto mb-10 max-w-2xl text-center">
           <span className="public-eyebrow">Help centre</span>
           <h1 className="mt-4 text-3xl font-bold text-navy-900 govt-heading sm:text-5xl">Questions, answered clearly.</h1>
-          <p className="mx-auto mt-3 max-w-xl text-navy-500">Everything you need to know about mock tests, PYQs, DPP, progress tracking, and AI doubt support.</p>
+          <p className="mx-auto mt-3 max-w-xl text-navy-500">Everything you need to know about mock tests, PYQs, DPP, progress tracking, and private AI practice sets.</p>
         </div>
         <div className="mx-auto mb-10 max-w-xl">
           <div className="relative">

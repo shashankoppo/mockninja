@@ -14,6 +14,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
 import { homePathForRole, useAuth } from '@/lib/auth';
+import { displayPlanFeatures } from '@/lib/plan-features';
 import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
 import { PaletteSymbol } from '@/components/exam/PaletteSymbol';
@@ -21,7 +22,7 @@ import { QUESTION_STATES, STATE_ORDER, toPaletteStatus } from '@/exam/questionSt
 import { ExamNavigatorSection } from '@/features/home/components/ExamNavigatorSection';
 import { PopularMockTestsSection } from '@/features/home/components/PopularMockTestsSection';
 import { FreeOnMockNinjaSection } from '@/features/home/components/FreeOnMockNinjaSection';
-import { useHomepageContent, useSubscriptionPlans } from '@/features/home/services/queries';
+import { useHomepageContent, usePlatformStats, useSubscriptionPlans } from '@/features/home/services/queries';
 import { isSectionEnabled, getSectionContent } from '@/features/home/services/home-service';
 import { HomeAdsSection } from '@/features/home/components/HomeAdsSection';
 import type { AdItem } from '@/features/home/types/advertisements';
@@ -41,6 +42,24 @@ const defaultStats = [
   { value: '—', label: 'Practice Questions', detail: 'Published question bank', icon: BookOpen, tone: 'text-teal-300 bg-teal-500/15' },
   { value: '—', label: 'Test Series Available', detail: 'Published series', icon: Trophy, tone: 'text-amber-300 bg-amber-500/15' },
 ];
+
+const defaultLandingFaqs = [
+  { id: 'mock-tests', question: 'What are Mock Ninja mock tests?', answer: 'JEE-style full-length, subject, chapter, and daily practice tests with timed exam flows, detailed solutions, and performance insights.' },
+  { id: 'free-tests', question: 'Can I start with free mock tests?', answer: 'Yes. Create an account to save attempts and continue tracking your progress. No credit card is required to start.' },
+  { id: 'ai-dpp', question: 'Can I generate practice with AI?', answer: 'Signed-in students can build a private AI DPP from chosen chapters within their plan quota. Those questions stay private until an admin publishes reviewed content.' },
+  { id: 'plans', question: 'What do paid plans include?', answer: 'Paid plans unlock the full mock catalogue, analytics, and a higher monthly AI DPP quota. Checkout uses Razorpay once the payment gateway is connected.' },
+];
+
+function formatStatValue(n: number): string {
+  return n.toLocaleString('en-IN');
+}
+
+function cmsStatsAreCustom(stats?: { value?: string }[]): boolean {
+  return Boolean(stats && stats.length > 0 && stats.some((s) => {
+    const value = (s.value || '').trim();
+    return value !== '' && value !== '—' && value !== '-';
+  }));
+}
 
 const iconMap: Record<string, typeof Monitor> = {
   Monitor, FileText, Award, BrainCircuit,
@@ -76,6 +95,7 @@ export function LandingPage() {
   const { session, profile } = useAuth();
   const portalTo = homePathForRole(profile?.role);
   const { data: homeContent } = useHomepageContent();
+  const { data: liveStats } = usePlatformStats();
 
   const { data: testimonials } = useQuery({
     queryKey: ['home-testimonials'],
@@ -111,19 +131,29 @@ export function LandingPage() {
     stats?: { label: string; value: string; detail: string; icon?: string; tone?: string }[];
   }>(homeContent, 'stats_strip');
 
-  const stats = statsContent?.stats && statsContent.stats.length > 0
-    ? statsContent.stats.map((s, i) => ({
+  const liveStatValues = liveStats
+    ? [
+        formatStatValue(liveStats.registered_students),
+        formatStatValue(liveStats.mock_attempts),
+        formatStatValue(liveStats.published_questions),
+        formatStatValue(liveStats.available_series),
+      ]
+    : null;
+  const stats = cmsStatsAreCustom(statsContent?.stats)
+    ? statsContent!.stats!.map((s, i) => ({
         ...s,
         icon: (s.icon && iconMap[s.icon]) || defaultStats[i]?.icon || Monitor,
         tone: (s.tone && toneMap[s.tone]) || defaultStats[i]?.tone || 'text-govt-300 bg-govt-500/15',
       }))
-    : defaultStats;
+    : defaultStats.map((s, i) => ({ ...s, value: liveStatValues?.[i] ?? s.value }));
   const { data: subPlans } = useSubscriptionPlans();
   const adsContent = getSectionContent<{ items?: AdItem[] }>(homeContent, 'advertisements');
   const subPlanData = (subPlans && subPlans.length > 0 ? subPlans : [
-    { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['3 free mock tests', 'Chapter practice', 'Daily practice problems', 'Basic score report'], is_active: true, sort_order: 0, mock_quota: null },
-    { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['Unlimited mock tests', 'Full-length + custom mocks', 'Mistake re-attempt', 'Performance analytics', 'Priority support'], is_active: true, sort_order: 1, mock_quota: null },
+    { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['Access to free mock tests', 'Chapter-wise practice', 'Basic performance tracking', '2 AI DPPs each month'], is_active: true, sort_order: 0, mock_quota: null },
+    { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['All mock tests included', 'Full performance analytics', 'Mastery belt tracking', 'Daily target mock', '15 AI DPPs each month'], is_active: true, sort_order: 1, mock_quota: null },
+    { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', '40 AI DPPs each month', 'Personalised study plan', 'Priority support', 'Early access to new features'], is_active: true, sort_order: 2, mock_quota: null },
   ]) as { id: string; name: string; slug: string; description: string; price_inr: number; billing_period: string; features_json: string[]; is_active: boolean; sort_order: number }[];
+  const landingFaqs = faqs && faqs.length > 0 ? faqs : defaultLandingFaqs;
   const popularSlug = 'pro';
 
   return (
@@ -672,7 +702,7 @@ export function LandingPage() {
             {subPlanData.map((plan) => {
               const isFree = plan.price_inr === 0;
               const isPopular = plan.slug === popularSlug;
-              const features = plan.features_json || [];
+              const features = displayPlanFeatures(plan.features_json);
               return (
                 <Card key={plan.id || plan.slug} className={cn('group relative flex flex-col transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-card-hover', isPopular && 'border-violet-300/50 ring-1 ring-violet-300/20')}>
                   {isPopular && <div className="absolute -top-3 left-1/2 -translate-x-1/2"><Badge variant="default" className="bg-gradient-to-r from-violet-500 to-vibe-500"><Sparkles className="h-3 w-3" /> Most Popular</Badge></div>}
@@ -688,7 +718,7 @@ export function LandingPage() {
                         </li>
                       ))}
                     </ul>
-                    <Link to={isPopular ? '/pricing' : '/signup'} className="mt-6 block">
+                    <Link to={isFree ? '/signup' : session ? '/subscription' : '/pricing'} className="mt-6 block">
                       <Button variant={isPopular ? 'primary' : 'outline'} fullWidth>
                         {isFree ? 'Start Free' : `Go ${plan.name}`}
                         <ChevronRight className="h-4 w-4" />
@@ -709,27 +739,29 @@ export function LandingPage() {
         <div className="container-app">
           <div className="mb-8 text-center">
             <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Study Material &amp; Learning Resources</h2>
-            <p className="mx-auto mt-2 max-w-xl text-navy-400">Chapter notes, formula sheets, and revision material.</p>
+            <p className="mx-auto mt-2 max-w-xl text-navy-400">Chapter notes, formula sheets, and revision material as they are published.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             {[
-              { icon: FileText, title: 'Chapter Notes', desc: 'Concise notes for every chapter.' },
-              { icon: Award, title: 'Formula Sheets', desc: 'Quick-reference formulas by subject.' },
-              { icon: BookOpen, title: 'Revision Material', desc: 'Worked examples and topic summaries.' },
+              { icon: FileText, title: 'Chapter Notes', desc: 'Concise notes for every chapter.', to: session ? '/revision-vault/notes' : '/login' },
+              { icon: Award, title: 'Formula Sheets', desc: 'Quick-reference formulas by subject.', to: session ? '/revision-vault/flashcards' : '/login' },
+              { icon: BookOpen, title: 'Revision Material', desc: 'Saved questions, mistakes, and vault tools.', to: '/revision-vault' },
             ].map((r) => {
               const Icon = r.icon;
               return (
-                <Card key={r.title} className="transition-shadow hover:shadow-card-hover">
-                  <CardContent className="flex items-center gap-3 p-5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-govt-500/15 text-govt-300">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-white">{r.title}</h3>
-                      <p className="text-sm text-navy-400">{r.desc}</p>
-                    </div>
-                  </CardContent>
-                </Card>
+                <Link key={r.title} to={r.to} className="block">
+                  <Card className="h-full transition-shadow hover:shadow-card-hover">
+                    <CardContent className="flex items-center gap-3 p-5">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-govt-500/15 text-govt-300">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-white">{r.title}</h3>
+                        <p className="text-sm text-navy-400">{r.desc}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
               );
             })}
           </div>
@@ -772,7 +804,7 @@ export function LandingPage() {
       )}
 
       {/* ============ FAQs ============ */}
-      {isSectionEnabled(homeContent, 'faqs') && faqs && faqs.length > 0 && (
+      {isSectionEnabled(homeContent, 'faqs') && landingFaqs.length > 0 && (
         <section className="landing-section py-16 sm:py-20">
           <div className="container-app">
             <div className="mb-8 text-center">
@@ -780,7 +812,7 @@ export function LandingPage() {
               <p className="mx-auto mt-2 max-w-xl text-navy-400">{t('faq.subtitle')}</p>
             </div>
             <div className="mx-auto max-w-2xl space-y-3">
-              {faqs.slice(0, 6).map((f) => (
+              {landingFaqs.slice(0, 6).map((f) => (
                 <details key={f.id} className="group rounded-lg border border-white/10 bg-white/5 p-4">
                   <summary className="flex cursor-pointer items-center justify-between font-medium text-white">
                     {f.question}

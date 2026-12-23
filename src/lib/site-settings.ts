@@ -17,7 +17,13 @@ export interface SiteSettings {
 
 const DEFAULT_ANNOUNCEMENT: AnnouncementBarSettings = { enabled: false, text: '', link_label: '', link_url: '', start_at: null, end_at: null };
 
-export const DEFAULT_SUPPORT_EMAIL = 'support@mockninja.com';
+export const DEFAULT_SUPPORT_EMAIL = 'support@mockninja.in';
+
+export function canonicalSupportEmail(email: string | null | undefined): string {
+  const value = (email || '').trim();
+  if (!value) return DEFAULT_SUPPORT_EMAIL;
+  return value.replace(/@mockninja\.com$/i, '@mockninja.in');
+}
 
 export function useSupportEmail() {
   return useQuery({
@@ -30,7 +36,7 @@ export function useSupportEmail() {
         .maybeSingle();
       if (error) throw error;
       const stored = (data?.value as { value?: unknown } | null)?.value;
-      return typeof stored === 'string' && stored.trim() ? stored.trim() : DEFAULT_SUPPORT_EMAIL;
+      return canonicalSupportEmail(typeof stored === 'string' ? stored : '');
     },
     staleTime: 300_000,
   });

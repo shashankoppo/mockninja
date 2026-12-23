@@ -2,6 +2,7 @@ import { Check, Crown, CreditCard, Lock, Sparkles, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { displayPlanFeatures } from '@/lib/plan-features';
 
 export interface Plan {
   id: string;
@@ -67,7 +68,7 @@ export function PlanCard({
   const accent = planAccents[plan.slug] || planAccents.free;
   const isFree = plan.price_inr === 0;
   const isPopular = plan.slug === 'pro';
-  const features = plan.features_json || [];
+  const features = displayPlanFeatures(plan.features_json);
 
   const badge = isCurrent ? 'Current plan' : isLocked ? 'Locked' : isPopular ? 'Most popular' : null;
   const badgeClass = isCurrent

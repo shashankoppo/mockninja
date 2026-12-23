@@ -127,8 +127,13 @@ export function PreviousYearPapersPage() {
         ) : filteredPapers.length === 0 ? (
           <div className="py-16 text-center">
             <Search className="mx-auto mb-3 h-12 w-12 text-navy-300" />
-            <p className="text-navy-400">No papers match these filters yet.</p>
-            <p className="mt-1 text-sm text-navy-400">Try another year or choose all subjects.</p>
+            <p className="text-navy-400">{(papers ?? []).length === 0 ? 'Previous-year papers will appear here as they are published.' : 'No papers match these filters yet.'}</p>
+            <p className="mt-1 text-sm text-navy-400">{(papers ?? []).length === 0 ? 'Meanwhile you can practise with the published mock tests.' : 'Try another year or choose all subjects.'}</p>
+            {(papers ?? []).length === 0 && (
+              <Link to="/mock-tests" className="mt-4 inline-block">
+                <Button variant="outline">Browse mock tests</Button>
+              </Link>
+            )}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

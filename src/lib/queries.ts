@@ -140,6 +140,12 @@ export function useMockTestSections(id: string | undefined) {
     queryKey: ['mock-test-sections', id],
     queryFn: async () => {
       if (!id) throw new Error('No id');
+      const rpc = await supabase.rpc('public_mock_question_types', { p_mock_id: id }).maybeSingle();
+      if (!rpc.error && rpc.data) {
+        const row = rpc.data as { mcq: number; numerical: number; total: number };
+        return { mcq: row.mcq ?? 0, numerical: row.numerical ?? 0, total: row.total ?? 0 };
+      }
+
       const { data, error } = await supabase
         .from('mock_test_questions')
         .select('question_id, section')

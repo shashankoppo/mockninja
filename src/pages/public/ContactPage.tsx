@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from '@/lib/toast';
 import { supabase } from '@/lib/supabase';
 import { usePublicSettings } from '@/lib/queries';
+import { DEFAULT_SUPPORT_EMAIL, canonicalSupportEmail, useSupportEmail } from '@/lib/site-settings';
 
 export function ContactPage() {
   const { t } = useTranslation();
@@ -16,9 +17,10 @@ export function ContactPage() {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const { data: settings } = usePublicSettings();
+  const { data: storedSupportEmail = DEFAULT_SUPPORT_EMAIL } = useSupportEmail();
 
   const desks = settings?.contact_desks ?? [];
-  const supportEmail = settings?.support_email || desks.find((d) => d.email)?.email || '';
+  const supportEmail = canonicalSupportEmail(settings?.support_email || desks.find((d) => d.email)?.email || storedSupportEmail);
   const whatsappNumber = desks.find((d) => d.whatsapp)?.whatsapp || '';
   const responseTime = desks.find((d) => d.response_time)?.response_time || '';
 

@@ -22,7 +22,7 @@ export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: st
         <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Popular Mock Tests</h2>
         <p className="mt-2 text-navy-400">Most attempted full-length and subject tests — pick one and start in seconds.</p>
       </div>
-      <Link to="/mocks" className="hidden shrink-0 sm:block">
+      <Link to="/mock-tests" className="hidden shrink-0 sm:block">
         <Button variant="ghost" className="text-govt-300 hover:text-govt-200">
           View all tests
           <ChevronRight className="h-4 w-4" />
@@ -80,7 +80,7 @@ export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: st
       )}
 
       <div className="mt-8 text-center sm:hidden">
-        <Link to="/mocks">
+        <Link to="/mock-tests">
           <Button variant="outline">View all tests <ChevronRight className="h-4 w-4" /></Button>
         </Link>
       </div>

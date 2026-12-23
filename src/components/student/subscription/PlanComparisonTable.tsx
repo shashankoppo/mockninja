@@ -1,6 +1,7 @@
 import { Check, X } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Plan } from './PlanCard';
+import { displayPlanFeatures } from '@/lib/plan-features';
 
 const periodShort: Record<string, string> = {
   MONTHLY: 'mo',
@@ -14,7 +15,7 @@ interface PlanComparisonTableProps {
 }
 
 export function PlanComparisonTable({ plans, currentPlanId }: PlanComparisonTableProps) {
-  const allFeatures = [...new Set(plans.flatMap((p) => p.features_json || []))];
+  const allFeatures = [...new Set(plans.flatMap((p) => displayPlanFeatures(p.features_json)))];
   if (plans.length === 0) return null;
 
   return (
@@ -69,7 +70,7 @@ export function PlanComparisonTable({ plans, currentPlanId }: PlanComparisonTabl
               <tr key={feat} className="border-b border-white/5 last:border-0">
                 <th scope="row" className="px-6 py-3.5 text-left font-normal text-navy-200">{feat}</th>
                 {plans.map((p) => {
-                  const has = (p.features_json || []).includes(feat);
+                  const has = displayPlanFeatures(p.features_json).includes(feat);
                   return (
                     <td key={p.id} className="px-4 py-3.5 text-center">
                       {has ? (

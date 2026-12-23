@@ -93,7 +93,7 @@ export default {
   'home.heroVisualAlt': 'Preview of the NTA-style exam interface',
 
   'landing.heroTitle': 'Focused Practice. Real Progress. Your JEE, Your Way.',
-  'landing.heroSubtitle': 'High-quality mock tests, chapter-wise practice, PYQs, DPP and AI-powered doubt support — everything you need to improve and perform better in JEE Main.',
+  'landing.heroSubtitle': 'High-quality mock tests, chapter-wise practice, previous-year papers, DPP, and private AI practice sets — everything you need to improve and perform better in JEE Main.',
   'landing.cta': 'Start practising',
   'landing.heroBadge': 'JEE Main focused platform',
   'landing.heroPrimary': 'Start Free Mock Test',

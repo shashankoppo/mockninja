@@ -30,6 +30,15 @@ Deno.serve(async (req: Request) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    if (req.method === "GET") {
+      const razorpay = await loadRazorpay(adminClient);
+      return new Response(JSON.stringify({
+        configured: Boolean(razorpay.keyId && razorpay.keySecret),
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(JSON.stringify({ error: "Missing auth header" }), {

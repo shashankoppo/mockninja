@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useSubscriptionPlans } from '@/features/home/services/queries';
 import { useAuth } from '@/lib/auth';
+import { displayPlanFeatures } from '@/lib/plan-features';
 
 interface SubPlan {
   id: string;
@@ -58,7 +59,7 @@ export function PricingPage() {
           {activePlans.map((plan) => {
             const isFree = plan.price_inr === 0;
             const isPopular = plan.slug === popularSlug;
-            const features = plan.features_json || [];
+            const features = displayPlanFeatures(plan.features_json);
             return (
               <Card
                 key={plan.id || plan.slug}
