@@ -35,7 +35,7 @@ export interface AdminNavGroup {
 export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     id: 'overview',
-    label: 'Start here',
+    label: 'Home',
     items: [
       {
         to: '/admin',
@@ -59,11 +59,11 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   },
   {
     id: 'create',
-    label: 'Create and review',
+    label: 'Content',
     items: [
       {
         to: '/admin/ai',
-        label: 'AI Question Studio',
+        label: 'AI studio',
         hint: 'Generate drafts with LiteLLM, then review before students see them.',
         guide: 'Studio only creates drafts. Nothing reaches students until a human reviews the questions and publishes the test.',
         steps: [
@@ -98,7 +98,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       },
       {
         to: '/admin/questions/import',
-        label: 'Import questions',
+        label: 'Import',
         hint: 'Upload CSV or JSON, preview, then confirm.',
         guide: 'Import is for bulk loading. Preview first. Imported questions still need review before they go live.',
         steps: [
@@ -138,15 +138,43 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: ClipboardCheck,
         keywords: ['flags', 'errors', 'reports'],
       },
+      {
+        to: '/admin/content',
+        label: 'Chapter notes',
+        hint: 'Write chapter notes for the revision vault.',
+        guide: 'Draft notes stay hidden. Publish a note only after the explanation is complete.',
+        steps: [
+          'Create or edit a chapter note.',
+          'Check the chapter and the wording.',
+          'Publish it for paid students.',
+        ],
+        next: [{ label: 'Formula cards', to: '/admin/resources' }],
+        icon: FolderOpen,
+        keywords: ['notes', 'revision', 'chapters', 'cms'],
+      },
+      {
+        to: '/admin/resources',
+        label: 'Formula cards',
+        hint: 'Create formula flashcards for revision.',
+        guide: 'Draft cards stay hidden. Publish a card only after the front and back are correct.',
+        steps: [
+          'Create or edit a flashcard.',
+          'Pick the subject and chapter.',
+          'Publish it for paid students.',
+        ],
+        next: [{ label: 'Chapter notes', to: '/admin/content' }],
+        icon: FolderOpen,
+        keywords: ['flashcards', 'formula', 'revision', 'materials'],
+      },
     ],
   },
   {
     id: 'tests',
-    label: 'Tests and papers',
+    label: 'Tests',
     items: [
       {
         to: '/admin/mocks',
-        label: 'Mock builder',
+        label: 'Mocks',
         hint: 'Build tests, attach questions, and publish.',
         guide: 'A mock is visible to students only after it is published and its questions are published with a known licence.',
         steps: [
@@ -206,7 +234,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   },
   {
     id: 'students',
-    label: 'Students and support',
+    label: 'Customers',
     items: [
       {
         to: '/admin/attempts',
@@ -306,34 +334,6 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         keywords: ['homepage', 'landing', 'hero'],
       },
       {
-        to: '/admin/content',
-        label: 'Content',
-        hint: 'Write chapter notes for the revision vault.',
-        guide: 'Draft notes stay hidden. Publish a note only after the explanation is complete.',
-        steps: [
-          'Create or edit a chapter note.',
-          'Check the chapter and the wording.',
-          'Publish it for paid students.',
-        ],
-        next: [{ label: 'Formula cards', to: '/admin/resources' }],
-        icon: FolderOpen,
-        keywords: ['notes', 'revision', 'chapters', 'cms'],
-      },
-      {
-        to: '/admin/resources',
-        label: 'Resources',
-        hint: 'Create formula flashcards for revision.',
-        guide: 'Draft cards stay hidden. Publish a card only after the front and back are correct.',
-        steps: [
-          'Create or edit a flashcard.',
-          'Pick the subject and chapter.',
-          'Publish it for paid students.',
-        ],
-        next: [{ label: 'Chapter notes', to: '/admin/content' }],
-        icon: FolderOpen,
-        keywords: ['flashcards', 'formula', 'revision', 'materials'],
-      },
-      {
         to: '/admin/announcement',
         label: 'Announcement bar',
         hint: 'The banner at the top of the site.',
@@ -374,7 +374,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   },
   {
     id: 'billing',
-    label: 'Billing',
+    label: 'Revenue',
     items: [
       {
         to: '/admin/billing',
@@ -460,7 +460,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   },
   {
     id: 'safety',
-    label: 'Exam safety',
+    label: 'Safety',
     items: [
       {
         to: '/admin/exam-settings',
@@ -558,6 +558,12 @@ export function matchAdminNavItem(pathname: string): AdminNavItem | undefined {
 
 export function isAdminNavActive(pathname: string, item: AdminNavItem): boolean {
   return matchAdminNavItem(pathname)?.to === item.to;
+}
+
+export function matchAdminNavGroup(pathname: string): AdminNavGroup | undefined {
+  const item = matchAdminNavItem(pathname);
+  if (!item) return undefined;
+  return ADMIN_NAV_GROUPS.find((group) => group.items.some((entry) => entry.to === item.to));
 }
 
 export function filterAdminNavGroups(query: string): AdminNavGroup[] {

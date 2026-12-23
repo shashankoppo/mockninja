@@ -760,3 +760,56 @@ html[data-theme='dark'] .student-portal :is(.bg-white, .bg-emerald-50, .bg-red-5
   .bg-white\/80 { background-color: rgb(255 255 255 / .82) !important; }
   .bg-white\/90 { background-color: rgb(255 255 255 / .9) !important; }
 }
+
+/* Admin console stays a dark product surface in every theme. */
+.admin-console,
+html[data-theme='light'] .admin-console,
+html[data-theme='dark'] .admin-console {
+  background-color: #09090b !important;
+  background-image: none !important;
+  color: #fafafa !important;
+}
+.admin-console h1,
+.admin-console .text-navy-900,
+.admin-console .text-navy-800,
+.admin-console .text-navy-700,
+html[data-theme='light'] .admin-console h1,
+html[data-theme='light'] .admin-console .text-navy-900,
+html[data-theme='light'] .admin-console .text-navy-800,
+html[data-theme='light'] .admin-console .text-navy-700 {
+  color: #fafafa !important;
+}
+.admin-console .text-navy-600,
+.admin-console .text-navy-500,
+.admin-console .text-navy-400,
+html[data-theme='light'] .admin-console .text-navy-600,
+html[data-theme='light'] .admin-console .text-navy-500,
+html[data-theme='light'] .admin-console .text-navy-400 {
+  color: #a1a1aa !important;
+}
+.admin-console .bg-white,
+.admin-console .bg-navy-50,
+.admin-console .bg-navy-100,
+html[data-theme='light'] .admin-console .bg-white,
+html[data-theme='light'] .admin-console .bg-navy-50,
+html[data-theme='light'] .admin-console .bg-navy-100 {
+  background-color: rgb(255 255 255 / 0.04) !important;
+}
+.admin-console input,
+.admin-console textarea,
+.admin-console select,
+html[data-theme='light'] .admin-console input,
+html[data-theme='light'] .admin-console textarea,
+html[data-theme='light'] .admin-console select {
+  border-color: rgb(255 255 255 / 0.12) !important;
+  background-color: #111113 !important;
+  color: #fafafa !important;
+}
+.admin-console select option { background: #111113 !important; color: #fafafa !important; }
+.admin-console .border-navy-200,
+.admin-console .border-navy-300,
+html[data-theme='light'] .admin-console .border-navy-200,
+html[data-theme='light'] .admin-console .border-navy-300 {
+  border-color: rgb(255 255 255 / 0.12) !important;
+}
+.admin-console main { animation: none; }
