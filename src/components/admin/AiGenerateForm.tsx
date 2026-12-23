@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import { DEFAULT_AI_POLICY, coerceAiPolicyQuery, type AiDifficulty, type AiKind, type AiType } from '@/lib/ai-generation-policy';
 import { useAiGenerationPolicy } from '@/lib/use-ai-generation-policy';
-import { useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
+import { isLegacyGeminiModelId, useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
 
 interface ChapterOption {
   id: number;
@@ -77,7 +77,7 @@ export function AiGenerateForm() {
   const kinds = KINDS.filter((item) => (policy.enabled_kinds ?? []).includes(item.value));
   const maxChapters = mode === 'questions' || kind === 'Chapter Test' ? 1 : (policy.admin_max_chapters ?? 4);
   const maxCount = mode === 'questions' ? (policy.admin_questions_only_max ?? 10) : (policy.admin_max_questions ?? 15);
-  const ready = Boolean(runtime?.ready_provider);
+  const ready = Boolean(runtime?.ready_provider && runtime.ready_model && !isLegacyGeminiModelId(runtime.ready_model));
   const studioOn = Boolean(policy?.admin_studio_enabled);
 
   useEffect(() => {
@@ -215,14 +215,19 @@ export function AiGenerateForm() {
             Could not check LiteLLM from this page. You can still try Generate. If it fails, open Provider.
           </p>
         )}
-        {runtime && !ready && (
+        {runtime && !runtime.ready_provider && (
           <p className="rounded-xl border border-red-400/20 bg-red-500/10 px-3 py-2 text-sm text-red-100">
             LiteLLM is not ready on the server. Set LITELLM_BASE_URL in Coolify, then redeploy. Secrets are not entered on this page.
           </p>
         )}
         {ready && (
           <p className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
-            Ready with {runtime?.ready_provider} · {runtime?.ready_model}. Students never see a draft until you review it.
+            Ready with LiteLLM · {runtime?.ready_model}. Students never see a draft until you review it.
+          </p>
+        )}
+        {runtime?.ready_provider && runtime.ready_model && isLegacyGeminiModelId(runtime.ready_model) && (
+          <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+            The saved model is still a leftover Gemini id. Open Provider, choose a LiteLLM model, and save before generating.
           </p>
         )}
 

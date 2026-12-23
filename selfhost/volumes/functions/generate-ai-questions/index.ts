@@ -1,10 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   callProvider,
+  chooseLiteLlmModel,
   configuredProviders,
   costPaise,
   DEFAULT_MODELS,
-  listLiteLlmModels,
+  isLegacyGeminiModelId,
+  listLiteLlmModelsDetailed,
   missingProviderMessage,
   PROVIDER_NAMES,
   providerKeyName,
@@ -120,8 +122,8 @@ function parseSettings(value: unknown): ProviderSettings | null {
   return {
     provider: provider as ProviderName,
     model: v.model.trim(),
-    input_paise_per_million: inPrice,
-    output_paise_per_million: outPrice,
+    input_paise_per_million: Math.round(inPrice),
+    output_paise_per_million: Math.round(outPrice),
   };
 }
 
@@ -214,16 +216,29 @@ Deno.serve(async (req: Request) => {
         .eq("key", "AI_PROVIDER_SETTINGS")
         .maybeSingle();
       const selected = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
+      const listed = await listLiteLlmModelsDetailed();
       const ready = resolveReadySettings(selected);
-      const availableModels = await listLiteLlmModels();
+      const resolvedModel = ready ? chooseLiteLlmModel(ready.model, listed.models) : null;
+      if (ready && resolvedModel && (selected.provider !== "litellm" || selected.model !== resolvedModel || isLegacyGeminiModelId(selected.model))) {
+        await admin.from("platform_settings").upsert({
+          key: "AI_PROVIDER_SETTINGS",
+          value: {
+            ...selected,
+            provider: "litellm",
+            model: resolvedModel,
+          },
+          updated_at: new Date().toISOString(),
+        });
+      }
       return json({
-        selected_provider: selected.provider,
-        selected_model: selected.model,
+        selected_provider: "litellm",
+        selected_model: resolvedModel ?? selected.model,
         configured: configuredProviders(),
         ready_provider: ready?.provider ?? null,
-        ready_model: ready?.model ?? null,
-        available_models: availableModels,
-        recommended_model: recommendLiteLlmModel(availableModels, ready?.model ?? selected.model),
+        ready_model: resolvedModel,
+        available_models: listed.models,
+        recommended_model: recommendLiteLlmModel(listed.models, resolvedModel ?? selected.model),
+        models_error: listed.error,
       });
     }
 
@@ -307,10 +322,15 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (settingError) throw settingError;
     const selectedSettings = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
-    const settings = resolveReadySettings(selectedSettings);
-    if (!settings) {
+    const readySettings = resolveReadySettings(selectedSettings);
+    if (!readySettings) {
       return json({ error: missingProviderMessage(selectedSettings.provider) }, 503);
     }
+    const listed = await listLiteLlmModelsDetailed();
+    const settings = {
+      ...readySettings,
+      model: chooseLiteLlmModel(readySettings.model, listed.models),
+    };
 
     const staleBefore = new Date(Date.now() - 3 * 60 * 1000).toISOString();
     await admin

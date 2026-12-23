@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
-import { recommendGatewayModel, useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
+import { isLegacyGeminiModelId, recommendGatewayModel, useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
 
 type ProviderName = 'gemini' | 'openai' | 'litellm';
 
@@ -27,13 +27,20 @@ const DEFAULTS: ProviderSettings = {
 const fieldClass =
   'w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white focus:border-govt-500 focus:outline-none';
 
+function asWholePaise(value: unknown, fallback: number): number {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return fallback;
+  return Math.round(amount);
+}
+
 function parseSettings(value: unknown): ProviderSettings {
   const v = (value ?? {}) as Partial<ProviderSettings>;
+  const savedModel = typeof v.model === 'string' && v.model.trim() ? v.model.trim() : DEFAULTS.model;
   return {
-    provider: v.provider === 'openai' || v.provider === 'gemini' ? v.provider : 'litellm',
-    model: typeof v.model === 'string' && v.model.trim() ? v.model : DEFAULTS.model,
-    input_paise_per_million: Number.isFinite(v.input_paise_per_million) ? Number(v.input_paise_per_million) : DEFAULTS.input_paise_per_million,
-    output_paise_per_million: Number.isFinite(v.output_paise_per_million) ? Number(v.output_paise_per_million) : DEFAULTS.output_paise_per_million,
+    provider: 'litellm',
+    model: isLegacyGeminiModelId(savedModel) ? DEFAULTS.model : savedModel,
+    input_paise_per_million: asWholePaise(v.input_paise_per_million, DEFAULTS.input_paise_per_million),
+    output_paise_per_million: asWholePaise(v.output_paise_per_million, DEFAULTS.output_paise_per_million),
   };
 }
 
@@ -59,8 +66,12 @@ export function AiProviderSettingsCard() {
   });
 
   useEffect(() => {
-    if (saved) setForm({ ...saved, provider: 'litellm' });
-  }, [saved]);
+    if (!saved) return;
+    const nextModel = runtime?.ready_model && !isLegacyGeminiModelId(runtime.ready_model)
+      ? runtime.ready_model
+      : saved.model;
+    setForm({ ...saved, provider: 'litellm', model: nextModel });
+  }, [saved, runtime?.ready_model]);
 
   const models = useMemo(() => runtime?.available_models ?? [], [runtime?.available_models]);
   const recommended = runtime?.recommended_model || recommendGatewayModel(models, form.model);
@@ -81,16 +92,25 @@ export function AiProviderSettingsCard() {
       setError('Choose or type a model id from your LiteLLM gateway.');
       return;
     }
-    if (!Number.isInteger(form.input_paise_per_million) || !Number.isInteger(form.output_paise_per_million)
-      || form.input_paise_per_million < 0 || form.output_paise_per_million < 0) {
+    const inputPrice = asWholePaise(form.input_paise_per_million, -1);
+    const outputPrice = asWholePaise(form.output_paise_per_million, -1);
+    if (inputPrice < 0 || outputPrice < 0) {
       setError('Prices must be whole numbers of paise, zero or more.');
+      return;
+    }
+    if (isLegacyGeminiModelId(model)) {
+      setError('That is a leftover Gemini model id. Choose a LiteLLM gateway model such as gpt-4o-mini.');
       return;
     }
     setSaving(true);
     setError(null);
     const { error: saveError } = await supabase
       .from('platform_settings')
-      .upsert({ key: 'AI_PROVIDER_SETTINGS', value: { ...form, provider: 'litellm', model }, updated_at: new Date().toISOString() });
+      .upsert({
+        key: 'AI_PROVIDER_SETTINGS',
+        value: { ...form, provider: 'litellm', model, input_paise_per_million: inputPrice, output_paise_per_million: outputPrice },
+        updated_at: new Date().toISOString(),
+      });
     setSaving(false);
     if (saveError) {
       setError('Settings could not be saved. Try again.');
@@ -114,9 +134,13 @@ export function AiProviderSettingsCard() {
           {' '}<code className="rounded bg-white/10 px-1">LITELLM_BASE_URL</code> and, if the proxy asks for it,
           {' '}<code className="rounded bg-white/10 px-1">LITELLM_API_KEY</code> in Coolify.
         </p>
-        {runtime?.ready_provider ? (
+        {runtime?.ready_provider && runtime.ready_model && !isLegacyGeminiModelId(runtime.ready_model) ? (
           <p className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
-            Server is ready with {runtime.ready_provider} · {runtime.ready_model}.
+            Server is ready with LiteLLM · {runtime.ready_model}.
+          </p>
+        ) : runtime?.ready_provider ? (
+          <p className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+            LiteLLM is configured, but the saved model is still a leftover Gemini id. Choose a gateway model below and save.
           </p>
         ) : runtime ? (
           <p className="rounded-xl border border-red-400/20 bg-red-500/10 px-3 py-2 text-sm text-red-100">
@@ -161,7 +185,9 @@ export function AiProviderSettingsCard() {
                 <span className="block text-xs text-navy-400">
                   {sortedModels.length > 0
                     ? `${sortedModels.length} model${sortedModels.length === 1 ? '' : 's'} reported by the gateway.`
-                    : 'The gateway model list is not available yet. Type the exact LiteLLM model id.'}
+                    : runtime?.models_error
+                      ? `Gateway model list could not be loaded: ${runtime.models_error}. Type the exact LiteLLM model id.`
+                      : 'The gateway model list is not available yet. Type the exact LiteLLM model id, for example gpt-4o-mini.'}
                 </span>
               </label>
               <label className="space-y-1 text-sm text-navy-200">

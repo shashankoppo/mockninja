@@ -15,7 +15,7 @@ function parseProvider(value: unknown): { provider: ProviderName; model: string 
   const provider = v.provider === 'openai' || v.provider === 'gemini' ? v.provider : 'litellm';
   return {
     provider,
-    model: typeof v.model === 'string' && v.model.trim() ? v.model : 'gpt-4o-mini',
+    model: typeof v.model === 'string' && v.model.trim() && !v.model.trim().toLowerCase().startsWith('gemini') ? v.model : 'gpt-4o-mini',
   };
 }
 
@@ -83,7 +83,7 @@ export function AiOpsStatusCard() {
       label: runtimeError
         ? 'Could not check whether LiteLLM is ready on the server'
         : runtime?.ready_provider
-          ? `Server can generate with ${runtime.ready_provider} · ${runtime.ready_model}`
+          ? `Server can generate with LiteLLM · ${runtime.ready_model}`
           : runtime
             ? 'LiteLLM is not configured on the server'
             : 'Checking whether LiteLLM is ready',

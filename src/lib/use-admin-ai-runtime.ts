@@ -9,6 +9,12 @@ export interface AdminAiRuntime {
   ready_model: string | null;
   available_models?: string[];
   recommended_model?: string | null;
+  models_error?: string | null;
+}
+
+export function isLegacyGeminiModelId(model: string): boolean {
+  const value = model.trim().toLowerCase();
+  return value.startsWith('gemini-') || value.startsWith('gemini/') || value.startsWith('models/gemini');
 }
 
 export const ADMIN_AI_RUNTIME_KEY = ['admin-ai-runtime'] as const;
@@ -37,16 +43,23 @@ export function useAdminAiRuntime() {
 export function rankGatewayModel(id: string): number {
   const value = id.toLowerCase();
   if (/(embed|whisper|tts|transcri|moderation|rerank|dall-e|image|audio|realtime)/.test(value)) return -100;
-  if (/(opus|gpt-5|o3-pro|o1-pro)/.test(value)) return 100;
-  if (/(gpt-4\.1(?!-mini)|sonnet-4|claude-4|gemini-2\.5-pro|gemini-3.*pro)/.test(value)) return 90;
-  if (/(gpt-4o(?!-mini)|sonnet|gemini-2\.0-pro)/.test(value)) return 80;
-  if (/(gpt-4\.1-mini|o4-mini|o3-mini|gemini-2\.5-flash)/.test(value)) return 60;
-  if (/(gpt-4o-mini|haiku|flash-lite|mini|flash)/.test(value)) return 40;
-  return 20;
+  let score = 20;
+  if (/(opus|gpt-5|o3-pro|o1-pro)/.test(value)) score = 100;
+  else if (/(gpt-4\.1(?!-mini)|sonnet-4|claude-4)/.test(value)) score = 90;
+  else if (/(gpt-4o(?!-mini)|sonnet)/.test(value)) score = 80;
+  else if (/(gpt-4\.1-mini|o4-mini|o3-mini)/.test(value)) score = 60;
+  else if (/(gpt-4o-mini|haiku|mini)/.test(value)) score = 40;
+  if (isLegacyGeminiModelId(value) || value.includes('gemini')) score -= 50;
+  return score;
 }
 
 export function recommendGatewayModel(models: string[], current?: string): string | null {
   const usable = models.filter((id) => rankGatewayModel(id) >= 0);
-  if (usable.length === 0) return current?.trim() || null;
-  return [...usable].sort((a, b) => rankGatewayModel(b) - rankGatewayModel(a) || a.localeCompare(b))[0] ?? null;
+  const preferred = usable.filter((id) => !isLegacyGeminiModelId(id) && !id.toLowerCase().includes('gemini'));
+  const pool = preferred.length > 0 ? preferred : usable;
+  if (pool.length === 0) {
+    const fallback = current?.trim();
+    return fallback && !isLegacyGeminiModelId(fallback) ? fallback : 'gpt-4o-mini';
+  }
+  return [...pool].sort((a, b) => rankGatewayModel(b) - rankGatewayModel(a) || a.localeCompare(b))[0] ?? null;
 }
