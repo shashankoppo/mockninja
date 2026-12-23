@@ -67,7 +67,7 @@ export function AdminTestSeriesPage() {
         title: title.trim(),
         description: description.trim() || null,
         category,
-        status: 'PUBLISHED',
+        status: 'DRAFT',
         sort_order: seriesList.length,
       })
       .select('id')
@@ -78,18 +78,33 @@ export function AdminTestSeriesPage() {
       toast.error(error.message);
       return;
     }
-    toast.success('Test series created');
+    toast.success('Draft series created. Add published mocks, then publish.');
     setTitle('');
     setDescription('');
     setCategory('full syllabus');
     setShowCreate(false);
     queryClient.invalidateQueries({ queryKey: ['admin-test-series'] });
     queryClient.invalidateQueries({ queryKey: ['test-series-list'] });
-    if (data) setManagingSeries({ id: data.id, title: title.trim(), description: description.trim() || null, category, status: 'PUBLISHED', sort_order: seriesList.length });
+    if (data) setManagingSeries({ id: data.id, title: title.trim(), description: description.trim() || null, category, status: 'DRAFT', sort_order: seriesList.length });
   };
 
   const handleToggleStatus = async (s: SeriesRow) => {
     const newStatus = s.status === 'PUBLISHED' ? 'ARCHIVED' : 'PUBLISHED';
+    if (newStatus === 'PUBLISHED') {
+      const { count, error: countError } = await supabase
+        .from('test_series_mocks')
+        .select('*', { count: 'exact', head: true })
+        .eq('test_series_id', s.id);
+      if (countError) {
+        toast.error(countError.message);
+        return;
+      }
+      if (!count) {
+        toast.error('Add at least one published mock before publishing this series.');
+        setManagingSeries(s);
+        return;
+      }
+    }
     const { error } = await supabase.from('test_series').update({ status: newStatus }).eq('id', s.id);
     if (error) {
       toast.error(error.message);
@@ -117,7 +132,7 @@ export function AdminTestSeriesPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Create test series</CardTitle>
-              <CardDescription>Fill in the details below. The series will be published immediately.</CardDescription>
+              <CardDescription>The series starts as a draft. Add published mocks, then publish it.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <label className="block space-y-1.5 text-sm font-medium text-navy-300">
@@ -136,7 +151,7 @@ export function AdminTestSeriesPage() {
               </label>
               <div className="flex justify-end gap-2">
                 <Button variant="outline" size="sm" onClick={() => setShowCreate(false)}>Cancel</Button>
-                <Button variant="primary" size="sm" onClick={handleCreate} disabled={saving}>{saving ? 'Creating...' : 'Create series'}</Button>
+                <Button variant="primary" size="sm" onClick={handleCreate} disabled={saving}>{saving ? 'Creating...' : 'Create draft series'}</Button>
               </div>
             </CardContent>
           </Card>
