@@ -14,6 +14,33 @@
 - No existing data is modified.
 */
 
+CREATE TABLE IF NOT EXISTS public.revision_notes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  chapter_id int NOT NULL REFERENCES public.chapters(id) ON DELETE CASCADE,
+  title text NOT NULL,
+  body text NOT NULL,
+  ordinal int NOT NULL DEFAULT 0,
+  is_published boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.formula_cards (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id int NOT NULL REFERENCES public.subjects(id) ON DELETE CASCADE,
+  chapter_id int REFERENCES public.chapters(id) ON DELETE SET NULL,
+  front text NOT NULL,
+  back text NOT NULL,
+  hint text,
+  ordinal int NOT NULL DEFAULT 0,
+  is_published boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.revision_notes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.formula_cards ENABLE ROW LEVEL SECURITY;
+
 CREATE OR REPLACE FUNCTION public.has_active_paid_plan(p_user uuid)
 RETURNS boolean
 LANGUAGE sql

@@ -39,7 +39,7 @@ export function HomepageAdsTab() {
     const { error } = await supabase
       .from('homepage_content')
       .upsert(
-        { section_key: 'advertisements', content_json: { enabled: data?.enabled !== false, items: nextItems } },
+        { section_key: 'advertisements', content_json: { enabled: data?.enabled !== false, items: nextItems }, status: 'PUBLISHED' },
         { onConflict: 'section_key' },
       );
     if (error) throw error;

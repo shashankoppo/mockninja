@@ -61,7 +61,7 @@ export function AdminHomepagePage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">Homepage Manager</h1>
-          <p className="text-sm text-navy-500">Control which sections appear on the home page, edit content, manage testimonials, FAQs, and featured tests.</p>
+          <p className="text-sm text-navy-500">Saved homepage sections, FAQs, and testimonials go live on the public site immediately.</p>
         </div>
 
         {/* Tab bar */}
@@ -122,7 +122,7 @@ function SectionsTab() {
 
     const { error } = await supabase
       .from('homepage_content')
-      .upsert({ section_key: key, content_json: newContent }, { onConflict: 'section_key' });
+      .upsert({ section_key: key, content_json: newContent, status: 'PUBLISHED' }, { onConflict: 'section_key' });
 
     setToggling(null);
     if (error) {
@@ -216,11 +216,11 @@ function HeroTab() {
     setSaving(true);
     const [heroRes, statsRes] = await Promise.all([
       supabase.from('homepage_content').upsert(
-        { section_key: 'hero', content_json: hero },
+        { section_key: 'hero', content_json: hero, status: 'PUBLISHED' },
         { onConflict: 'section_key' },
       ),
       supabase.from('homepage_content').upsert(
-        { section_key: 'stats_strip', content_json: stats },
+        { section_key: 'stats_strip', content_json: stats, status: 'PUBLISHED' },
         { onConflict: 'section_key' },
       ),
     ]);
@@ -351,6 +351,8 @@ function TestimonialsTab() {
       quote: editing.quote,
       belt: editing.belt || null,
       verified: editing.verified ?? false,
+      consent_confirmed: true,
+      status: 'PUBLISHED',
       sort_order: editing.sort_order ?? 0,
     };
 
@@ -505,6 +507,7 @@ function FaqsTab() {
     const payload = {
       question: editing.question,
       answer: editing.answer,
+      status: 'PUBLISHED',
       sort_order: editing.sort_order ?? 0,
     };
 

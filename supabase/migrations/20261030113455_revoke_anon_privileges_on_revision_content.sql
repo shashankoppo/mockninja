@@ -9,5 +9,12 @@
 - Authenticated users keep their existing privileges; access for paid plans and staff is governed by the row policies.
 */
 
-REVOKE ALL ON public.revision_notes FROM anon;
-REVOKE ALL ON public.formula_cards FROM anon;
+DO $$
+BEGIN
+  IF to_regclass('public.revision_notes') IS NOT NULL THEN
+    REVOKE ALL ON public.revision_notes FROM anon;
+  END IF;
+  IF to_regclass('public.formula_cards') IS NOT NULL THEN
+    REVOKE ALL ON public.formula_cards FROM anon;
+  END IF;
+END $$;

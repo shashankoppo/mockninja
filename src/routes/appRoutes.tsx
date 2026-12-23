@@ -79,8 +79,8 @@ const AdminRankingsPage = lazy(() => import('@/pages/admin/AdminPages').then((m)
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminUsersPage })));
 const AdminDeletionRequestsPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminDeletionRequestsPage })));
 const AdminBillingPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminBillingPage })));
-const AdminResourcesPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminResourcesPage })));
-const AdminContentPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminContentPage })));
+const AdminResourcesPage = lazy(() => import('@/pages/admin/AdminFormulaCardsPage').then((m) => ({ default: m.AdminFormulaCardsPage })));
+const AdminContentPage = lazy(() => import('@/pages/admin/AdminRevisionNotesPage').then((m) => ({ default: m.AdminRevisionNotesPage })));
 const AdminSupportPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminSupportPage })));
 const AdminSettingsPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminSettingsPage })));
 const AdminSiteSettingsPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminSiteSettingsPage })));

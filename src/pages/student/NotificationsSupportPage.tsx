@@ -22,6 +22,8 @@ interface SupportInquiry {
   created_at: string;
   updated_at: string;
   resolved_at: string | null;
+  public_reply: string | null;
+  replied_at: string | null;
 }
 
 interface NotificationLog {
@@ -58,7 +60,7 @@ export function NotificationsSupportPage() {
       if (!user) return [];
       const { data, error } = await supabase
         .from('support_inquiries')
-        .select('id, subject, status, message, created_at, updated_at, resolved_at')
+        .select('id, subject, status, message, created_at, updated_at, resolved_at, public_reply, replied_at')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
@@ -235,6 +237,12 @@ export function NotificationsSupportPage() {
                         </div>
                         <p className="mt-2 text-sm font-semibold text-white">{inq.subject}</p>
                         <p className="mt-1 text-sm text-navy-300 line-clamp-2">{inq.message}</p>
+                        {inq.public_reply && (
+                          <div className="mt-3 rounded-lg border border-govt-500/20 bg-govt-500/10 p-3">
+                            <p className="text-xs font-semibold text-govt-300">Support reply</p>
+                            <p className="mt-1 whitespace-pre-wrap text-sm text-navy-200">{inq.public_reply}</p>
+                          </div>
+                        )}
                         {inq.resolved_at && (
                           <p className="mt-2 text-xs text-emerald-400">
                             Resolved on {new Date(inq.resolved_at).toLocaleDateString()}

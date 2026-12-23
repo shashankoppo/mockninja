@@ -954,7 +954,7 @@ export function AdminSupportPage() {
     queryFn: async () => {
       let query = supabase
         .from('support_inquiries')
-        .select('id, name, email, subject, message, status, internal_notes, handled_by, created_at, updated_at, resolved_at')
+        .select('id, name, email, subject, message, status, internal_notes, public_reply, replied_at, handled_by, created_at, updated_at, resolved_at')
         .order('created_at', { ascending: false })
         .limit(100);
       if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
@@ -968,7 +968,7 @@ export function AdminSupportPage() {
 
   const updateInquiry = async (
     id: string,
-    patch: { status?: string; internal_notes?: string },
+    patch: { status?: string; internal_notes?: string; public_reply?: string },
   ) => {
     setSavingId(id);
     const payload: Record<string, unknown> = {};
@@ -977,6 +977,10 @@ export function AdminSupportPage() {
       payload.handled_by = currentUser?.id;
     }
     if (patch.internal_notes !== undefined) payload.internal_notes = patch.internal_notes;
+    if (patch.public_reply !== undefined) {
+      payload.public_reply = patch.public_reply;
+      payload.replied_at = new Date().toISOString();
+    }
     const { error } = await supabase.from('support_inquiries').update(payload).eq('id', id);
     setSavingId(null);
     if (error) {
@@ -1091,7 +1095,18 @@ export function AdminSupportPage() {
                 <p className="mb-3 text-sm text-navy-800">{selected.subject}</p>
                 <p className="text-xs font-medium text-navy-500">Message</p>
                 <p className="mb-3 whitespace-pre-wrap text-sm text-navy-800">{selected.message}</p>
-                <p className="text-xs font-medium text-navy-500">Internal Notes (staff only)</p>
+                <p className="text-xs font-medium text-navy-500">Reply to student</p>
+                <textarea
+                  value={selected.public_reply || ''}
+                  onChange={(e) => {
+                    const updated = (inquiries || []).map((i) => i.id === selected.id ? { ...i, public_reply: e.target.value } : i);
+                    queryClient.setQueryData(['admin-support-inquiries', statusFilter], updated);
+                  }}
+                  rows={3}
+                  className="input mt-1"
+                  placeholder="This reply is visible to the student."
+                />
+                <p className="mt-3 text-xs font-medium text-navy-500">Internal Notes (staff only)</p>
                 <textarea
                   value={selected.internal_notes || ''}
                   onChange={(e) => {
@@ -1102,14 +1117,22 @@ export function AdminSupportPage() {
                   className="input mt-1"
                   placeholder="Add notes for staff reference..."
                 />
-                <div className="mt-3 flex justify-end">
+                <div className="mt-3 flex justify-end gap-2">
                   <Button
-                    variant="primary"
+                    variant="outline"
                     size="sm"
                     onClick={() => updateInquiry(selected.id, { internal_notes: selected.internal_notes || '' })}
                     disabled={savingId === selected.id}
                   >
                     {savingId === selected.id ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save Notes
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => updateInquiry(selected.id, { public_reply: selected.public_reply || '', status: selected.status === 'OPEN' ? 'IN_PROGRESS' : selected.status })}
+                    disabled={savingId === selected.id || !(selected.public_reply || '').trim()}
+                  >
+                    Send reply
                   </Button>
                 </div>
               </div>
