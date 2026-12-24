@@ -80,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const stopWaiting = window.setTimeout(() => {
       if (mounted) setLoading(false);
-    }, 4000);
+    }, 8000);
 
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return;

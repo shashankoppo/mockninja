@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import {
@@ -74,7 +75,7 @@ export function AdminSubscriptionPlansPage() {
   const [creating, setCreating] = useState(false);
   const [switching, setSwitching] = useState(false);
 
-  const { data: plans, isLoading } = useQuery({
+  const { data: plans, isLoading, isError, error, refetch } = useQuery({
     queryKey: PLANS_KEY,
     queryFn: async () => {
       const columns = 'id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota';
@@ -143,7 +144,9 @@ export function AdminSubscriptionPlansPage() {
           </Button>
         </div>
 
-        {isLoading ? (
+        {isError ? (
+          <ErrorState title="Could not load subscription plans" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+        ) : isLoading ? (
           <Skeleton className="h-40 w-full" />
         ) : (
           <>

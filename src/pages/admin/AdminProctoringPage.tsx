@@ -3,6 +3,8 @@ import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { Activity, Clock, ShieldCheck } from 'lucide-react';
 
@@ -19,7 +21,7 @@ interface ProctoringAttempt {
 const CARD_CLASS = 'border-white/10 bg-[#11121c]';
 
 export function AdminProctoringPage() {
-  const { data: attempts, isLoading } = useQuery({
+  const { data: attempts, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-proctoring'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -85,7 +87,9 @@ export function AdminProctoringPage() {
           </Card>
         </div>
 
-        {isLoading ? (
+        {isError ? (
+          <ErrorState title="Could not load proctoring attempts" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+        ) : isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : list.length === 0 ? (
           <Card className={CARD_CLASS}>

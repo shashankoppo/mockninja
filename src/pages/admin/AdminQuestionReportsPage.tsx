@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -41,7 +42,7 @@ export function AdminQuestionReportsPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { status: Exclude<ReportStatus, 'ALL'>; admin_note: string }>>({});
 
-  const { data: reports, isLoading, refetch } = useQuery({
+  const { data: reports, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-question-reports', statusFilter],
     queryFn: async () => {
       let query = supabase
@@ -104,7 +105,7 @@ export function AdminQuestionReportsPage() {
           ))}
         </div>
 
-        {isLoading ? <Skeleton className="h-64 w-full" /> : (
+        {isError ? <ErrorState title="Could not load question reports" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
           <div className="space-y-4">
             {(reports || []).map((report) => {
               const draft = getDraft(report);

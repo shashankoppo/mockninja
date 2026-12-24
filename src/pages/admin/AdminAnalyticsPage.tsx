@@ -7,6 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 
@@ -21,7 +23,7 @@ interface ReportRow { report_status: string; count: number }
 export function AdminAnalyticsPage() {
   const [range, setRange] = useState<DateRange>(30);
 
-  const { data: signups, isLoading: signupsLoading } = useQuery({
+  const { data: signups, isLoading: signupsLoading, isError: signupsError, refetch: refetchSignups } = useQuery({
     queryKey: ['analytics-signups', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_signups_per_day', { p_days: range });
@@ -31,7 +33,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: activeStudents, isLoading: activeLoading } = useQuery({
+  const { data: activeStudents, isLoading: activeLoading, isError: activeError, refetch: refetchActive } = useQuery({
     queryKey: ['analytics-active', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_active_students_per_day', { p_days: range });
@@ -41,7 +43,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: attempts, isLoading: attemptsLoading } = useQuery({
+  const { data: attempts, isLoading: attemptsLoading, isError: attemptsError, refetch: refetchAttempts } = useQuery({
     queryKey: ['analytics-attempts', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_attempts_per_day', { p_days: range });
@@ -51,7 +53,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: scoreByType, isLoading: scoreLoading } = useQuery({
+  const { data: scoreByType, isLoading: scoreLoading, isError: scoreError, refetch: refetchScore } = useQuery({
     queryKey: ['analytics-score-type', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_avg_score_by_type', { p_days: range });
@@ -61,7 +63,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: completion, isLoading: completionLoading } = useQuery({
+  const { data: completion, isLoading: completionLoading, isError: completionError, refetch: refetchCompletion } = useQuery({
     queryKey: ['analytics-completion', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_completion_rate', { p_days: range });
@@ -71,7 +73,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: coverage, isLoading: coverageLoading } = useQuery({
+  const { data: coverage, isLoading: coverageLoading, isError: coverageError, refetch: refetchCoverage } = useQuery({
     queryKey: ['analytics-coverage'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_question_coverage');
@@ -81,7 +83,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: reports, isLoading: reportsLoading } = useQuery({
+  const { data: reports, isLoading: reportsLoading, isError: reportsError, refetch: refetchReports } = useQuery({
     queryKey: ['analytics-reports'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_open_vs_resolved_reports');
@@ -92,6 +94,16 @@ export function AdminAnalyticsPage() {
   });
 
   const isLoading = signupsLoading || activeLoading || attemptsLoading || scoreLoading || completionLoading || coverageLoading || reportsLoading;
+  const isError = signupsError || activeError || attemptsError || scoreError || completionError || coverageError || reportsError;
+  const retryAll = () => {
+    void refetchSignups();
+    void refetchActive();
+    void refetchAttempts();
+    void refetchScore();
+    void refetchCompletion();
+    void refetchCoverage();
+    void refetchReports();
+  };
 
   const totalSignups = (signups ?? []).reduce((s, d) => s + d.count, 0);
   const totalActive = (activeStudents ?? []).reduce((s, d) => s + d.count, 0);
@@ -215,7 +227,9 @@ export function AdminAnalyticsPage() {
           </Card>
         </div>
 
-        {isLoading ? (
+        {isError ? (
+          <ErrorState title="Could not load analytics" description="One or more analytics reports failed. Nothing was filled in with placeholder numbers." action={<Button variant="secondary" onClick={retryAll}>Try again</Button>} />
+        ) : isLoading ? (
           <div className="space-y-4">
             <Skeleton className="h-48 w-full" />
             <Skeleton className="h-48 w-full" />

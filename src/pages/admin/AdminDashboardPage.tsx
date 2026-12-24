@@ -14,6 +14,7 @@ import { toast } from '@/lib/toast';
 import { requireCount } from '@/lib/count';
 import { ErrorState } from '@/components/common/ErrorState';
 import { isLegacyGeminiModelId, useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
+import { firstRelation } from '@/lib/nested';
 
 interface StatCounts {
   questions: number;
@@ -120,7 +121,14 @@ export function AdminDashboardPage() {
         .order('started_at', { ascending: false })
         .limit(8);
       if (error) throw new Error(error.message);
-      return (data || []) as unknown as RecentAttempt[];
+      return (data || []).map((row) => ({
+        id: row.id as string,
+        status: row.status as string,
+        score: (row.score as number | null) ?? null,
+        started_at: row.started_at as string,
+        mock_test: firstRelation(row.mock_test as { title?: string } | { title?: string }[] | null),
+        profiles: firstRelation(row.profiles as { full_name?: string } | { full_name?: string }[] | null),
+      }));
     },
   });
 

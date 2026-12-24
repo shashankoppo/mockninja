@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -6,17 +7,106 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
-async function loadRazorpay(admin: ReturnType<typeof createClient>) {
-  const { data } = await admin
+type RazorpayConfig = {
+  keyId: string;
+  keySecret: string;
+  webhookSecret: string;
+  source: "database" | "environment" | "mixed" | "missing";
+};
+
+async function loadRazorpay(admin: ReturnType<typeof createClient>): Promise<RazorpayConfig> {
+  const { data, error } = await admin
     .from("integration_secrets")
     .select("key, value")
     .in("key", ["razorpay_key_id", "razorpay_key_secret", "razorpay_webhook_secret"]);
+  if (error) {
+    console.error("Could not read Razorpay secrets from integration_secrets:", error.message);
+  }
   const saved = new Map((data ?? []).map((row: { key: string; value: string }) => [row.key, row.value]));
-  return {
-    keyId: saved.get("razorpay_key_id") || Deno.env.get("RAZORPAY_KEY_ID") || "",
-    keySecret: saved.get("razorpay_key_secret") || Deno.env.get("RAZORPAY_KEY_SECRET") || "",
-    webhookSecret: saved.get("razorpay_webhook_secret") || Deno.env.get("RAZORPAY_WEBHOOK_SECRET") || "",
-  };
+  const envId = Deno.env.get("RAZORPAY_KEY_ID") || "";
+  const envSecret = Deno.env.get("RAZORPAY_KEY_SECRET") || "";
+  const envWebhook = Deno.env.get("RAZORPAY_WEBHOOK_SECRET") || "";
+  const keyId = (saved.get("razorpay_key_id") || envId).trim();
+  const keySecret = (saved.get("razorpay_key_secret") || envSecret).trim();
+  const webhookSecret = (saved.get("razorpay_webhook_secret") || envWebhook).trim();
+  const fromDb = Boolean(saved.get("razorpay_key_id") || saved.get("razorpay_key_secret"));
+  const fromEnv = Boolean(envId || envSecret);
+  const source = keyId && keySecret
+    ? (fromDb && fromEnv ? "mixed" : fromDb ? "database" : "environment")
+    : "missing";
+  return { keyId, keySecret, webhookSecret, source };
+}
+
+function signaturesMatch(expected: string, actual: string): boolean {
+  const left = Buffer.from(expected);
+  const right = Buffer.from(actual);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+async function activatePaidPlan(
+  admin: ReturnType<typeof createClient>,
+  txn: { id: string; user_id: string; plan_id: string | null; amount_inr: number; promo_code_id: string | null; status: string },
+  paymentId: string,
+  signature: string,
+  method: string | null,
+) {
+  if (txn.status === "SUCCESS") return;
+
+  await admin
+    .from("transactions")
+    .update({
+      status: "SUCCESS",
+      razorpay_payment_id: paymentId,
+      razorpay_signature: signature,
+      payment_method: method?.toUpperCase() || "RAZORPAY",
+    })
+    .eq("id", txn.id);
+
+  if (!txn.plan_id) return;
+
+  const { data: plan } = await admin
+    .from("subscription_plans")
+    .select("id, name, billing_period")
+    .eq("id", txn.plan_id)
+    .maybeSingle();
+  if (!plan) return;
+
+  const now = new Date();
+  let expiresAt: string | null = null;
+  if (plan.billing_period === "YEARLY") {
+    expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
+  } else if (plan.billing_period === "QUARTERLY") {
+    expiresAt = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString();
+  } else if (plan.billing_period === "LIFETIME" || plan.billing_period === "ONE_TIME") {
+    expiresAt = null;
+  } else {
+    expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  }
+
+  await admin
+    .from("user_subscriptions")
+    .update({ status: "EXPIRED" })
+    .eq("user_id", txn.user_id)
+    .eq("status", "ACTIVE");
+
+  await admin.from("user_subscriptions").insert({
+    user_id: txn.user_id,
+    plan_id: plan.id,
+    status: "ACTIVE",
+    expires_at: expiresAt,
+    razorpay_payment_id: paymentId,
+  });
+
+  if (txn.promo_code_id) {
+    await admin.rpc("sync_promo_used_count");
+  }
+
+  await admin.from("notification_log").insert({
+    user_id: txn.user_id,
+    type: "PAYMENT_SUCCESS",
+    title: "Payment Successful",
+    body: `Your payment of ₹${txn.amount_inr} was successful. Your plan is now active.`,
+  });
 }
 
 Deno.serve(async (req: Request) => {
@@ -34,6 +124,11 @@ Deno.serve(async (req: Request) => {
       const razorpay = await loadRazorpay(adminClient);
       return new Response(JSON.stringify({
         configured: Boolean(razorpay.keyId && razorpay.keySecret),
+        webhook_configured: Boolean(razorpay.webhookSecret),
+        missing: [
+          !razorpay.keyId ? "key_id" : null,
+          !razorpay.keySecret ? "key_secret" : null,
+        ].filter(Boolean),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -57,6 +152,56 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json();
+
+    if (body?.action === "verify") {
+      const orderId = typeof body.razorpay_order_id === "string" ? body.razorpay_order_id : "";
+      const paymentId = typeof body.razorpay_payment_id === "string" ? body.razorpay_payment_id : "";
+      const signature = typeof body.razorpay_signature === "string" ? body.razorpay_signature : "";
+      const txnId = typeof body.txn_id === "string" ? body.txn_id : "";
+      if (!orderId || !paymentId || !signature || !txnId) {
+        return new Response(JSON.stringify({ error: "Payment verification data is incomplete." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const razorpay = await loadRazorpay(adminClient);
+      if (!razorpay.keySecret) {
+        return new Response(JSON.stringify({ error: "Payment gateway key is not configured." }), {
+          status: 503,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const expected = createHmac("sha256", razorpay.keySecret)
+        .update(`${orderId}|${paymentId}`)
+        .digest("hex");
+      if (!signaturesMatch(expected, signature)) {
+        return new Response(JSON.stringify({ error: "Payment signature could not be verified." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: txn } = await adminClient
+        .from("transactions")
+        .select("id, user_id, plan_id, amount_inr, promo_code_id, status, razorpay_order_id")
+        .eq("id", txnId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!txn || txn.razorpay_order_id !== orderId) {
+        return new Response(JSON.stringify({ error: "Transaction not found for this payment." }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      await activatePaidPlan(adminClient, txn, paymentId, signature, "RAZORPAY");
+      return new Response(JSON.stringify({ verified: true, status: "SUCCESS" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { planSlug, promoCode, referralCode } = body;
 
     if (!planSlug || typeof planSlug !== "string") {
@@ -80,7 +225,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (plan.price_inr === 0) {
+    if (plan.price_inr === 0 || plan.slug === "free") {
       return new Response(JSON.stringify({ error: "Cannot create order for free plan" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -127,6 +272,14 @@ Deno.serve(async (req: Request) => {
 
     const invoiceNumber = `MN-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
+    const razorpay = await loadRazorpay(adminClient);
+    if (!razorpay.keyId || !razorpay.keySecret) {
+      return new Response(JSON.stringify({ error: "Payment gateway key is not configured." }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { data: txn, error: txnError } = await adminClient
       .from("transactions")
       .insert({
@@ -151,21 +304,8 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const razorpay = await loadRazorpay(adminClient);
     const razorpayKeyId = razorpay.keyId;
     const razorpayKeySecret = razorpay.keySecret;
-
-    if (!razorpayKeyId || !razorpayKeySecret) {
-      await adminClient
-        .from("transactions")
-        .update({ status: "FAILED", failure_reason: "Razorpay keys not configured" })
-        .eq("id", txn.id);
-
-      return new Response(JSON.stringify({ error: "Payment gateway not configured. Please contact support." }), {
-        status: 503,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
 
     const orderPayload = {
       amount: totalAmount * 100,
@@ -229,4 +369,3 @@ Deno.serve(async (req: Request) => {
     });
   }
 });
-// deploy v3

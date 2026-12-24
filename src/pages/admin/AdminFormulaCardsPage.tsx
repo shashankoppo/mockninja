@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 
@@ -47,7 +48,7 @@ export function AdminFormulaCardsPage() {
     },
   });
 
-  const { data: cards = [], isLoading, error } = useQuery({
+  const { data: cards = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-formula-cards'],
     queryFn: async () => {
       const { data, error: queryError } = await supabase
@@ -150,8 +151,8 @@ export function AdminFormulaCardsPage() {
           </Card>
         )}
 
-        {isLoading ? <Skeleton className="h-48 w-full" /> : error ? (
-          <p className="text-sm text-red-300">{(error as Error).message}</p>
+        {isLoading ? <Skeleton className="h-48 w-full" /> : isError ? (
+          <ErrorState title="Could not load formula cards" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
         ) : cards.length === 0 ? (
           <Card><CardContent className="py-10 text-center text-sm text-navy-400">No formula cards yet. Create the first one.</CardContent></Card>
         ) : (

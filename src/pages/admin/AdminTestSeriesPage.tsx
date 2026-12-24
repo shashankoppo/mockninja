@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 
@@ -36,7 +37,7 @@ export function AdminTestSeriesPage() {
   const [saving, setSaving] = useState(false);
   const [managingSeries, setManagingSeries] = useState<SeriesRow | null>(null);
 
-  const { data: seriesList = [], isLoading } = useQuery<SeriesRow[]>({
+  const { data: seriesList = [], isLoading, isError, error, refetch } = useQuery<SeriesRow[]>({
     queryKey: ['admin-test-series'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -157,7 +158,9 @@ export function AdminTestSeriesPage() {
           </Card>
         )}
 
-        {isLoading ? (
+        {isError ? (
+          <ErrorState title="Could not load test series" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+        ) : isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : seriesList.length === 0 ? (
           <Card>
@@ -209,7 +212,7 @@ function SeriesMockManager({ series, onClose }: { series: SeriesRow; onClose: ()
   const queryClient = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
 
-  const { data: mocksInSeries = [], isLoading } = useQuery<{ mock_test_id: string; position: number; mock_test: { title: string; duration_min: number; total_marks: number } }[]>({
+  const { data: mocksInSeries = [], isLoading, isError, error, refetch } = useQuery<{ mock_test_id: string; position: number; mock_test: { title: string; duration_min: number; total_marks: number } }[]>({
     queryKey: ['series-mocks', series.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -291,7 +294,9 @@ function SeriesMockManager({ series, onClose }: { series: SeriesRow; onClose: ()
             </Button>
           </div>
 
-          {isLoading ? (
+          {isError ? (
+            <ErrorState title="Could not load series mocks" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+          ) : isLoading ? (
             <Skeleton className="h-24 w-full" />
           ) : mocksInSeries.length === 0 ? (
             <p className="text-sm text-navy-400">No mocks added yet.</p>

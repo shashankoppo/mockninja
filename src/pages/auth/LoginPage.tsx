@@ -104,7 +104,7 @@ export function LoginPage() {
     await refreshProfile();
     const { data: row } = await supabase.from('profiles').select('role').eq('id', (await supabase.auth.getUser()).data.user?.id ?? '').maybeSingle();
     const role = row?.role ?? profile?.role;
-    const dest = !from || from === '/' || from === '/dashboard' ? homePathForRole(role) : from;
+    const dest = !from || from === '/' || from === '/dashboard' || (from.startsWith('/admin') && role !== 'ADMIN') ? homePathForRole(role) : from;
     navigate(dest, { replace: true });
   };
 
@@ -135,7 +135,7 @@ export function LoginPage() {
     await refreshProfile();
     setLoading(false);
     const { data: row } = await supabase.from('profiles').select('role').eq('id', (await supabase.auth.getUser()).data.user?.id ?? '').maybeSingle();
-    const dest = !from || from === '/' || from === '/dashboard' ? homePathForRole(row?.role) : from;
+    const dest = !from || from === '/' || from === '/dashboard' || (from.startsWith('/admin') && row?.role !== 'ADMIN') ? homePathForRole(row?.role) : from;
     navigate(dest, { replace: true });
   };
 

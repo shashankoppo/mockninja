@@ -223,9 +223,13 @@ export const appRoutes: AppRoute[] = [
   { path: '/admin/test-series', element: withAdmin(<AdminTestSeriesPage />) },
   { path: '/admin/test-feedback', element: withAdmin(<AdminTestFeedbackPage />) },
 
-  // Dev
-  { path: '/dev/math', element: withSuspense(<DevMathPage />) },
-  { path: '/dev/ui', element: withSuspense(<DevUiPage />) },
+  // Dev tools stay off the public production host.
+  ...(!import.meta.env.PROD
+    ? [
+        { path: '/dev/math', element: withSuspense(<DevMathPage />) },
+        { path: '/dev/ui', element: withSuspense(<DevUiPage />) },
+      ]
+    : []),
 
   // 404 — eager loaded so users see it instantly
   { path: '*', element: <NotFoundPage /> },

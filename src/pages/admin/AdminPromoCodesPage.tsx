@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
@@ -37,7 +38,7 @@ export function AdminPromoCodesPage() {
   const [editing, setEditing] = useState<PromoCode | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const { data: codes, isLoading } = useQuery({
+  const { data: codes, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-promo-codes'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -99,7 +100,9 @@ export function AdminPromoCodesPage() {
           <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10 text-amber-300"><Gift className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">{totalRedemptions}</p><p className="text-xs text-navy-400">Total Redemptions</p></div></div></CardContent></Card>
         </div>
 
-        {isLoading ? (
+        {isError ? (
+          <ErrorState title="Could not load promo codes" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+        ) : isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : (codes || []).length === 0 ? (
           <Card className="border-white/10 bg-[#11121c]">

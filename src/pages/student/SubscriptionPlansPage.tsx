@@ -11,6 +11,7 @@ import { PlanCard, type Plan } from '@/components/student/subscription/PlanCard'
 import { PlanComparisonTable } from '@/components/student/subscription/PlanComparisonTable';
 import { PlanFaq } from '@/components/student/subscription/PlanFaq';
 import { StudentLayout } from '@/layouts/StudentLayout';
+import { isFreePlan } from '@/lib/plans';
 
 interface UserSubscription {
   id: string;
@@ -65,12 +66,12 @@ export function SubscriptionPlansPage() {
   });
 
   const planList = plans ?? [];
-  const freePlan = planList.find((p) => p.price_inr === 0);
+  const freePlan = planList.find((p) => isFreePlan(p));
   const currentPlan = currentSub
     ? planList.find((p) => p.id === currentSub.plan_id)
     : freePlan;
   const currentPlanId = currentPlan?.id;
-  const isPaidCurrent = !!currentPlan && currentPlan.price_inr > 0;
+  const isPaidCurrent = !!currentPlan && !isFreePlan(currentPlan);
 
   const switchToFreeMutation = useMutation({
     mutationFn: async (plan: Plan) => {
@@ -89,7 +90,7 @@ export function SubscriptionPlansPage() {
   });
 
   const handleSelect = (plan: Plan) => {
-    if (plan.price_inr > 0) {
+    if (!isFreePlan(plan)) {
       navigate(`/checkout?plan=${plan.slug}`);
       return;
     }
@@ -101,8 +102,8 @@ export function SubscriptionPlansPage() {
   };
 
   const getCtaLabel = (plan: Plan) => {
-    if (plan.price_inr === 0) return 'Switch to Free';
-    if (!currentPlan || currentPlan.price_inr === 0) return `Choose ${plan.name}`;
+    if (isFreePlan(plan)) return 'Switch to Free';
+    if (!currentPlan || isFreePlan(currentPlan)) return `Choose ${plan.name}`;
     return plan.price_inr > currentPlan.price_inr ? `Upgrade to ${plan.name}` : `Downgrade to ${plan.name}`;
   };
 
@@ -145,7 +146,7 @@ export function SubscriptionPlansPage() {
               key={plan.id}
               plan={plan}
               isCurrent={plan.id === currentPlanId}
-              isLocked={plan.price_inr > 0 && !isPaidCurrent}
+              isLocked={!isFreePlan(plan) && !isPaidCurrent}
               ctaLabel={getCtaLabel(plan)}
               isConfirming={confirmPlanId === plan.id}
               currentPlanName={currentPlan?.name ?? null}

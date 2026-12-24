@@ -5,6 +5,7 @@ import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
@@ -70,7 +71,7 @@ const TONE_STYLES: Record<string, string> = {
 };
 
 export function AdminAnnouncementPage() {
-  const { data, isLoading } = useSiteSettings();
+  const { data, isLoading, isError, error, refetch } = useSiteSettings();
 
   return (
     <AdminLayout>
@@ -79,7 +80,9 @@ export function AdminAnnouncementPage() {
           <h1 className="text-2xl font-bold text-navy-900">Announcement Bar</h1>
           <p className="text-sm text-navy-500">Edit, schedule, and preview the banner shown at the top of every page.</p>
         </div>
-        {isLoading || !data ? (
+        {isError ? (
+          <ErrorState title="Could not load announcement settings" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+        ) : isLoading || !data ? (
           <Skeleton className="h-96 w-full" />
         ) : (
           <AnnouncementForm key={JSON.stringify(data.announcement)} initial={data.announcement} />

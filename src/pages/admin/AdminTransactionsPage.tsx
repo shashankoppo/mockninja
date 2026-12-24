@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
@@ -66,7 +67,7 @@ export function AdminTransactionsPage() {
   const [refundView, setRefundView] = useState<RefundRequest | null>(null);
   const [refundNote, setRefundNote] = useState('');
 
-  const { data: transactions, isLoading } = useQuery({
+  const { data: transactions, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-transactions', statusFilter],
     queryFn: async () => {
       let q = supabase
@@ -252,7 +253,9 @@ export function AdminTransactionsPage() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            {isLoading ? (
+            {isError ? (
+              <ErrorState title="Could not load transactions" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+            ) : isLoading ? (
               <Skeleton className="h-64 w-full" />
             ) : filtered.length === 0 ? (
               <div className="py-12 text-center">

@@ -75,7 +75,7 @@ export function PaymentSuccessPage() {
   const txnId = searchParams.get('txn') || '';
   const [pollCount, setPollCount] = useState(0);
 
-  const { data: txn, isLoading } = useQuery({
+  const { data: txn, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['checkout-txn', txnId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -148,6 +148,18 @@ Independent practice platform. Not affiliated with NTA.`;
       <StudentLayout>
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-govt-400" />
+        </div>
+      </StudentLayout>
+    );
+  }
+
+  if (isError) {
+    return (
+      <StudentLayout>
+        <div className="mx-auto max-w-lg py-16 text-center">
+          <p className="text-lg font-semibold text-white">Could not load this payment</p>
+          <p className="mt-2 text-sm text-navy-400">{error instanceof Error ? error.message : 'Please try again.'}</p>
+          <Button variant="outline" className="mt-4" onClick={() => { void refetch(); }}>Try again</Button>
         </div>
       </StudentLayout>
     );

@@ -13,6 +13,7 @@ import { useImportBatches } from '@/lib/queries';
 import { QUESTION_CSV_TEMPLATE } from '@/lib/question-csv';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { ErrorState } from '@/components/common/ErrorState';
 
 type Step = 'upload' | 'validate' | 'review' | 'done';
 type ContentType = 'csv' | 'json';
@@ -51,7 +52,7 @@ export function AdminImportPage() {
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: batches } = useImportBatches();
+  const { data: batches, isError: batchesError, error: batchesLoadError, refetch: refetchBatches } = useImportBatches();
 
   const handleFile = async (f: File) => {
     setError(null);
@@ -308,6 +309,9 @@ export function AdminImportPage() {
             </div>
 
             {/* Recent batches */}
+            {batchesError && (
+              <ErrorState title="Could not load import batches" description={batchesLoadError instanceof Error ? batchesLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchBatches(); }}>Try again</Button>} />
+            )}
             {batches && batches.length > 0 && (
               <Card>
                 <CardContent className="p-4">

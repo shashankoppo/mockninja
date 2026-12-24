@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 
@@ -49,7 +50,7 @@ export function AdminRevisionNotesPage() {
     },
   });
 
-  const { data: notes = [], isLoading, error } = useQuery({
+  const { data: notes = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-revision-notes'],
     queryFn: async () => {
       const { data, error: queryError } = await supabase
@@ -144,8 +145,8 @@ export function AdminRevisionNotesPage() {
           </Card>
         )}
 
-        {isLoading ? <Skeleton className="h-48 w-full" /> : error ? (
-          <p className="text-sm text-red-300">{(error as Error).message}</p>
+        {isLoading ? <Skeleton className="h-48 w-full" /> : isError ? (
+          <ErrorState title="Could not load revision notes" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
         ) : notes.length === 0 ? (
           <Card><CardContent className="py-10 text-center text-sm text-navy-400">No chapter notes yet. Create the first one.</CardContent></Card>
         ) : (

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { ChapterWithSubject, QuestionWithChapter, MockTestWithCount, ImportBatch } from '@/lib/types';
+import { firstRelation, relationCount } from '@/lib/nested';
 
 export function useSubjects() {
   return useQuery({
@@ -25,7 +26,10 @@ export function useChapters(subjectId?: number) {
       if (subjectId) query = query.eq('subject_id', subjectId);
       const { data, error } = await query;
       if (error) throw error;
-      return data as unknown as ChapterWithSubject[];
+      return (data ?? []).map((row) => ({
+        ...row,
+        subject: firstRelation(row.subject as { id?: number; name: string } | { id?: number; name: string }[] | null) ?? { id: row.subject_id, name: 'Subject' },
+      })) as ChapterWithSubject[];
     },
   });
 }
@@ -61,11 +65,12 @@ export function useQuestions(filters?: {
       const { data, error } = await query;
       if (error) throw error;
       return (data || []).map((q) => {
-        const chapter = q.chapter as unknown as { id: number; name: string; subject_id: number; subject: { name: string } };
+        const chapter = firstRelation(q.chapter as { id: number; name: string; subject_id: number; subject: { name: string } | { name: string }[] } | { id: number; name: string; subject_id: number; subject: { name: string } | { name: string }[] }[] | null);
+        const subject = firstRelation(chapter?.subject ?? null);
         return {
           ...q,
-          chapter: { id: chapter.id, name: chapter.name, subject_id: chapter.subject_id },
-          subject_name: chapter.subject.name,
+          chapter: { id: chapter?.id ?? q.chapter_id, name: chapter?.name ?? 'Chapter', subject_id: chapter?.subject_id ?? 0 },
+          subject_name: subject?.name ?? 'Subject',
         };
       }) as QuestionWithChapter[];
     },
@@ -92,7 +97,7 @@ export function useMockTests(filters?: { status?: string; visibility?: string })
       if (error) throw error;
       return (data || []).map((m) => ({
         ...m,
-        question_count: (m.mock_test_questions as unknown as [{ count: number }])?.[0]?.count ?? 0,
+        question_count: relationCount(m.mock_test_questions as { count: number }[] | { count: number } | null),
       })) as MockTestWithCount[];
     },
   });
@@ -222,13 +227,14 @@ function buildQuestionsQuery(params: QuestionFilterParams) {
     .order('id', { ascending: true });
 }
 
-function mapQuestionRows<T extends { chapter: unknown }>(data: T[]): QuestionWithChapter[] {
+function mapQuestionRows<T extends { chapter: unknown; chapter_id: number }>(data: T[]): QuestionWithChapter[] {
   return data.map((q) => {
-    const chapter = q.chapter as unknown as { id: number; name: string; subject_id: number; subject: { name: string } };
+    const chapter = firstRelation(q.chapter as { id: number; name: string; subject_id: number; subject: { name: string } | { name: string }[] } | { id: number; name: string; subject_id: number; subject: { name: string } | { name: string }[] }[] | null);
+    const subject = firstRelation(chapter?.subject ?? null);
     return {
       ...q,
-      chapter: { id: chapter.id, name: chapter.name, subject_id: chapter.subject_id },
-      subject_name: chapter.subject.name,
+      chapter: { id: chapter?.id ?? q.chapter_id, name: chapter?.name ?? 'Chapter', subject_id: chapter?.subject_id ?? 0 },
+      subject_name: subject?.name ?? 'Subject',
     };
   }) as unknown as QuestionWithChapter[];
 }

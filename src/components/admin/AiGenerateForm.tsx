@@ -9,6 +9,7 @@ import { toast } from '@/lib/toast';
 import { DEFAULT_AI_POLICY, coerceAiPolicyQuery, type AiDifficulty, type AiKind, type AiType } from '@/lib/ai-generation-policy';
 import { useAiGenerationPolicy } from '@/lib/use-ai-generation-policy';
 import { isLegacyGeminiModelId, useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
+import { firstRelation } from '@/lib/nested';
 
 interface ChapterOption {
   id: number;
@@ -70,7 +71,11 @@ export function AiGenerateForm() {
         .order('subject_id')
         .order('ordinal');
       if (fetchError) throw fetchError;
-      return (data ?? []) as unknown as ChapterOption[];
+      return (data ?? []).map((row) => ({
+        id: row.id as number,
+        name: row.name as string,
+        subject: firstRelation(row.subject as { name: string } | { name: string }[] | null),
+      }));
     },
   });
 

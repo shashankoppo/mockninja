@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
 import { homePathForRole, useAuth } from '@/lib/auth';
 import { displayPlanFeatures } from '@/lib/plan-features';
+import { isFreePlan } from '@/lib/plans';
 import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
 import { PaletteSymbol } from '@/components/exam/PaletteSymbol';
@@ -179,9 +180,15 @@ export function LandingPage() {
                 {hero?.badge ?? t('landing.heroBadge')}
               </Badge>
               <h1 className="max-w-[650px] text-[2.7rem] font-extrabold leading-[1.06] tracking-[-0.045em] text-white govt-heading sm:text-5xl lg:text-[3.75rem]">
-                <span className="block">Focused Practice.</span>
-                <span className="hero-title-gradient block">Real Progress.</span>
-                <span className="block">Your JEE, Your Way.</span>
+                {hero?.title ? (
+                  <span className="block">{hero.title}</span>
+                ) : (
+                  <>
+                    <span className="block">Focused Practice.</span>
+                    <span className="hero-title-gradient block">Real Progress.</span>
+                    <span className="block">Your JEE, Your Way.</span>
+                  </>
+                )}
               </h1>
               <p className="mt-6 max-w-[590px] text-base leading-7 text-navy-200 sm:text-lg">{hero?.subtitle ?? t('landing.heroSubtitle')}</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -715,7 +722,7 @@ export function LandingPage() {
           </div>
           <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2 lg:grid-cols-3">
             {subPlanData.map((plan) => {
-              const isFree = plan.price_inr === 0;
+              const isFree = isFreePlan(plan);
               const isPopular = plan.slug === popularSlug;
               const features = displayPlanFeatures(plan.features_json);
               return (

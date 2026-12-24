@@ -23,6 +23,7 @@ import {
 import { cn } from '@/lib/utils';
 import { requireCount } from '@/lib/count';
 import { PaymentGatewayCard } from '@/components/admin/PaymentGatewayCard';
+import { ErrorState } from '@/components/common/ErrorState';
 
 /* ──────────────────────────── Exam Settings ──────────────────────────── */
 
@@ -31,7 +32,7 @@ export function AdminExamSettingsPage() {
   const queryClient = useQueryClient();
   const [savingId, setSavingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const { data: mocks, isLoading } = useQuery({
+  const { data: mocks, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-exam-settings'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -88,7 +89,7 @@ export function AdminExamSettingsPage() {
           <p className="text-sm text-navy-500">Duration, mode, and access apply immediately. Publishing still requires reviewed, licensed questions.</p>
         </div>
         {message && <div className={`rounded-lg border p-3 text-sm ${message.toLowerCase().includes('publish') || message.toLowerCase().includes('question') || message.toLowerCase().includes('authoris') ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{message}</div>}
-        {isLoading ? <Skeleton className="h-64 w-full" /> : (
+        {isError ? <ErrorState title="Could not load exam settings" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
           <div className="space-y-3">
             {(mocks || []).map((mock: Record<string, unknown>) => (
               <Card key={mock.id as string}>
@@ -122,7 +123,7 @@ export function AdminExamSettingsPage() {
 
 export function AdminAttemptsPage() {
   const { t } = useTranslation();
-  const { data: attempts, isLoading, refetch } = useQuery({
+  const { data: attempts, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-attempts'],
     queryFn: async () => {
       const { data, error } = await supabase.from('attempts').select('id, user_id, mock_test_id, status, started_at, submitted_at, score, is_untimed, duration_min, mock_test:mock_test_id(title, total_marks)').order('started_at', { ascending: false }).limit(100);
@@ -140,7 +141,7 @@ export function AdminAttemptsPage() {
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className="h-4 w-4" /> Refresh</Button>
         </div>
-        {isLoading ? <Skeleton className="h-64 w-full" /> : (
+        {isError ? <ErrorState title="Could not load attempts" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
           <Card>
             <CardContent className="overflow-x-auto p-0">
               <table className="w-full text-sm">
@@ -192,7 +193,7 @@ export function AdminUsersPage() {
   const [confirmEmail, setConfirmEmail] = useState('');
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
 
-  const { data: users, isLoading } = useQuery({
+  const { data: users, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-users'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -308,7 +309,7 @@ export function AdminUsersPage() {
           </select>
         </div>
 
-        {isLoading ? <Skeleton className="h-64 w-full" /> : (
+        {isError ? <ErrorState title="Could not load users" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
           <div className="grid gap-3">
             {filtered.map((u: Record<string, unknown>) => (
               <Card key={u.id as string}>
@@ -434,7 +435,7 @@ export function AdminUsersPage() {
 }
 
 function UserDetailPanel({ userId }: { userId: string }) {
-  const { data: consentEvents, isLoading: consentLoading } = useQuery({
+  const { data: consentEvents, isLoading: consentLoading, isError: consentError } = useQuery({
     queryKey: ['admin-consent-events', userId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -448,7 +449,7 @@ function UserDetailPanel({ userId }: { userId: string }) {
     },
   });
 
-  const { data: attempts, isLoading: attemptsLoading } = useQuery({
+  const { data: attempts, isLoading: attemptsLoading, isError: attemptsError } = useQuery({
     queryKey: ['admin-user-attempts', userId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -466,7 +467,7 @@ function UserDetailPanel({ userId }: { userId: string }) {
     <div className="mt-3 space-y-4 rounded-lg border border-navy-100 bg-navy-50 p-4">
       <div>
         <p className="mb-2 text-xs font-semibold uppercase text-navy-500">Consent history</p>
-        {consentLoading ? <Skeleton className="h-16 w-full" /> : consentEvents && consentEvents.length > 0 ? (
+        {consentError ? <p className="text-xs text-red-600">Could not load consent history.</p> : consentLoading ? <Skeleton className="h-16 w-full" /> : consentEvents && consentEvents.length > 0 ? (
           <div className="space-y-1">
             {consentEvents.map((ev: Record<string, unknown>) => (
               <div key={ev.id as string} className="flex items-center gap-2 text-xs text-navy-600">
@@ -480,7 +481,7 @@ function UserDetailPanel({ userId }: { userId: string }) {
       </div>
       <div>
         <p className="mb-2 text-xs font-semibold uppercase text-navy-500">Recent attempts</p>
-        {attemptsLoading ? <Skeleton className="h-16 w-full" /> : attempts && attempts.length > 0 ? (
+        {attemptsError ? <p className="text-xs text-red-600">Could not load recent attempts.</p> : attemptsLoading ? <Skeleton className="h-16 w-full" /> : attempts && attempts.length > 0 ? (
           <div className="space-y-1">
             {attempts.map((att: Record<string, unknown>) => {
               const mock = att.mock_test as Record<string, unknown> | null;
@@ -505,7 +506,7 @@ function UserDetailPanel({ userId }: { userId: string }) {
 /* ──────────────────────────── Deletion Requests ──────────────────────────── */
 
 export function AdminDeletionRequestsPage() {
-  const { data: requests, isLoading } = useQuery({
+  const { data: requests, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-deletion-requests'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -531,7 +532,7 @@ export function AdminDeletionRequestsPage() {
           <h1 className="text-2xl font-bold text-navy-900">Deletion Requests</h1>
           <p className="text-sm text-navy-500">Track student and admin-initiated account deletion requests.</p>
         </div>
-        {isLoading ? <Skeleton className="h-64 w-full" /> : (
+        {isError ? <ErrorState title="Could not load deletion requests" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
           <Card>
             <CardContent className="overflow-x-auto p-0">
               <table className="w-full text-sm">
@@ -573,7 +574,7 @@ export function AdminDeletionRequestsPage() {
 }
 
 function DeletionAuditTable() {
-  const { data: audit, isLoading } = useQuery({
+  const { data: audit, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-deletion-audit'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -586,6 +587,7 @@ function DeletionAuditTable() {
     },
   });
 
+  if (isError) return <ErrorState title="Could not load deletion audit" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />;
   if (isLoading) return <Skeleton className="h-32 w-full" />;
   if (!audit || audit.length === 0) return <p className="py-4 text-center text-sm text-navy-400">No deletion audit entries.</p>;
 
@@ -620,7 +622,7 @@ export function AdminRankingsPage() {
     },
   });
 
-  const { data: leaderboard, isLoading } = useQuery({
+  const { data: leaderboard, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-leaderboard', subjectId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_leaderboard', {
@@ -696,7 +698,7 @@ export function AdminRankingsPage() {
                 <button key={s.id as number} onClick={() => setSubjectId(s.id as number)} className={cn('rounded-full px-3 py-1.5 text-sm font-medium', subjectId === s.id ? 'bg-govt-700 text-white' : 'bg-gray-100 text-navy-600 hover:bg-gray-200')}>{s.name as string}</button>
               ))}
             </div>
-            {isLoading ? <Skeleton className="h-32 w-full" /> : (
+            {isError ? <ErrorState title="Could not load rankings" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-32 w-full" /> : (
               <div className="space-y-1">
                 {(leaderboard || []).slice(0, 15).map((row: Record<string, unknown>, idx: number) => (
                   <div key={idx} className="flex items-center gap-3 rounded-lg p-2.5 hover:bg-navy-50">
@@ -722,7 +724,7 @@ export function AdminRankingsPage() {
 
 export function AdminBillingPage() {
   const { t } = useTranslation();
-  const { data: usage, isLoading: usageLoading } = useQuery({
+  const { data: usage, isLoading: usageLoading, isError: usageError, error: usageLoadError, refetch: refetchUsage } = useQuery({
     queryKey: ['admin-ai-usage'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -762,7 +764,7 @@ export function AdminBillingPage() {
           <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100"><DollarSign className="h-5 w-5 text-amber-700" /></div><div><p className="text-2xl font-bold text-navy-900">₹{(totalCost / 100).toFixed(2)}</p><p className="text-xs text-navy-500">AI Cost (Total)</p></div></div></CardContent></Card>
         </div>
 
-        {usageLoading ? <Skeleton className="h-48 w-full" /> : (
+        {usageError ? <ErrorState title="Could not load AI usage" description={usageLoadError instanceof Error ? usageLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchUsage(); }}>Try again</Button>} /> : usageLoading ? <Skeleton className="h-48 w-full" /> : (
           <Card>
             <CardHeader><CardTitle className="text-base">AI Usage Ledger</CardTitle></CardHeader>
             <CardContent className="overflow-x-auto p-0">
@@ -795,7 +797,7 @@ export function AdminBillingPage() {
 
 export function AdminResourcesPage() {
   const { t } = useTranslation();
-  const { data: chapters, isLoading } = useQuery({
+  const { data: chapters, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-resources-chapters'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -814,7 +816,7 @@ export function AdminResourcesPage() {
           <h1 className="text-2xl font-bold text-navy-900">{t('admin.resourcesTitle' as string) || 'Resources'}</h1>
           <p className="text-sm text-navy-500">Chapter-wise question counts and resource availability.</p>
         </div>
-        {isLoading ? <Skeleton className="h-64 w-full" /> : (
+        {isError ? <ErrorState title="Could not load resources" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(chapters || []).map((ch: Record<string, unknown>) => {
               const subject = ch.subject as Record<string, unknown> | null;
@@ -851,7 +853,7 @@ export function AdminContentPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const { data: mocks, isLoading } = useQuery({
+  const { data: mocks, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-content'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -894,7 +896,7 @@ export function AdminContentPage() {
           <p className="text-sm text-navy-500">Publish only after linked questions are reviewed. Public catalog stays clean.</p>
         </div>
         {message && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{message}</div>}
-        {isLoading ? <Skeleton className="h-64 w-full" /> : (
+        {isError ? <ErrorState title="Could not load content" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
           <div className="grid gap-3">
             {(mocks || []).map((mock: Record<string, unknown>) => (
               <Card key={mock.id as string}>
@@ -936,7 +938,7 @@ export function AdminSupportPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  const { data: notifications, isLoading: notificationsLoading } = useQuery({
+  const { data: notifications, isLoading: notificationsLoading, isError: notificationsError, error: notificationsLoadError, refetch: refetchNotifications } = useQuery({
     queryKey: ['admin-notifications'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -949,7 +951,7 @@ export function AdminSupportPage() {
     },
   });
 
-  const { data: inquiries, isLoading: inquiriesLoading } = useQuery({
+  const { data: inquiries, isLoading: inquiriesLoading, isError: inquiriesError, error: inquiriesLoadError, refetch: refetchInquiries } = useQuery({
     queryKey: ['admin-support-inquiries', statusFilter],
     queryFn: async () => {
       let query = supabase
@@ -1034,7 +1036,9 @@ export function AdminSupportPage() {
               ))}
             </div>
 
-            {inquiriesLoading ? (
+            {inquiriesError ? (
+              <ErrorState title="Could not load support inquiries" description={inquiriesLoadError instanceof Error ? inquiriesLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchInquiries(); }}>Try again</Button>} />
+            ) : inquiriesLoading ? (
               <Skeleton className="h-40 w-full" />
             ) : (inquiries || []).length === 0 ? (
               <p className="py-6 text-center text-sm text-navy-400">No inquiries in this view.</p>
@@ -1147,7 +1151,7 @@ export function AdminSupportPage() {
             <CardDescription>Automated notifications sent to students.</CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0">
-            {notificationsLoading ? <Skeleton className="h-48 w-full" /> : (
+            {notificationsError ? <ErrorState title="Could not load notifications" description={notificationsLoadError instanceof Error ? notificationsLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchNotifications(); }}>Try again</Button>} /> : notificationsLoading ? <Skeleton className="h-48 w-full" /> : (
               <table className="w-full text-sm">
                 <thead className="bg-navy-50 text-left text-xs uppercase text-navy-500">
                   <tr><th className="px-4 py-3">Type</th><th className="px-4 py-3">Student</th><th className="px-4 py-3">Sent</th></tr>
@@ -1216,7 +1220,7 @@ export function AdminSettingsPage() {
     },
   });
 
-  const { data: settings, isLoading: settingsLoading } = useQuery<PlatformSetting[]>({
+  const { data: settings, isLoading: settingsLoading, isError: settingsError, error: settingsLoadError, refetch: refetchSettings } = useQuery<PlatformSetting[]>({
     queryKey: ['platform-settings'],
     queryFn: async () => {
       const { data, error } = await supabase.from('platform_settings').select('key, value');
@@ -1352,7 +1356,9 @@ export function AdminSettingsPage() {
             <CardDescription>Core platform details shown across the site.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {settingsLoading ? (
+            {settingsError ? (
+              <ErrorState title="Could not load platform settings" description={settingsLoadError instanceof Error ? settingsLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchSettings(); }}>Try again</Button>} />
+            ) : settingsLoading ? (
               <Skeleton className="h-20 w-full" />
             ) : (
               <>
@@ -1394,7 +1400,9 @@ export function AdminSettingsPage() {
             <CardDescription>Enable or disable features visible to students. Changes take effect immediately.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {settingsLoading ? (
+            {settingsError ? (
+              <ErrorState title="Could not load feature toggles" description={settingsLoadError instanceof Error ? settingsLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchSettings(); }}>Try again</Button>} />
+            ) : settingsLoading ? (
               <Skeleton className="h-48 w-full" />
             ) : (
               FEATURE_TOGGLES.map((feat) => {

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import { parsePyqFileName } from '@/lib/pyq-filename';
@@ -60,8 +61,8 @@ export function AdminPyqPage() {
   const [uploading, setUploading] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  const { data: papers, isLoading } = useQuery({ queryKey: ['admin-pyq-papers'], queryFn: fetchAdminPapers });
-  const { data: coverage } = useQuery({
+  const { data: papers, isLoading, isError, error, refetch } = useQuery({ queryKey: ['admin-pyq-papers'], queryFn: fetchAdminPapers });
+  const { data: coverage, isError: coverageError, error: coverageLoadError, refetch: refetchCoverage } = useQuery({
     queryKey: ['admin-pyq-coverage'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_pyq_year_coverage');
@@ -184,6 +185,8 @@ export function AdminPyqPage() {
       return;
     }
     await refresh();
+    if (!error && patch.status === 'PUBLISHED') toast.success('Paper published. It now appears in the public PYQ library.');
+    else if (!error && patch.status === 'ARCHIVED') toast.success('Paper archived. It is hidden from the public library.');
   };
 
   const replaceFile = async (paper: PyqAdminPaper, file: File, asset: 'paper' | 'answer_key' | 'solution') => {
@@ -308,7 +311,13 @@ export function AdminPyqPage() {
           </select>
         </div>
 
-        {isLoading ? <Skeleton className="h-64 w-full" /> : filtered.length === 0 ? (
+        {isError || coverageError ? (
+          <ErrorState
+            title="Could not load the PYQ library"
+            description={(error instanceof Error ? error.message : coverageLoadError instanceof Error ? coverageLoadError.message : undefined)}
+            action={<Button variant="secondary" onClick={() => { void refetch(); void refetchCoverage(); }}>Try again</Button>}
+          />
+        ) : isLoading ? <Skeleton className="h-64 w-full" /> : filtered.length === 0 ? (
           <p className="rounded-2xl border border-white/10 bg-white/5 p-8 text-center text-sm text-navy-300">No papers in this view yet.</p>
         ) : (
           <div className="space-y-3">

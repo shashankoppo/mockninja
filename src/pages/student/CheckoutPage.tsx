@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
 import { displayPlanFeatures } from '@/lib/plan-features';
+import { isFreePlan } from '@/lib/plans';
 
 interface Plan {
   id: string;
@@ -69,7 +70,7 @@ export function CheckoutPage() {
   const [gatewayDown, setGatewayDown] = useState(false);
   const scriptLoadedRef = useRef(false);
 
-  const { data: plan, isLoading } = useQuery({
+  const { data: plan, isLoading, isError: planError, error: planLoadError, refetch: refetchPlan } = useQuery({
     queryKey: ['checkout-plan', planSlug],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -83,7 +84,7 @@ export function CheckoutPage() {
     },
   });
 
-  const { data: gatewayConfigured } = useQuery({
+  const { data: gatewayConfigured, isError: gatewayError } = useQuery({
     queryKey: ['payment-gateway-status'],
     queryFn: async () => {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -96,7 +97,10 @@ export function CheckoutPage() {
           apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
         },
       });
-      if (!response.ok) return null;
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(payload.error || 'Could not check whether the payment gateway is configured.');
+      }
       const payload = await response.json().catch(() => ({})) as { configured?: boolean };
       return typeof payload.configured === 'boolean' ? payload.configured : null;
     },
@@ -191,9 +195,13 @@ export function CheckoutPage() {
   };
 
   const handlePayment = async () => {
-    if (!plan || totalAmount <= 0) return;
+    if (!plan || isFreePlan(plan) || totalAmount <= 0) return;
+    if (gatewayError) {
+      toast.error('Could not check the payment gateway. Please try again.');
+      return;
+    }
     if (paymentsOffline) {
-      toast.error('Paid checkout is not available yet. Please try again after payments go live, or contact support.');
+      toast.error('Payment gateway key is not configured.');
       return;
     }
     setPaying(true);
@@ -218,6 +226,7 @@ export function CheckoutPage() {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${accessToken}`,
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
         },
         body: JSON.stringify({
           planSlug,
@@ -248,8 +257,34 @@ export function CheckoutPage() {
           email: order.studentEmail,
         },
         theme: { color: '#0f766e' },
-        handler: () => {
-          window.location.href = `/payment/success?txn=${order.txnId}`;
+        handler: async (response) => {
+          try {
+            const verifyResponse = await fetch(apiUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${accessToken}`,
+                apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+              },
+              body: JSON.stringify({
+                action: 'verify',
+                txn_id: order.txnId,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
+            if (!verifyResponse.ok) {
+              const errData = await verifyResponse.json().catch(() => ({})) as { error?: string };
+              toast.error(errData.error || 'Payment was received but could not be verified yet. Check billing in a minute.');
+              window.location.href = `/payment/success?txn=${order.txnId}`;
+              return;
+            }
+            window.location.href = `/payment/success?txn=${order.txnId}`;
+          } catch {
+            toast.error('Payment was received but verification failed. Check billing shortly.');
+            window.location.href = `/payment/success?txn=${order.txnId}`;
+          }
         },
         modal: {
           ondismiss: () => {
@@ -277,6 +312,19 @@ export function CheckoutPage() {
       <StudentLayout>
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-govt-400" />
+        </div>
+      </StudentLayout>
+    );
+  }
+
+  if (planError) {
+    return (
+      <StudentLayout>
+        <div className="mx-auto max-w-md py-20 text-center">
+          <AlertCircle className="mx-auto h-12 w-12 text-navy-500" />
+          <h2 className="mt-4 text-lg font-semibold text-white">Could not load this plan</h2>
+          <p className="mt-2 text-sm text-navy-400">{planLoadError instanceof Error ? planLoadError.message : 'Please try again.'}</p>
+          <Button variant="outline" className="mt-4" onClick={() => { void refetchPlan(); }}>Try again</Button>
         </div>
       </StudentLayout>
     );
@@ -315,12 +363,21 @@ export function CheckoutPage() {
           </div>
         </div>
 
+        {gatewayError && (
+          <div className="flex items-start gap-3 rounded-xl border border-red-400/30 bg-red-500/10 p-4">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-300" />
+            <div>
+              <p className="text-sm font-semibold text-red-100">Could not check the payment gateway</p>
+              <p className="mt-1 text-sm text-red-100/80">Checkout stayed closed because the gateway status request failed. Refresh this page and try again.</p>
+            </div>
+          </div>
+        )}
         {paymentsOffline && (
           <div className="flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
             <div>
-              <p className="text-sm font-semibold text-amber-100">Paid checkout is not live yet</p>
-              <p className="mt-1 text-sm text-amber-100/80">Razorpay is not connected on this site, so Pro and Elite cannot be purchased right now. You can keep using the Free plan, or contact support if you need help.</p>
+              <p className="text-sm font-semibold text-amber-100">Payment gateway key is not configured</p>
+              <p className="mt-1 text-sm text-amber-100/80">Razorpay key ID and secret are not available on this site yet, so paid plans cannot be purchased. After the key is saved, checkout starts working without another code change.</p>
             </div>
           </div>
         )}
@@ -471,9 +528,9 @@ export function CheckoutPage() {
                   </div>
                 </div>
 
-                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={totalAmount <= 0 || paymentsOffline}>
+                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={totalAmount <= 0 || paymentsOffline || gatewayError}>
                   <Lock className="h-4 w-4" />
-                  {paymentsOffline ? 'Payments unavailable' : paying ? 'Processing...' : `Pay ₹${totalAmount}`}
+                  {gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payment gateway key is not configured' : paying ? 'Processing...' : `Pay ₹${totalAmount}`}
                 </Button>
 
                 <p className="text-center text-xs text-navy-500">

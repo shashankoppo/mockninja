@@ -13,7 +13,45 @@ import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { ErrorState } from '@/components/common/ErrorState';
 import { HomepageAdsTab } from '@/components/admin/HomepageAdsTab';
+
+interface HomepageRow {
+  section_key: string;
+  content_json: Record<string, unknown>;
+  updated_at?: string;
+}
+
+interface HeroContent {
+  badge?: string;
+  title?: string;
+  subtitle?: string;
+  ctaPrimary?: string;
+  ctaSecondary?: string;
+  enabled?: boolean;
+}
+
+interface StatItem {
+  value?: string;
+  label?: string;
+  suffix?: string;
+  detail?: string;
+}
+
+interface StatsContent {
+  enabled?: boolean;
+  stats?: StatItem[];
+}
+
+interface FeaturedMock {
+  id: string;
+  title: string;
+  category: string;
+  access: string;
+  status: string;
+  visibility: string;
+  meta_json: Record<string, unknown> | null;
+}
 
 type TabKey = 'sections' | 'hero' | 'testimonials' | 'faqs' | 'featured' | 'ads';
 
@@ -101,7 +139,7 @@ function SectionsTab() {
   const queryClient = useQueryClient();
   const [toggling, setToggling] = useState<string | null>(null);
 
-  const { data: sections, isLoading } = useQuery({
+  const { data: sections, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-homepage-sections'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -113,7 +151,7 @@ function SectionsTab() {
     },
   });
 
-  const sectionMap = new Map((sections || []).map((s: any) => [s.section_key, s.content_json as any]));
+  const sectionMap = new Map(((sections || []) as HomepageRow[]).map((s) => [s.section_key, s.content_json]));
 
   const toggleSection = async (key: string, current: boolean) => {
     setToggling(key);
@@ -136,6 +174,7 @@ function SectionsTab() {
 
   const groups = [...new Set(SECTION_ORDER.map((k) => SECTION_LABELS[k].group))];
 
+  if (isError) return <ErrorState title="Could not load homepage sections" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />;
   if (isLoading) return <Skeleton className="h-96 w-full" />;
 
   return (
@@ -188,10 +227,10 @@ function SectionsTab() {
 function HeroTab() {
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
-  const [hero, setHero] = useState<any>(null);
-  const [stats, setStats] = useState<any>(null);
+  const [hero, setHero] = useState<HeroContent | null>(null);
+  const [stats, setStats] = useState<StatsContent | null>(null);
 
-  const { data: sections, isLoading } = useQuery({
+  const { data: sections, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-homepage-hero'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -205,8 +244,9 @@ function HeroTab() {
 
   // Initialize local state when data loads
   if (!isLoading && hero === null && sections) {
-    const heroData = (sections as any[]).find((s) => s.section_key === 'hero')?.content_json || {};
-    const statsData = (sections as any[]).find((s) => s.section_key === 'stats_strip')?.content_json || {};
+    const rows = (sections || []) as HomepageRow[];
+    const heroData = (rows.find((s) => s.section_key === 'hero')?.content_json || {}) as HeroContent;
+    const statsData = (rows.find((s) => s.section_key === 'stats_strip')?.content_json || {}) as StatsContent;
     setHero(heroData);
     setStats(statsData);
   }
@@ -234,6 +274,7 @@ function HeroTab() {
     }
   };
 
+  if (isError) return <ErrorState title="Could not load hero and stats" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />;
   if (isLoading || !hero || !stats) return <Skeleton className="h-96 w-full" />;
 
   return (
@@ -272,7 +313,7 @@ function HeroTab() {
           <CardDescription>Leave values blank or as — to show live platform counts. Custom numbers override the live strip.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {(stats.stats || []).map((s: any, i: number) => (
+          {(stats.stats || []).map((s, i) => (
             <div key={i} className="grid gap-2 sm:grid-cols-4">
               <input
                 type="text"
@@ -330,7 +371,7 @@ function TestimonialsTab() {
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const { data: testimonials, isLoading } = useQuery({
+  const { data: testimonials, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-testimonials'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -384,6 +425,7 @@ function TestimonialsTab() {
     }
   };
 
+  if (isError) return <ErrorState title="Could not load testimonials" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />;
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
   return (
@@ -489,7 +531,7 @@ function FaqsTab() {
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const { data: faqs, isLoading } = useQuery({
+  const { data: faqs, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-faqs'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -556,12 +598,13 @@ function FaqsTab() {
     queryClient.invalidateQueries({ queryKey: ['home-faqs'] });
   };
 
+  if (isError) return <ErrorState title="Could not load FAQs" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />;
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button variant="primary" size="sm" onClick={() => setEditing({ question: '', answer: '', sort_order: (faqs as any[])?.length || 0 })}>
+        <Button variant="primary" size="sm" onClick={() => setEditing({ question: '', answer: '', sort_order: (faqs || []).length })}>
           <Plus className="h-4 w-4" /> Add FAQ
         </Button>
       </div>
@@ -643,7 +686,7 @@ function FeaturedTab() {
   const queryClient = useQueryClient();
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  const { data: mocks, isLoading } = useQuery({
+  const { data: mocks, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-featured-tests'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -655,11 +698,11 @@ function FeaturedTab() {
     },
   });
 
-  const toggleFeatured = async (mock: any) => {
+  const toggleFeatured = async (mock: FeaturedMock) => {
     setSavingId(mock.id);
     const meta = mock.meta_json || {};
     const isFeatured = meta.is_featured === true;
-    const newMeta = { ...meta, is_featured: !isFeatured };
+    const newMeta: Record<string, unknown> = { ...meta, is_featured: !isFeatured };
     if (!isFeatured) {
       newMeta.featured_order = Date.now();
     }
@@ -677,7 +720,7 @@ function FeaturedTab() {
     }
   };
 
-  const toggleVisibility = async (mock: any) => {
+  const toggleVisibility = async (mock: FeaturedMock) => {
     setSavingId(mock.id);
     const newVis = mock.visibility === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC';
     const { error } = await supabase
@@ -695,9 +738,10 @@ function FeaturedTab() {
     }
   };
 
+  if (isError) return <ErrorState title="Could not load featured tests" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />;
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
-  const published = ((mocks as any[]) || []).filter((m) => m.status === 'PUBLISHED');
+  const published = ((mocks || []) as FeaturedMock[]).filter((m) => m.status === 'PUBLISHED');
 
   return (
     <div className="space-y-4">
@@ -705,7 +749,7 @@ function FeaturedTab() {
         Feature tests to show them in the "Popular Mock Tests" section on the home page. Toggle visibility to control which tests appear publicly.
       </div>
       <div className="space-y-2">
-        {published.map((mock: any) => {
+        {published.map((mock) => {
           const isFeatured = mock.meta_json?.is_featured === true;
           const isPublic = mock.visibility === 'PUBLIC';
           return (

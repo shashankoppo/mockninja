@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 
 interface Subject {
@@ -40,7 +41,7 @@ export function AdminTopicsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: subjects, isLoading: subjectsLoading } = useQuery({
+  const { data: subjects, isLoading: subjectsLoading, isError: subjectsError, error: subjectsLoadError, refetch: refetchSubjects } = useQuery({
     queryKey: ['subjects'],
     queryFn: async () => {
       const { data, error } = await supabase.from('subjects').select('id, name').order('id');
@@ -63,7 +64,7 @@ export function AdminTopicsPage() {
     },
   });
 
-  const { data: chapters, isLoading: chaptersLoading } = useQuery({
+  const { data: chapters, isLoading: chaptersLoading, isError: chaptersError, error: chaptersLoadError, refetch: refetchChapters } = useQuery({
     queryKey: ['chapters-admin'],
     queryFn: async () => {
       const { data, error } = await supabase.from('chapters').select('id, subject_id, name, class_level, ordinal').order('subject_id').order('ordinal');
@@ -235,7 +236,9 @@ export function AdminTopicsPage() {
           </div>
         </div>
 
-        {loading ? (
+        {subjectsError || chaptersError ? (
+          <ErrorState title="Could not load topics" description={(subjectsLoadError instanceof Error ? subjectsLoadError.message : chaptersLoadError instanceof Error ? chaptersLoadError.message : undefined)} action={<Button variant="secondary" onClick={() => { void refetchSubjects(); void refetchChapters(); }}>Try again</Button>} />
+        ) : loading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-40 w-full" />)}
           </div>

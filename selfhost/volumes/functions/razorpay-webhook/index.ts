@@ -8,15 +8,18 @@ const corsHeaders = {
 };
 
 async function loadRazorpay(admin: ReturnType<typeof createClient>) {
-  const { data } = await admin
+  const { data, error } = await admin
     .from("integration_secrets")
     .select("key, value")
     .in("key", ["razorpay_key_id", "razorpay_key_secret", "razorpay_webhook_secret"]);
+  if (error) {
+    console.error("Could not read Razorpay secrets from integration_secrets:", error.message);
+  }
   const saved = new Map((data ?? []).map((row: { key: string; value: string }) => [row.key, row.value]));
   return {
-    keyId: saved.get("razorpay_key_id") || Deno.env.get("RAZORPAY_KEY_ID") || "",
-    keySecret: saved.get("razorpay_key_secret") || Deno.env.get("RAZORPAY_KEY_SECRET") || "",
-    webhookSecret: saved.get("razorpay_webhook_secret") || Deno.env.get("RAZORPAY_WEBHOOK_SECRET") || "",
+    keyId: (saved.get("razorpay_key_id") || Deno.env.get("RAZORPAY_KEY_ID") || "").trim(),
+    keySecret: (saved.get("razorpay_key_secret") || Deno.env.get("RAZORPAY_KEY_SECRET") || "").trim(),
+    webhookSecret: (saved.get("razorpay_webhook_secret") || Deno.env.get("RAZORPAY_WEBHOOK_SECRET") || "").trim(),
   };
 }
 
@@ -131,6 +134,8 @@ Deno.serve(async (req: Request) => {
           expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
         } else if (plan.billing_period === "QUARTERLY") {
           expiresAt = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString();
+        } else if (plan.billing_period === "LIFETIME" || plan.billing_period === "ONE_TIME") {
+          expiresAt = null;
         } else {
           expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
         }

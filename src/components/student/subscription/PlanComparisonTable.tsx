@@ -2,6 +2,7 @@ import { Check, X } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Plan } from './PlanCard';
 import { displayPlanFeatures } from '@/lib/plan-features';
+import { isFreePlan } from '@/lib/plans';
 
 const periodShort: Record<string, string> = {
   MONTHLY: 'mo',
@@ -46,7 +47,7 @@ export function PlanComparisonTable({ plans, currentPlanId }: PlanComparisonTabl
               <th scope="row" className="px-6 py-4 text-left font-semibold text-navy-200">Price</th>
               {plans.map((p) => (
                 <td key={p.id} className="px-4 py-4 text-center font-bold text-white">
-                  {p.price_inr === 0 ? 'Free' : `₹${p.price_inr}/${periodShort[p.billing_period] ?? 'mo'}`}
+                  {isFreePlan(p) ? 'Free' : `₹${p.price_inr}/${periodShort[p.billing_period] ?? 'mo'}`}
                 </td>
               ))}
             </tr>

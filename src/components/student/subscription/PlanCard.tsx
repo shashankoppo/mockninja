@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { displayPlanFeatures } from '@/lib/plan-features';
+import { isFreePlan } from '@/lib/plans';
 
 export interface Plan {
   id: string;
@@ -66,7 +67,7 @@ export function PlanCard({
 }: PlanCardProps) {
   const Icon = planIcons[plan.slug] || Sparkles;
   const accent = planAccents[plan.slug] || planAccents.free;
-  const isFree = plan.price_inr === 0;
+  const isFree = isFreePlan(plan);
   const isPopular = plan.slug === 'pro';
   const features = displayPlanFeatures(plan.features_json);
 

@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useSubscriptionPlans } from '@/features/home/services/queries';
 import { useAuth } from '@/lib/auth';
 import { displayPlanFeatures } from '@/lib/plan-features';
+import { isFreePlan } from '@/lib/plans';
 
 interface SubPlan {
   id: string;
@@ -57,7 +58,7 @@ export function PricingPage() {
 
         <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2 lg:grid-cols-3">
           {activePlans.map((plan) => {
-            const isFree = plan.price_inr === 0;
+            const isFree = isFreePlan(plan);
             const isPopular = plan.slug === popularSlug;
             const features = displayPlanFeatures(plan.features_json);
             return (
