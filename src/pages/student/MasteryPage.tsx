@@ -6,6 +6,7 @@ import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Belt, beltProgress } from '@/components/common/Belt';
@@ -57,7 +58,7 @@ export function MasteryPage() {
     },
   });
 
-  const { data: mastery, isLoading } = useQuery({
+  const { data: mastery, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['mastery-scores', user?.id],
     queryFn: async () => {
       if (!user) return [] as MasteryRow[];
@@ -131,6 +132,8 @@ export function MasteryPage() {
             <Skeleton className="h-48 w-full" />
             <Skeleton className="h-48 w-full" />
           </div>
+        ) : isError ? (
+          <ErrorState title="Could not load mastery" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
         ) : !hasData ? (
           <Card>
             <CardContent className="py-12 text-center">

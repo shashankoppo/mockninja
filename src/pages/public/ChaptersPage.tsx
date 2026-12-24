@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Search, ChevronRight, BookOpen, SlidersHorizontal } from 'lucide-react';
-import { PublicLayout } from '@/layouts/PublicLayout';
+import { PortalOrPublicLayout } from '@/layouts/PortalOrPublicLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -93,7 +93,7 @@ export function ChaptersPage() {
   };
 
   return (
-    <PublicLayout>
+    <PortalOrPublicLayout>
       <div className="container-app py-10">
         <div className="mb-8 rounded-3xl border border-white/10 bg-gradient-to-br from-teal-500/10 via-white/[.04] to-sky-500/10 p-6 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-[.18em] text-teal-300">Targeted revision</p>
@@ -224,6 +224,6 @@ export function ChaptersPage() {
           </div>
         )}
       </div>
-    </PublicLayout>
+    </PortalOrPublicLayout>
   );
 }

@@ -6,6 +6,8 @@ import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
@@ -50,7 +52,7 @@ export function LeaderboardPage() {
     enabled: !!user,
   });
 
-  const { data: leaderboard, isLoading: lbLoading } = useQuery({
+  const { data: leaderboard, isLoading: lbLoading, isError: lbError, error: lbLoadError, refetch: refetchLeaderboard } = useQuery({
     queryKey: ['leaderboard', selectedSubject],
     queryFn: async () => {
       if (!selectedSubject) return [] as LeaderboardRow[];
@@ -143,6 +145,8 @@ export function LeaderboardPage() {
         {/* Leaderboard */}
         {lbLoading ? (
           <Skeleton className="h-96 w-full" />
+        ) : lbError ? (
+          <ErrorState title="Could not load the leaderboard" description={lbLoadError instanceof Error ? lbLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchLeaderboard(); }}>Try again</Button>} />
         ) : !selectedSubject ? (
           <EmptyState title={t('leaderboard.noSubjects')} description={t('leaderboard.noSubjectsDesc')} />
         ) : (leaderboard || []).length === 0 ? (

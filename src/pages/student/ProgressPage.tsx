@@ -5,6 +5,8 @@ import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
@@ -38,7 +40,7 @@ export function ProgressPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
 
-  const { data: mastery, isLoading: masteryLoading } = useQuery({
+  const { data: mastery, isLoading: masteryLoading, isError: masteryError, error: masteryLoadError, refetch: refetchMastery } = useQuery({
     queryKey: ['mastery', user?.id],
     queryFn: async () => {
       if (!user) return [] as MasteryRow[];
@@ -52,7 +54,7 @@ export function ProgressPage() {
     enabled: !!user,
   });
 
-  const { data: chapters } = useQuery({
+  const { data: chapters, isError: chaptersError, refetch: refetchChapters } = useQuery({
     queryKey: ['chapters-all'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -65,7 +67,7 @@ export function ProgressPage() {
     },
   });
 
-  const { data: attempts } = useQuery({
+  const { data: attempts, isError: attemptsError, refetch: refetchAttempts } = useQuery({
     queryKey: ['progress-attempts', user?.id],
     queryFn: async () => {
       if (!user) return [];
@@ -141,6 +143,18 @@ export function ProgressPage() {
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-64 w-full" />
         </div>
+      </StudentLayout>
+    );
+  }
+
+  if (masteryError || chaptersError || attemptsError) {
+    return (
+      <StudentLayout>
+        <ErrorState
+          title="Could not load progress"
+          description={masteryLoadError instanceof Error ? masteryLoadError.message : undefined}
+          action={<Button variant="secondary" onClick={() => { void refetchMastery(); void refetchChapters(); void refetchAttempts(); }}>Try again</Button>}
+        />
       </StudentLayout>
     );
   }

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Search, ChevronRight, SlidersHorizontal, Download, Eye, Layers } from 'lucide-react';
-import { PublicLayout } from '@/layouts/PublicLayout';
+import { PortalOrPublicLayout } from '@/layouts/PortalOrPublicLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -69,7 +69,7 @@ export function PreviousYearPapersPage() {
   const publishedYears = new Set((yearStats ?? []).map((row) => row.year));
 
   return (
-    <PublicLayout>
+    <PortalOrPublicLayout>
       <div className="container-app py-10">
         <div className="mb-8 rounded-3xl border border-white/10 bg-gradient-to-br from-white/[.08] to-vibe-500/[.08] p-6 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-[.18em] text-teal-300">Previous-year library</p>
@@ -208,6 +208,6 @@ export function PreviousYearPapersPage() {
           </div>
         )}
       </div>
-    </PublicLayout>
+    </PortalOrPublicLayout>
   );
 }

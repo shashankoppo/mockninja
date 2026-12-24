@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorState } from '@/components/common/ErrorState';
 import { ScoreTrendChart, type ScorePoint } from '@/components/student/ScoreTrendChart';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
@@ -58,7 +59,7 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
 
-  const { data: attempts, isLoading } = useQuery({
+  const { data: attempts, isLoading, isError: attemptsError, error: attemptsLoadError, refetch: refetchAttempts } = useQuery({
     queryKey: ['dashboard-attempts', user?.id],
     queryFn: async () => {
       if (!user) return [];
@@ -80,7 +81,7 @@ export function DashboardPage() {
   const submitted = (attempts || []).filter((a) => a.status === 'SUBMITTED');
   const lastAttempt = submitted[0];
 
-  const { data: stats } = useQuery({
+  const { data: stats, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ['dashboard-stats', user?.id],
     queryFn: async () => {
       if (!user) return { totalAttempts: 0, avgScore: 0, bestScore: 0, totalQuestions: 0 };
@@ -123,17 +124,20 @@ export function DashboardPage() {
     enabled: !!user,
   });
 
-  const { data: dashboardData, isLoading: ddLoading } = useQuery<DashboardData>({
+  const { data: dashboardData, isLoading: ddLoading, isError: overviewError, refetch: refetchOverview } = useQuery<DashboardData>({
     queryKey: ['dashboard-overview', user?.id],
     queryFn: async () => {
       if (!user) return { subjects: [], streak: { streak_days: 0, last_active: null, total_attempts_this_week: 0, daily_goal: 1, goal_progress: 0 }, totalChapters: 0, totalQuestions: 0 };
 
-      const { data: subjects } = await supabase.from('subjects').select('id, name').order('id');
-      const { data: chapters } = await supabase.from('chapters').select('id, subject_id, name').order('subject_id');
-      const { data: mastery } = await supabase
+      const { data: subjects, error: subjectsError } = await supabase.from('subjects').select('id, name').order('id');
+      if (subjectsError) throw subjectsError;
+      const { data: chapters, error: chaptersError } = await supabase.from('chapters').select('id, subject_id, name').order('subject_id');
+      if (chaptersError) throw chaptersError;
+      const { data: mastery, error: masteryError } = await supabase
         .from('mastery_scores')
         .select('chapter_id, belt, score, evidence_count')
         .eq('user_id', user.id);
+      if (masteryError) throw masteryError;
 
       const subjectMap = new Map((subjects || []).map((s) => [s.id, s.name]));
       const chapterSubjectMap = new Map((chapters || []).map((c) => [c.id, c.subject_id]));
@@ -170,13 +174,14 @@ export function DashboardPage() {
         };
       });
 
-      const { data: recentAttempts } = await supabase
+      const { data: recentAttempts, error: recentError } = await supabase
         .from('attempts')
         .select('submitted_at')
         .eq('user_id', user.id)
         .eq('status', 'SUBMITTED')
         .order('submitted_at', { ascending: false })
         .limit(30);
+      if (recentError) throw recentError;
 
       const now = new Date();
       const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -263,7 +268,7 @@ export function DashboardPage() {
     },
   });
 
-  const { data: scoreTrend, isLoading: trendLoading } = useQuery<ScorePoint[]>({
+  const { data: scoreTrend, isLoading: trendLoading, isError: trendError, refetch: refetchTrend } = useQuery<ScorePoint[]>({
     queryKey: ['dashboard-score-trend', user?.id],
     queryFn: async () => {
       if (!user) return [];
@@ -330,6 +335,13 @@ export function DashboardPage() {
   return (
     <StudentLayout>
       <div className="space-y-4 sm:space-y-6">
+        {(attemptsError || statsError || overviewError) && (
+          <ErrorState
+            title="Could not load your dashboard"
+            description={attemptsLoadError instanceof Error ? attemptsLoadError.message : 'Counts stay hidden until this request succeeds.'}
+            action={<Button variant="secondary" onClick={() => { void refetchAttempts(); void refetchStats(); void refetchOverview(); }}>Try again</Button>}
+          />
+        )}
         {/* Welcome banner with streak */}
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#11121c] via-[#161725] to-[#11121c] p-4 text-white shadow-lg sm:p-6">
           <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-sky-400/10 blur-3xl" />
@@ -436,6 +448,8 @@ export function DashboardPage() {
           <CardContent>
             {trendLoading ? (
               <Skeleton className="h-48 w-full" />
+            ) : trendError ? (
+              <ErrorState title="Score trend could not be loaded" action={<Button variant="secondary" size="sm" onClick={() => { void refetchTrend(); }}>Try again</Button>} />
             ) : scoreTrend && scoreTrend.length > 0 ? (
               <ScoreTrendChart points={scoreTrend} />
             ) : (

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, Lock, Play } from 'lucide-react';
-import { PublicLayout } from '@/layouts/PublicLayout';
+import { PortalOrPublicLayout } from '@/layouts/PortalOrPublicLayout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PyqPdfViewer } from '@/components/pyq/PyqPdfViewer';
@@ -87,7 +87,7 @@ export function PyqPaperPage() {
   };
 
   return (
-    <PublicLayout>
+    <PortalOrPublicLayout>
       <div className="container-app py-8">
         <Link to="/previous-year-papers" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-teal-300 hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Back to library
@@ -167,6 +167,6 @@ export function PyqPaperPage() {
           </div>
         )}
       </div>
-    </PublicLayout>
+    </PortalOrPublicLayout>
   );
 }

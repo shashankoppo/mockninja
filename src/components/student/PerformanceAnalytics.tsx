@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { TrendingUp, Clock, Target, Gauge, BookOpen, Award } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
@@ -40,7 +42,7 @@ interface AnalyticsData {
 export function PerformanceAnalytics() {
   const { user } = useAuth();
 
-  const { data, isLoading } = useQuery<AnalyticsData>({
+  const { data, isLoading, isError, error, refetch } = useQuery<AnalyticsData>({
     queryKey: ['performance-analytics', user?.id],
     queryFn: async () => {
       if (!user) throw new Error('No user');
@@ -155,6 +157,16 @@ export function PerformanceAnalytics() {
         <Skeleton className="h-64 w-full" />
         <Skeleton className="h-48 w-full" />
       </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        title="Could not load analytics"
+        description={error instanceof Error ? error.message : undefined}
+        action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>}
+      />
     );
   }
 

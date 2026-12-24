@@ -1,0 +1,242 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  Award, BarChart3, Bell, BookOpen, Bookmark, Calendar, ClipboardList,
+  CreditCard, Flag, Flame, History, Home, Layers, NotebookPen, Receipt,
+  Settings, Target, TrendingUp, Trophy, User,
+} from 'lucide-react';
+
+export interface StudentNavItem {
+  to: string;
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+  end?: boolean;
+  keywords: string[];
+}
+
+export interface StudentNavGroup {
+  id: string;
+  label: string;
+  items: StudentNavItem[];
+}
+
+export const STUDENT_NAV_GROUPS: StudentNavGroup[] = [
+  {
+    id: 'home',
+    label: 'Home',
+    items: [
+      {
+        to: '/dashboard',
+        label: 'Dashboard',
+        hint: 'Today, streak, resume, and next practice.',
+        icon: Home,
+        end: true,
+        keywords: ['home', 'overview', 'start'],
+      },
+    ],
+  },
+  {
+    id: 'practice',
+    label: 'Practice',
+    items: [
+      {
+        to: '/mocks',
+        label: 'Mock tests',
+        hint: 'Full-length, subject, and chapter papers.',
+        icon: ClipboardList,
+        keywords: ['mocks', 'tests', 'exam'],
+      },
+      {
+        to: '/dpp',
+        label: 'Daily practice',
+        hint: 'Today’s DPP and custom chapter sets.',
+        icon: Flame,
+        keywords: ['dpp', 'daily', 'practice'],
+      },
+      {
+        to: '/chapters',
+        label: 'Chapter practice',
+        hint: 'Pick a chapter and start questions.',
+        icon: BookOpen,
+        keywords: ['chapters', 'pcm', 'topics'],
+      },
+      {
+        to: '/previous-year-papers',
+        label: 'PYQ library',
+        hint: 'View published previous-year papers.',
+        icon: BookOpen,
+        keywords: ['pyq', 'previous year', 'papers'],
+      },
+      {
+        to: '/series',
+        label: 'Test series',
+        hint: 'Grouped mock packs in order.',
+        icon: Layers,
+        keywords: ['series', 'pack'],
+      },
+      {
+        to: '/attempted-tests',
+        label: 'Attempted tests',
+        hint: 'Every started and submitted paper.',
+        icon: History,
+        keywords: ['history', 'attempts', 'results'],
+      },
+    ],
+  },
+  {
+    id: 'review',
+    label: 'Review',
+    items: [
+      {
+        to: '/mastery',
+        label: 'Mastery',
+        hint: 'Belt level for every chapter.',
+        icon: Award,
+        keywords: ['belts', 'chapters'],
+      },
+      {
+        to: '/focus',
+        label: 'Focus',
+        hint: 'Weak topics that need the next session.',
+        icon: Target,
+        keywords: ['weak', 'topics'],
+      },
+      {
+        to: '/mistake-notebook',
+        label: 'Mistake notebook',
+        hint: 'Wrong answers ready to retry.',
+        icon: NotebookPen,
+        keywords: ['mistakes', 'wrong'],
+      },
+      {
+        to: '/bookmarks',
+        label: 'Saved questions',
+        hint: 'Questions you marked to revisit.',
+        icon: Bookmark,
+        keywords: ['bookmarks', 'saved'],
+      },
+      {
+        to: '/resources',
+        label: 'Resources',
+        hint: 'Notes, formulas, and revision tools.',
+        icon: BookOpen,
+        keywords: ['notes', 'formulas', 'vault'],
+      },
+    ],
+  },
+  {
+    id: 'insights',
+    label: 'Insights',
+    items: [
+      {
+        to: '/performance',
+        label: 'Progress',
+        hint: 'Score trend and chapter strengths.',
+        icon: BarChart3,
+        keywords: ['progress', 'scores'],
+      },
+      {
+        to: '/analytics',
+        label: 'Analytics',
+        hint: 'Accuracy, speed, and subject split.',
+        icon: TrendingUp,
+        keywords: ['analytics', 'accuracy'],
+      },
+      {
+        to: '/leaderboard',
+        label: 'Leaderboard',
+        hint: 'Opted-in ranks on mocks and series.',
+        icon: Trophy,
+        keywords: ['rank', 'leaderboard'],
+      },
+      {
+        to: '/study-plan',
+        label: 'Study plan',
+        hint: 'Recommended chapters and daily goals.',
+        icon: Calendar,
+        keywords: ['plan', 'schedule'],
+      },
+    ],
+  },
+  {
+    id: 'account',
+    label: 'Account',
+    items: [
+      {
+        to: '/subscription',
+        label: 'Plans',
+        hint: 'Free, Pro, and Elite access.',
+        icon: CreditCard,
+        keywords: ['subscription', 'pricing', 'upgrade'],
+      },
+      {
+        to: '/billing',
+        label: 'Billing',
+        hint: 'Payments, invoices, and plan status.',
+        icon: Receipt,
+        keywords: ['payments', 'invoice'],
+      },
+      {
+        to: '/notifications',
+        label: 'Notifications',
+        hint: 'Reminders, support replies, and alerts.',
+        icon: Bell,
+        keywords: ['alerts', 'inbox'],
+      },
+      {
+        to: '/report-question',
+        label: 'Report a question',
+        hint: 'Flag a wrong or unclear item.',
+        icon: Flag,
+        keywords: ['report', 'flag'],
+      },
+      {
+        to: '/settings',
+        label: 'Profile',
+        hint: 'Name, language, and study settings.',
+        icon: User,
+        keywords: ['profile', 'settings'],
+      },
+      {
+        to: '/account',
+        label: 'Account',
+        hint: 'Email, security, and data controls.',
+        icon: Settings,
+        keywords: ['account', 'password', 'privacy'],
+      },
+    ],
+  },
+];
+
+export const STUDENT_NAV_ITEMS = STUDENT_NAV_GROUPS.flatMap((group) => group.items);
+
+export function isStudentNavActive(pathname: string, item: StudentNavItem) {
+  if (item.end || item.to === '/dashboard') return pathname === item.to;
+  if (item.to === '/previous-year-papers') {
+    return pathname === item.to || pathname.startsWith('/previous-year-papers/') || pathname === '/pyqs';
+  }
+  if (item.to === '/performance') return pathname === '/performance' || pathname === '/progress';
+  if (item.to === '/series') return pathname === '/series' || pathname === '/test-series';
+  return pathname === item.to || pathname.startsWith(`${item.to}/`);
+}
+
+export function matchStudentNavItem(pathname: string) {
+  return STUDENT_NAV_ITEMS.find((item) => isStudentNavActive(pathname, item));
+}
+
+export function matchStudentNavGroup(pathname: string) {
+  return STUDENT_NAV_GROUPS.find((group) => group.items.some((item) => isStudentNavActive(pathname, item)));
+}
+
+export function filterStudentNavGroups(query: string) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return STUDENT_NAV_GROUPS;
+  return STUDENT_NAV_GROUPS
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        `${item.label} ${item.hint} ${item.to} ${item.keywords.join(' ')}`.toLowerCase().includes(needle),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+}

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
 import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
+import { ErrorState } from '@/components/common/ErrorState';
 
 interface Transaction {
   id: string;
@@ -52,7 +53,7 @@ export function BillingPage() {
   const [refundTxnId, setRefundTxnId] = useState<string | null>(null);
   const [refundReason, setRefundReason] = useState('');
 
-  const { data: transactions, isLoading } = useQuery({
+  const { data: transactions, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['billing-transactions', user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -301,6 +302,10 @@ Not affiliated with NTA.`;
             {isLoading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="h-6 w-6 animate-spin text-govt-400" />
+              </div>
+            ) : isError ? (
+              <div className="p-4">
+                <ErrorState title="Could not load billing history" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
               </div>
             ) : (transactions || []).length === 0 ? (
               <div className="py-12 text-center">

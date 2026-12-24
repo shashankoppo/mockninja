@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
@@ -57,7 +58,7 @@ export function StudyPlanPage() {
     }
   };
 
-  const { data: mastery, isLoading } = useQuery({
+  const { data: mastery, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['mastery-plan', user?.id],
     queryFn: async () => {
       if (!user) return [];
@@ -206,6 +207,14 @@ export function StudyPlanPage() {
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-48 w-full" />
         </div>
+      </StudentLayout>
+    );
+  }
+
+  if (isError) {
+    return (
+      <StudentLayout>
+        <ErrorState title="Could not load your study plan" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
       </StudentLayout>
     );
   }

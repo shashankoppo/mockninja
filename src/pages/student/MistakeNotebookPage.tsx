@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { mistakeReattempt } from '@/lib/exam-api';
@@ -33,7 +34,7 @@ export function MistakeNotebookPage() {
     if (saved) setArchived(new Set(JSON.parse(saved) as string[]));
   }, [user]);
 
-  const { data: mistakes, isLoading } = useQuery({
+  const { data: mistakes, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['mistake-notebook', user?.id, filter],
     queryFn: async () => {
       if (!user) return [];
@@ -244,6 +245,8 @@ export function MistakeNotebookPage() {
           <div className="space-y-3">
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-32 w-full" />)}
           </div>
+        ) : isError ? (
+          <ErrorState title="Could not load mistakes" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
         ) : filtered.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center">

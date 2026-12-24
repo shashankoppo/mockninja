@@ -6,6 +6,8 @@ import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Belt } from '@/components/common/Belt';
@@ -21,7 +23,7 @@ export function FocusPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
 
-  const { data: focusTopics, isLoading: focusLoading } = useQuery({
+  const { data: focusTopics, isLoading: focusLoading, isError: focusError, error: focusLoadError, refetch: refetchFocus } = useQuery({
     queryKey: ['focus-topics', user?.id],
     queryFn: async () => {
       if (!user) return [] as FocusTopic[];
@@ -126,6 +128,14 @@ export function FocusPage() {
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-64 w-full" />
         </div>
+      </StudentLayout>
+    );
+  }
+
+  if (focusError) {
+    return (
+      <StudentLayout>
+        <ErrorState title="Could not load focus topics" description={focusLoadError instanceof Error ? focusLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchFocus(); }}>Try again</Button>} />
       </StudentLayout>
     );
   }

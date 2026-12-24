@@ -6,6 +6,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorState } from '@/components/common/ErrorState';
+import { Button } from '@/components/ui/button';
 import { Math as MathTex } from '@/components/Math';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
@@ -38,7 +40,7 @@ export function BookmarksPage() {
   const [difficultyFilter, setDifficultyFilter] = useState('all');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 
-  const { data: bookmarks, isLoading } = useQuery<BookmarkWithQuestion[]>({
+  const { data: bookmarks, isLoading, isError, error, refetch } = useQuery<BookmarkWithQuestion[]>({
     queryKey: ['bookmarks', user?.id],
     queryFn: async () => {
       if (!user) return [];
@@ -169,6 +171,8 @@ export function BookmarksPage() {
           <div className="space-y-3">
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-28 w-full" />)}
           </div>
+        ) : isError ? (
+          <ErrorState title="Could not load saved questions" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
         ) : filtered.length === 0 ? (
           <EmptyState
             title={search ? 'No matching bookmarks' : 'No bookmarks yet'}
