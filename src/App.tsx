@@ -8,6 +8,7 @@ import { MaintenanceGate } from '@/components/common/MaintenanceGate';
 import { ThemeProvider } from '@/lib/theme';
 import { Toaster } from '@/components/ui/toast';
 import { AuthProvider } from '@/lib/auth';
+import { PostLoginRedirect } from '@/components/auth/PostLoginRedirect';
 import { Seo } from '@/components/common/Seo';
 import { appRoutes } from '@/routes/appRoutes';
 import '@/i18n';
@@ -95,6 +96,7 @@ function App() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
           <BrowserRouter>
+            <PostLoginRedirect />
             <DemoModeBanner />
             <OfflineBanner />
             <RouteMetaManager />

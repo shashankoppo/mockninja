@@ -17,7 +17,9 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
   if (loading) return <LoadingScreen />;
 
   if (!session || mfaPending) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    const next = `${location.pathname}${location.search}`;
+    const loginTo = next && next !== '/' ? `/login?next=${encodeURIComponent(next)}` : '/login';
+    return <Navigate to={loginTo} state={{ from: next }} replace />;
   }
 
   if (needsOnboarding && location.pathname !== '/onboarding') {

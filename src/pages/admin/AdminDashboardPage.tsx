@@ -82,7 +82,7 @@ export function AdminDashboardPage() {
     },
   });
 
-  const { data: paymentStatus } = useQuery({
+  const { data: paymentStatus, isError: paymentStatusFailed, refetch: refetchPaymentStatus } = useQuery({
     queryKey: ['admin-payment-settings'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_payment_settings_status');
@@ -145,7 +145,7 @@ export function AdminDashboardPage() {
     },
   });
 
-  const { data: workQueue } = useQuery({
+  const { data: workQueue, isError: workQueueFailed, refetch: refetchWorkQueue } = useQuery({
     queryKey: ['admin-work-queue'],
     queryFn: async () => {
       const [review, drafts, reports, rejected] = await Promise.all([
@@ -205,7 +205,22 @@ export function AdminDashboardPage() {
             action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>}
           />
         )}
+        {paymentStatusFailed && (
+          <ErrorState
+            title="Couldn't load payment status"
+            description="The launch checklist cannot confirm Razorpay until this request succeeds."
+            action={<Button variant="secondary" onClick={() => { void refetchPaymentStatus(); }}>Try again</Button>}
+          />
+        )}
+        {workQueueFailed && (
+          <ErrorState
+            title="Couldn't load the work queue"
+            description="Review, draft, and report counts are hidden until this request succeeds."
+            action={<Button variant="secondary" onClick={() => { void refetchWorkQueue(); }}>Try again</Button>}
+          />
+        )}
 
+        {!isError && (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {isLoading
             ? [1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-20 w-full" />)
@@ -226,6 +241,7 @@ export function AdminDashboardPage() {
                 </button>
               ))}
         </div>
+        )}
 
         <div className="grid gap-4 xl:grid-cols-3">
           <Card className="xl:col-span-2">
@@ -234,6 +250,9 @@ export function AdminDashboardPage() {
               <CardDescription>Open the job that unblocks students.</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
+              {workQueueFailed ? (
+                <p className="px-5 py-8 text-sm text-zinc-400">Work queue counts are unavailable.</p>
+              ) : (
               <div className="divide-y divide-white/10">
                 {queue.map((item) => (
                   <button
@@ -250,6 +269,7 @@ export function AdminDashboardPage() {
                   </button>
                 ))}
               </div>
+              )}
             </CardContent>
           </Card>
 
@@ -306,7 +326,9 @@ export function AdminDashboardPage() {
                 {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
               </div>
             ) : recentFailed ? (
-              <p className="px-5 py-8 text-sm text-zinc-400">Recent attempts could not be loaded.</p>
+              <div className="p-4">
+                <ErrorState title="Recent attempts could not be loaded" action={<Button variant="secondary" onClick={() => { void queryClient.invalidateQueries({ queryKey: ['admin-recent-attempts'] }); }}>Try again</Button>} />
+              </div>
             ) : (recentAttempts || []).length === 0 ? (
               <p className="px-5 py-8 text-sm text-zinc-400">No attempts yet.</p>
             ) : (

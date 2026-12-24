@@ -299,7 +299,7 @@ export function LoginPage() {
                   or
                   <span className="h-px flex-1 bg-current opacity-20" />
                 </div>
-                <GoogleSignInButton onError={setError} />
+                <GoogleSignInButton onError={setError} returnTo={from || undefined} />
 
                 <p className="mt-6 text-center text-sm text-navy-400">
                   {t('auth.noAccount')}{' '}

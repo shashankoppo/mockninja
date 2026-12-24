@@ -1522,7 +1522,7 @@ export function AdminSiteSettingsPage() {
     { platform: 'Telegram', url: '' },
   ]);
 
-  const { data: savedSettings } = useQuery({
+  const { data: savedSettings, isLoading: settingsLoading, isError: settingsError, error: settingsLoadError, refetch: refetchSettings } = useQuery({
     queryKey: ['site-settings-draft'],
     queryFn: async () => {
       const { data, error: qError } = await supabase
@@ -1580,11 +1580,12 @@ export function AdminSiteSettingsPage() {
     setError(null);
 
     try {
-      await supabase.from('platform_settings').upsert([
+      const { error: saveError } = await supabase.from('platform_settings').upsert([
         { key: 'SITE_GLOBAL_DRAFT', value: global },
         { key: 'CONTACT_DESKS_DRAFT', value: contactDesks },
         { key: 'SOCIAL_LINKS_DRAFT', value: socialLinks },
       ], { onConflict: 'key' });
+      if (saveError) throw saveError;
       toast.success('Draft saved');
       queryClient.invalidateQueries({ queryKey: ['site-settings-draft'] });
     } catch (err) {
@@ -1604,9 +1605,10 @@ export function AdminSiteSettingsPage() {
     setError(null);
     try {
       // Publish: copy draft values to published keys
-      await supabase.from('platform_settings').upsert([
+      const { error: publishError } = await supabase.from('platform_settings').upsert([
         { key: 'SITE_GLOBAL_PUBLISHED', value: { ...global, contact_desks: contactDesks, social_links: socialLinks } },
       ], { onConflict: 'key' });
+      if (publishError) throw publishError;
       toast.success('Site settings published');
       queryClient.invalidateQueries({ queryKey: ['site-settings-draft'] });
       queryClient.invalidateQueries({ queryKey: ['public-settings'] });
@@ -1657,6 +1659,12 @@ export function AdminSiteSettingsPage() {
           <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
         )}
 
+        {settingsError ? (
+          <ErrorState title="Could not load site settings" description={settingsLoadError instanceof Error ? settingsLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchSettings(); }}>Try again</Button>} />
+        ) : settingsLoading ? (
+          <Skeleton className="h-64 w-full" />
+        ) : (
+        <>
         {/* Global settings */}
         <Card>
           <CardHeader>
@@ -1915,6 +1923,8 @@ export function AdminSiteSettingsPage() {
             Publish
           </Button>
         </div>
+        </>
+        )}
       </div>
     </AdminLayout>
   );

@@ -53,7 +53,10 @@ export function PaymentGatewayCard() {
     }
     setKeySecret('');
     setWebhookSecret('');
-    toast.success('Razorpay settings saved. Checkout can take payments now.');
+    const secretReady = Boolean(keySecret.trim() || data?.key_secret_set);
+    toast.success(secretReady
+      ? 'Razorpay settings saved. Checkout can take payments now.'
+      : 'Key ID saved. Add the key secret before checkout can take payments.');
     queryClient.invalidateQueries({ queryKey: ['admin-payment-settings'] });
   };
 
