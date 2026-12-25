@@ -166,7 +166,7 @@ export function AdminDashboardPage() {
   const launchChecks = [
     { label: 'Chapters mapped', done: (stats?.chapters ?? 0) > 0, to: '/admin/topics' },
     { label: 'Published questions', done: (stats?.publishedQuestions ?? 0) > 0, to: '/admin/questions?status=PUBLISHED' },
-    { label: 'Published mocks', done: (stats?.publishedMocks ?? 0) > 0, to: '/admin/mocks' },
+    { label: 'Published mock tests', done: (stats?.publishedMocks ?? 0) > 0, to: '/admin/mocks' },
     { label: 'LiteLLM ready', done: aiReady, to: '/admin/ai?tab=provider' },
     { label: 'Payments configured', done: paymentsReady, to: '/admin/billing' },
     { label: 'Site open to students', done: !maintenanceMode, to: '/admin' },
@@ -226,7 +226,7 @@ export function AdminDashboardPage() {
             ? [1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-20 w-full" />)
             : [
                 { label: 'Questions', value: stats?.questions ?? 0, to: '/admin/questions' },
-                { label: 'Published mocks', value: stats?.publishedMocks ?? 0, to: '/admin/mocks' },
+                { label: 'Mock tests', value: stats?.publishedMocks ?? 0, to: '/admin/mocks' },
                 { label: 'Students', value: stats?.students ?? 0, to: '/admin/users' },
                 { label: 'Attempts', value: stats?.attempts ?? 0, to: '/admin/attempts' },
               ].map((card) => (

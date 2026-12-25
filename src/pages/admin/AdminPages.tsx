@@ -86,7 +86,8 @@ export function AdminExamSettingsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">{t('admin.examSettingsTitle' as string) || 'Exam Settings'}</h1>
-          <p className="text-sm text-navy-500">Duration, mode, and access apply immediately. Publishing still requires reviewed, licensed questions.</p>
+          <p className="text-sm text-navy-500">This page changes timing and marking. Create and publish the papers themselves in Mock tests.</p>
+          <Link to="/admin/mocks" className="mt-2 inline-flex text-sm font-semibold text-govt-700 underline">Open mock tests</Link>
         </div>
         {message && <div className={`rounded-lg border p-3 text-sm ${message.toLowerCase().includes('publish') || message.toLowerCase().includes('question') || message.toLowerCase().includes('authoris') ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{message}</div>}
         {isError ? <ErrorState title="Could not load exam settings" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (

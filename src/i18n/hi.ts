@@ -178,7 +178,7 @@ export default {
   'admin.titleRequired': 'शीर्षक आवश्यक है।',
 
   'admin.pyqLibrary': 'PYQ लाइब्रेरी',
-  'admin.mockBuilder': 'मॉक बिल्डर',
+  'admin.mockBuilder': 'मॉक टेस्ट',
   'admin.testFeedbackTitle': 'टेस्ट फीडबैक',
   'admin.mockBuilderDesc': 'मॉक बनाएँ, मार्किंग योजना सेट करें, और प्रश्न प्रबंधित करें।',
   'admin.newMock': 'नया मॉक',
@@ -235,7 +235,7 @@ export default {
   'mocks.rule2': 'प्रत्येक MCQ का एक सही उत्तर है। गलत उत्तर पर ऋणात्मक अंक मिलते हैं।',
   'mocks.rule3': 'संख्यात्मक उत्तर सहिष्णुता सीमा के भीतर होने चाहिए।',
   'mocks.rule4': 'आप प्रश्नों को चिह्नित कर सकते हैं और स्वतंत्र रूप से नेविगेट कर सकते हैं।',
-  'mocks.startMock': 'मॉक शुरू करें',
+  'mocks.startMock': 'परीक्षा शुरू करें',
   'mocks.ntaInterfaceTitle': 'NTA-शैली परीक्षा इंटरफ़ेस',
   'mocks.ntaInterfaceDesc': 'यह मॉक वास्तविक NTA JEE Main CBT की तरह लेआउट उपयोग करता है — 5-रंग प्रश्न पैलेट, विषय टैब, सहेजें और आगे, समीक्षा हेतु चिह्नित, और लाइव टाइमर।',
   'mocks.serverGraded': 'सर्वर-ग्रेडेड — आपके उत्तर निष्पक्षता से मूल्यांकन होते हैं, क्लाइंट-साइड धोखाधड़ी नहीं।',

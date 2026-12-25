@@ -25,7 +25,7 @@ const GROUP_STATE_KEY = 'mockninja-student-nav-groups';
 
 const mobileNavItems = [
   { to: '/dashboard', label: 'Home', icon: Home },
-  { to: '/mocks', label: 'Mocks', icon: ClipboardList },
+  { to: '/mocks', label: 'Tests', icon: ClipboardList },
   { to: '/dpp', label: 'Practice', icon: Flame },
   { to: '/performance', label: 'Progress', icon: TrendingUp },
   { to: '/settings', label: 'Profile', icon: User },

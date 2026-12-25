@@ -99,6 +99,19 @@ export function MocksPage() {
           <p className="text-sm text-navy-400">{t('mocks.desc')}</p>
         </div>
 
+        <ol className="grid gap-2 sm:grid-cols-3">
+          {[
+            ['1. Choose a mock test', 'Full syllabus, subject, or chapter papers live on this page.'],
+            ['2. Start the exam', 'The NTA-style exam screen opens after you start.'],
+            ['3. Review the result', 'Score, solutions, and mistakes appear after you submit.'],
+          ].map(([title, body]) => (
+            <li key={title} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+              <p className="text-sm font-semibold text-white">{title}</p>
+              <p className="mt-1 text-xs text-navy-400">{body}</p>
+            </li>
+          ))}
+        </ol>
+
         {focusChapter && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-govt-400/30 bg-govt-500/10 px-4 py-3">
             <div>

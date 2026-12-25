@@ -174,20 +174,20 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       {
         to: '/admin/mocks',
-        label: 'Mocks',
-        hint: 'Build tests, attach questions, and publish.',
-        guide: 'A mock is visible to students only after it is published and its questions are published with a known licence.',
+        label: 'Mock tests',
+        hint: 'Create the papers students sit as exams.',
+        guide: 'This is where mock tests live. Students open a published paper and start the exam. Exam settings only change timing and marking.',
         steps: [
-          'Create or open a draft mock.',
+          'Create or open a draft mock test.',
           'Attach published questions and set duration and marking.',
-          'Publish when the paper is complete.',
+          'Publish when the paper is complete. Students then find it under Mock tests.',
         ],
         next: [
           { label: 'Review AI drafts', to: '/admin/questions?status=REVIEW&source=AI_GENERATED' },
           { label: 'Test series', to: '/admin/test-series' },
         ],
         icon: ClipboardList,
-        keywords: ['mocks', 'tests', 'publish', 'paper'],
+        keywords: ['mocks', 'tests', 'exam', 'exams', 'publish', 'paper'],
       },
       {
         to: '/admin/pyq',
@@ -465,12 +465,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       {
         to: '/admin/exam-settings',
         label: 'Exam settings',
-        hint: 'Modes, marking, and exam rules.',
-        guide: 'These rules affect how tests run. Change them only when you know the effect on scoring.',
+        hint: 'Timing and marking for papers you already created.',
+        guide: 'This page is not the paper list. Create and publish papers under Mock tests. Use this page only to change mode, duration, marks, or access.',
         steps: [
-          'Read the current marking and mode settings.',
-          'Save one change at a time.',
+          'Open Mock tests if the paper does not exist yet.',
+          'Change one setting at a time, then save.',
         ],
+        next: [{ label: 'Mock tests', to: '/admin/mocks' }],
         icon: Settings,
         keywords: ['exam', 'marking', 'rules'],
       },

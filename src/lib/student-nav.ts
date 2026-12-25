@@ -42,9 +42,9 @@ export const STUDENT_NAV_GROUPS: StudentNavGroup[] = [
       {
         to: '/mocks',
         label: 'Mock tests',
-        hint: 'Full-length, subject, and chapter papers.',
+        hint: 'Pick a paper here. Start opens the exam screen.',
         icon: ClipboardList,
-        keywords: ['mocks', 'tests', 'exam'],
+        keywords: ['mocks', 'tests', 'exam', 'exams', 'sit', 'paper'],
       },
       {
         to: '/dpp',
@@ -212,6 +212,12 @@ export const STUDENT_NAV_ITEMS = STUDENT_NAV_GROUPS.flatMap((group) => group.ite
 
 export function isStudentNavActive(pathname: string, item: StudentNavItem) {
   if (item.end || item.to === '/dashboard') return pathname === item.to;
+  if (item.to === '/mocks') {
+    return pathname === '/mocks' || pathname.startsWith('/mocks/') || pathname.startsWith('/exam/');
+  }
+  if (item.to === '/attempted-tests') {
+    return pathname === '/attempted-tests' || pathname.startsWith('/results/') || pathname.startsWith('/solution');
+  }
   if (item.to === '/previous-year-papers') {
     return pathname === item.to || pathname.startsWith('/previous-year-papers/') || pathname === '/pyqs';
   }

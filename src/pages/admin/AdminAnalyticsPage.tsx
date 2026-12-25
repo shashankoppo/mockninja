@@ -23,7 +23,7 @@ interface ReportRow { report_status: string; count: number }
 export function AdminAnalyticsPage() {
   const [range, setRange] = useState<DateRange>(30);
 
-  const { data: signups, isLoading: signupsLoading, isError: signupsError, refetch: refetchSignups } = useQuery({
+  const { data: signups, isLoading: signupsLoading, isError: signupsError, error: signupsLoadError, refetch: refetchSignups } = useQuery({
     queryKey: ['analytics-signups', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_signups_per_day', { p_days: range });
@@ -33,7 +33,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: activeStudents, isLoading: activeLoading, isError: activeError, refetch: refetchActive } = useQuery({
+  const { data: activeStudents, isLoading: activeLoading, isError: activeError, error: activeLoadError, refetch: refetchActive } = useQuery({
     queryKey: ['analytics-active', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_active_students_per_day', { p_days: range });
@@ -43,7 +43,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: attempts, isLoading: attemptsLoading, isError: attemptsError, refetch: refetchAttempts } = useQuery({
+  const { data: attempts, isLoading: attemptsLoading, isError: attemptsError, error: attemptsLoadError, refetch: refetchAttempts } = useQuery({
     queryKey: ['analytics-attempts', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_attempts_per_day', { p_days: range });
@@ -53,7 +53,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: scoreByType, isLoading: scoreLoading, isError: scoreError, refetch: refetchScore } = useQuery({
+  const { data: scoreByType, isLoading: scoreLoading, isError: scoreError, error: scoreLoadError, refetch: refetchScore } = useQuery({
     queryKey: ['analytics-score-type', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_avg_score_by_type', { p_days: range });
@@ -63,7 +63,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: completion, isLoading: completionLoading, isError: completionError, refetch: refetchCompletion } = useQuery({
+  const { data: completion, isLoading: completionLoading, isError: completionError, error: completionLoadError, refetch: refetchCompletion } = useQuery({
     queryKey: ['analytics-completion', range],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_completion_rate', { p_days: range });
@@ -73,7 +73,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: coverage, isLoading: coverageLoading, isError: coverageError, refetch: refetchCoverage } = useQuery({
+  const { data: coverage, isLoading: coverageLoading, isError: coverageError, error: coverageLoadError, refetch: refetchCoverage } = useQuery({
     queryKey: ['analytics-coverage'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_question_coverage');
@@ -83,7 +83,7 @@ export function AdminAnalyticsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: reports, isLoading: reportsLoading, isError: reportsError, refetch: refetchReports } = useQuery({
+  const { data: reports, isLoading: reportsLoading, isError: reportsError, error: reportsLoadError, refetch: refetchReports } = useQuery({
     queryKey: ['analytics-reports'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('admin_open_vs_resolved_reports');
@@ -95,6 +95,8 @@ export function AdminAnalyticsPage() {
 
   const isLoading = signupsLoading || activeLoading || attemptsLoading || scoreLoading || completionLoading || coverageLoading || reportsLoading;
   const isError = signupsError || activeError || attemptsError || scoreError || completionError || coverageError || reportsError;
+  const loadError = [signupsLoadError, activeLoadError, attemptsLoadError, scoreLoadError, completionLoadError, coverageLoadError, reportsLoadError]
+    .find((item) => item instanceof Error);
   const retryAll = () => {
     void refetchSignups();
     void refetchActive();
@@ -105,9 +107,9 @@ export function AdminAnalyticsPage() {
     void refetchReports();
   };
 
-  const totalSignups = (signups ?? []).reduce((s, d) => s + d.count, 0);
-  const totalActive = (activeStudents ?? []).reduce((s, d) => s + d.count, 0);
-  const totalAttempts = (attempts ?? []).reduce((s, d) => s + d.count, 0);
+  const totalSignups = (signups ?? []).reduce((s, d) => s + Number(d.count || 0), 0);
+  const totalActive = (activeStudents ?? []).reduce((s, d) => s + Number(d.count || 0), 0);
+  const totalAttempts = (attempts ?? []).reduce((s, d) => s + Number(d.count || 0), 0);
   const maxSignup = Math.max(...(signups ?? []).map((d) => d.count), 1);
   const maxActive = Math.max(...(activeStudents ?? []).map((d) => d.count), 1);
   const maxAttempt = Math.max(...(attempts ?? []).map((d) => d.count), 1);
@@ -187,7 +189,7 @@ export function AdminAnalyticsPage() {
                 <UserPlus className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-navy-900">{totalSignups}</div>
+                <div className="text-xl font-bold text-navy-900">{signupsError ? '—' : totalSignups}</div>
                 <div className="text-xs text-navy-500">Sign-ups ({range}d)</div>
               </div>
             </CardContent>
@@ -198,7 +200,7 @@ export function AdminAnalyticsPage() {
                 <Users className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-navy-900">{totalActive}</div>
+                <div className="text-xl font-bold text-navy-900">{activeError ? '—' : totalActive}</div>
                 <div className="text-xs text-navy-500">Active students</div>
               </div>
             </CardContent>
@@ -209,7 +211,7 @@ export function AdminAnalyticsPage() {
                 <FileCheck className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-navy-900">{totalAttempts}</div>
+                <div className="text-xl font-bold text-navy-900">{attemptsError ? '—' : totalAttempts}</div>
                 <div className="text-xs text-navy-500">Attempts submitted</div>
               </div>
             </CardContent>
@@ -220,7 +222,7 @@ export function AdminAnalyticsPage() {
                 <Target className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-xl font-bold text-navy-900">{completionRate}%</div>
+                <div className="text-xl font-bold text-navy-900">{completionError ? '—' : `${completionRate}%`}</div>
                 <div className="text-xs text-navy-500">Completion rate</div>
               </div>
             </CardContent>
@@ -228,7 +230,7 @@ export function AdminAnalyticsPage() {
         </div>
 
         {isError ? (
-          <ErrorState title="Could not load analytics" description="One or more analytics reports failed. Nothing was filled in with placeholder numbers." action={<Button variant="secondary" onClick={retryAll}>Try again</Button>} />
+          <ErrorState title="Could not load analytics" description={loadError instanceof Error ? loadError.message : 'One or more analytics reports failed.'} action={<Button variant="secondary" onClick={retryAll}>Try again</Button>} />
         ) : isLoading ? (
           <div className="space-y-4">
             <Skeleton className="h-48 w-full" />

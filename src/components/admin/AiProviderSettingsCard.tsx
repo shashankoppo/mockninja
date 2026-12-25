@@ -132,7 +132,7 @@ export function AiProviderSettingsCard() {
         <p className="text-sm text-navy-300">
           This site generates through LiteLLM. Vendor keys stay on the LiteLLM server. Mock Ninja only needs
           {' '}<code className="rounded bg-white/10 px-1">LITELLM_BASE_URL</code> and, if the proxy asks for it,
-          {' '}<code className="rounded bg-white/10 px-1">LITELLM_API_KEY</code> in Coolify.
+          {' '}<code className="rounded bg-white/10 px-1">LITELLM_API_KEY</code> in Coolify. That key must be a LiteLLM virtual key starting with <code className="rounded bg-white/10 px-1">sk-</code>.
         </p>
         {runtime?.ready_provider && runtime.ready_model && !isLegacyGeminiModelId(runtime.ready_model) ? (
           <p className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">

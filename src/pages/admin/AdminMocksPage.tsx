@@ -341,7 +341,8 @@ export function AdminMocksPage() {
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm text-navy-300">
-          <span className="font-semibold text-white">Publish path:</span> review linked questions → publish those questions → publish the test. If a publish fails, this page will tell you which questions are still in review. Private student sets stay out of the public catalog.
+          <p><span className="font-semibold text-white">Where exams happen:</span> a published mock test is the paper. The student opens it and starts the exam. Exam settings only change duration and marking.</p>
+          <p className="mt-2"><span className="font-semibold text-white">Publish path:</span> review linked questions → publish those questions → publish the test. If a publish fails, this page will tell you which questions are still in review.</p>
         </div>
 
         {error && (

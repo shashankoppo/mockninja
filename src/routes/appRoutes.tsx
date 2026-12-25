@@ -150,6 +150,8 @@ export const appRoutes: AppRoute[] = [
   // Student
   { path: '/dashboard', element: withAuth(<DashboardPage />) },
   { path: '/attempted-tests', element: withAuth(<AttemptedTestsPage />) },
+  { path: '/exams', element: withAuth(<Navigate to="/mocks" replace />) },
+  { path: '/exam', element: withAuth(<Navigate to="/mocks" replace />) },
   { path: '/mocks', element: withAuth(<MocksPage />) },
   { path: '/mocks/:id', element: withAuth(<MockDetailPage />) },
   { path: '/exam/:attemptId', element: withAuth(<ExamPage />) },
@@ -192,6 +194,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/admin/questions', element: withAdmin(<AdminQuestionsPage />) },
   { path: '/admin/questions/import', element: withAdmin(<AdminImportPage />) },
   { path: '/admin/import', element: withAdmin(<Navigate to="/admin/questions/import" replace />) },
+  { path: '/admin/exams', element: withAdmin(<Navigate to="/admin/mocks" replace />) },
   { path: '/admin/mocks', element: withAdmin(<AdminMocksPage />) },
   { path: '/admin/pyq', element: withAdmin(<AdminPyqPage />) },
   { path: '/admin/exam-settings', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminExamSettingsPage /></Suspense>) },

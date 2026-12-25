@@ -56,6 +56,9 @@ async function readError(response: Response, label: string): Promise<never> {
   } catch {
     // keep the raw snippet
   }
+  if (label === "LiteLLM" && /virtual key expected|expected to start with ['"]sk-/i.test(detail)) {
+    throw new Error("LiteLLM needs a virtual key that starts with sk-. Set LITELLM_API_KEY in Coolify to that virtual key, then redeploy. A Google, Gemini, or other vendor key will not work here.");
+  }
   throw new Error(`${label} responded with status ${response.status}${detail ? `: ${detail}` : ""}`);
 }
 
@@ -101,7 +104,8 @@ async function callOpenAiCompatible(
   label: string,
 ): Promise<ProviderResult> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  const trimmedKey = apiKey.trim();
+  if (trimmedKey) headers.Authorization = `Bearer ${trimmedKey}`;
   const response = await fetch(openAiCompatibleUrl(baseUrl), {
     method: "POST",
     headers,

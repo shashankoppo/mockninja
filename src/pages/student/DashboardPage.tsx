@@ -321,7 +321,7 @@ export function DashboardPage() {
   ];
 
   const quickActions = [
-    { icon: ClipboardList, label: 'Mock Tests', desc: 'Browse all tests', to: '/mocks', color: 'bg-govt-500/20 text-govt-300 ring-govt-500/20' },
+    { icon: ClipboardList, label: 'Mock tests', desc: 'Pick a paper, then start the exam', to: '/mocks', color: 'bg-govt-500/20 text-govt-300 ring-govt-500/20' },
     { icon: BookOpen, label: 'PYQ Library', desc: 'View previous-year papers', to: '/previous-year-papers', color: 'bg-teal-500/20 text-teal-300 ring-teal-500/20' },
     { icon: Flame, label: 'Daily Practice', desc: "Today's DPP set", to: '/dpp', color: 'bg-saffron-500/20 text-saffron-300 ring-saffron-500/20' },
     { icon: NotebookPen, label: 'Mistake Notebook', desc: 'Review mistakes', to: '/mistake-notebook', color: 'bg-amber-500/20 text-amber-300 ring-amber-500/20' },
@@ -374,7 +374,7 @@ export function DashboardPage() {
               </div>
             </div>
             <div className="flex shrink-0 flex-row gap-2 sm:flex-col sm:items-end">
-              <LinkButton to="/mocks" icon={Play} label="Start a Mock" primary />
+              <LinkButton to="/mocks" icon={Play} label="Start a mock test" primary />
               <LinkButton to="/dpp" icon={Zap} label="Daily Practice" />
             </div>
           </div>

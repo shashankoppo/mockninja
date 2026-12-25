@@ -380,7 +380,7 @@ Deno.serve(async (req: Request) => {
     let parsedOk = true;
     let skipped = 0;
     const valid: { q: GeneratedQuestion; chapterId: number; itemType: "MCQ" | "NUMERICAL" }[] = [];
-    const apiKey = Deno.env.get(providerKeyName(settings.provider)) ?? "";
+    const apiKey = (Deno.env.get(providerKeyName(settings.provider)) ?? "").trim();
 
     const chapterResults = await Promise.all(chapters.map(async (chapter, index) => {
       const already = index * perChapter;
