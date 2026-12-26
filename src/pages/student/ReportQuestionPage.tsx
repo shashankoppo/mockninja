@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileWarning, Send } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
+import { useAuth } from '@/lib/auth';
+import { fetchStudentReviewQuestions } from '@/lib/student-review';
 
 interface ReportLocationState {
   questionNumber?: number;
@@ -23,10 +27,18 @@ const reasons = [
 
 type ReportReason = typeof reasons[number]['value'];
 
+interface PickableQuestion {
+  questionId: string;
+  attemptId: string | null;
+  mockTestId: string | null;
+  label: string;
+}
+
 export function ReportQuestionPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const context = (location.state as ReportLocationState | null) || {};
   const attemptId = searchParams.get('attemptId');
   const questionId = searchParams.get('questionId');
@@ -36,9 +48,66 @@ export function ReportQuestionPage() {
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
+  const { data: pickable = [], isLoading: picking } = useQuery({
+    queryKey: ['report-question-picker', user?.id],
+    enabled: !!user && !questionId,
+    queryFn: async (): Promise<PickableQuestion[]> => {
+      if (!user) return [];
+      const [{ data: bookmarks }, { data: attempts }] = await Promise.all([
+        supabase.from('question_bookmarks').select('question_id').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
+        supabase.from('attempts').select('id, mock_test_id').eq('user_id', user.id).eq('status', 'SUBMITTED').order('submitted_at', { ascending: false }).limit(8),
+      ]);
+      const attemptIds = (attempts || []).map((row) => row.id);
+      const { data: responses } = attemptIds.length
+        ? await supabase.from('responses').select('question_id, attempt_id').in('attempt_id', attemptIds).limit(40)
+        : { data: [] as { question_id: string; attempt_id: string }[] };
+      const ids = [
+        ...(bookmarks || []).map((row) => row.question_id),
+        ...(responses || []).map((row) => row.question_id),
+      ];
+      const questions = await fetchStudentReviewQuestions(ids);
+      const attemptById = new Map((attempts || []).map((row) => [row.id, row.mock_test_id]));
+      const seen = new Set<string>();
+      const rows: PickableQuestion[] = [];
+      for (const row of responses || []) {
+        if (seen.has(row.question_id)) continue;
+        seen.add(row.question_id);
+        const question = questions.get(row.question_id);
+        rows.push({
+          questionId: row.question_id,
+          attemptId: row.attempt_id,
+          mockTestId: attemptById.get(row.attempt_id) ?? null,
+          label: question?.statement_tex?.slice(0, 140) || `Question ${row.question_id.slice(0, 8)}`,
+        });
+      }
+      for (const row of bookmarks || []) {
+        if (seen.has(row.question_id)) continue;
+        seen.add(row.question_id);
+        const question = questions.get(row.question_id);
+        rows.push({
+          questionId: row.question_id,
+          attemptId: null,
+          mockTestId: null,
+          label: question?.statement_tex?.slice(0, 140) || `Saved question ${row.question_id.slice(0, 8)}`,
+        });
+      }
+      return rows;
+    },
+  });
+
+  const selectedLabel = useMemo(() => pickable.find((row) => row.questionId === questionId)?.label, [pickable, questionId]);
+
   const backToExam = () => {
     if (attemptId) navigate(`/exam/${attemptId}`);
     else navigate(-1);
+  };
+
+  const chooseQuestion = (row: PickableQuestion) => {
+    const next = new URLSearchParams();
+    next.set('questionId', row.questionId);
+    if (row.attemptId) next.set('attemptId', row.attemptId);
+    if (row.mockTestId) next.set('mockTestId', row.mockTestId);
+    setSearchParams(next);
   };
 
   const submitReport = async () => {
@@ -64,7 +133,7 @@ export function ReportQuestionPage() {
     <StudentLayout>
       <div className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
         <button onClick={backToExam} className="flex items-center gap-2 text-sm font-medium text-navy-300 transition-colors hover:text-white">
-          <ArrowLeft className="h-4 w-4" /> Back to exam
+          <ArrowLeft className="h-4 w-4" /> Back
         </button>
 
         <div>
@@ -79,7 +148,7 @@ export function ReportQuestionPage() {
               <CheckCircle2 className="h-12 w-12 text-emerald-300" />
               <h2 className="mt-4 text-xl font-bold text-white">Report received</h2>
               <p className="mt-2 max-w-md text-sm text-emerald-100/80">Our review team will check the question. You can return to your mock now.</p>
-              <Button className="mt-6" variant="primary" onClick={backToExam}>Return to exam</Button>
+              <Button className="mt-6" variant="primary" onClick={backToExam}>Return</Button>
             </CardContent>
           </Card>
         ) : (
@@ -91,22 +160,40 @@ export function ReportQuestionPage() {
                 </div>
                 <div>
                   <CardTitle className="text-lg text-white">{context.questionNumber ? `Question ${context.questionNumber}` : 'Question feedback'}</CardTitle>
-                  <CardDescription>{context.mockTitle || 'Your mock test'}</CardDescription>
+                  <CardDescription>{context.mockTitle || selectedLabel || 'Pick a question you have already seen'}</CardDescription>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-5">
-              {context.statement && (
+              {(context.statement || selectedLabel) && (
                 <div className="rounded-xl border border-white/10 bg-white/5 p-4">
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-navy-400">Question statement</p>
-                  <p className="text-sm leading-6 text-navy-100">{context.statement}</p>
+                  <p className="text-sm leading-6 text-navy-100">{context.statement || selectedLabel}</p>
                 </div>
               )}
 
               {!questionId && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-100">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  This report link is missing the question context. Return to the exam and use the report button there.
+                <div className="space-y-3">
+                  <p className="text-sm text-navy-200">Choose a submitted or saved question to report.</p>
+                  {picking ? <Skeleton className="h-32 w-full" /> : pickable.length === 0 ? (
+                    <div className="flex items-start gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      Submit a mock or save a question first, then come back to report it.
+                    </div>
+                  ) : (
+                    <div className="max-h-64 space-y-2 overflow-y-auto">
+                      {pickable.map((row) => (
+                        <button
+                          key={row.questionId}
+                          type="button"
+                          onClick={() => chooseQuestion(row)}
+                          className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-left text-sm text-navy-100 hover:border-govt-400"
+                        >
+                          {row.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -125,7 +212,7 @@ export function ReportQuestionPage() {
 
               <div className="flex items-start gap-2 rounded-lg bg-white/5 p-3 text-xs leading-5 text-navy-300">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                Please report factual issues only. Your report is linked to this attempt so the team can review the exact question version you saw.
+                Please report factual issues only. Your report is linked to the question you pick.
               </div>
 
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

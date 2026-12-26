@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Archive, Bookmark, BookOpen, Calculator, FileText, ArrowRight } from 'lucide-react';
-import { PublicLayout } from '@/layouts/PublicLayout';
+import { PortalOrPublicLayout } from '@/layouts/PortalOrPublicLayout';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
@@ -48,7 +48,7 @@ export function RevisionVaultPage() {
   const { user } = useAuth();
 
   return (
-    <PublicLayout>
+    <PortalOrPublicLayout>
       <div className="container-app py-12 sm:py-16">
         <header className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-govt-300">Revision</p>
@@ -105,6 +105,6 @@ export function RevisionVaultPage() {
           </div>
         )}
       </div>
-    </PublicLayout>
+    </PortalOrPublicLayout>
   );
 }

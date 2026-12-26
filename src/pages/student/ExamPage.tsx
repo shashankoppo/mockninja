@@ -288,13 +288,23 @@ export function ExamPage() {
 
   const navigateTo = useCallback((idx: number) => {
     if (idx < 0 || !data || idx >= data.questions.length) return;
+    const q = data.questions[currentIdxRef.current];
+    const elapsed = Math.floor((Date.now() - questionStartRef.current) / 1000);
+    const ans = q ? answersRef.current[q.id] : undefined;
+    const totalTime = (ans?.timeSpent || 0) + elapsed;
     accumulateTime();
+    if (q && attemptId) {
+      const hasAnswer = ans?.answer !== null && ans?.answer !== undefined;
+      void examSave(attemptId, q.id, hasAnswer ? ans?.answer : null, totalTime, ans?.flagged ?? false).then((saved) => {
+        if ('error' in saved) setError(saved.error);
+      });
+    }
     const nextStartedAt = new Date();
     setCurrentIdx(idx);
     questionStartRef.current = nextStartedAt.getTime();
     setQuestionStartedAt(nextStartedAt);
     setQuestionElapsed(0);
-  }, [accumulateTime, data]);
+  }, [accumulateTime, attemptId, data]);
 
   const saveAndNext = useCallback(async () => {
     if (!data || !attemptId) return;

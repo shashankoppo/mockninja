@@ -200,7 +200,7 @@ export function SignupPage() {
                         placeholder="+91 98765 43210"
                       />
                     </div>
-                    <p className="text-xs text-navy-400">For exam notifications and OTP verification</p>
+                    <p className="text-xs text-navy-400">Optional. Used for account contact, not phone OTP sign-in.</p>
                   </div>
 
                   <div className="space-y-1.5">

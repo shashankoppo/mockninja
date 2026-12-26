@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Trophy, Lock, Eye, EyeOff } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -27,6 +28,7 @@ export function LeaderboardPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [selectedSubject, setSelectedSubject] = useState<number | null>(null);
+  const [selectedMock, setSelectedMock] = useState<string>('');
 
   const { data: subjects } = useQuery({
     queryKey: ['subjects-lb'],
@@ -66,6 +68,33 @@ export function LeaderboardPage() {
     enabled: !!selectedSubject,
   });
 
+  const { data: publishedMocks = [] } = useQuery({
+    queryKey: ['leaderboard-mocks'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('mock_tests')
+        .select('id, title')
+        .eq('status', 'PUBLISHED')
+        .eq('kind', 'STANDARD')
+        .order('title');
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  const { data: mockLeaderboard, isLoading: mockLbLoading } = useQuery({
+    queryKey: ['mock-leaderboard-page', selectedMock],
+    enabled: !!selectedMock,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_mock_leaderboard', {
+        p_mock_test_id: selectedMock,
+        p_limit: 50,
+      });
+      if (error) throw error;
+      return (data || []) as { user_id: string; handle: string; score: number; rank: number; percentage: number }[];
+    },
+  });
+
   const optedIn = publicProfile?.opt_in_leaderboard ?? false;
   const yourRow = (leaderboard || []).find((row) => row.user_id === user?.id);
 
@@ -101,12 +130,17 @@ export function LeaderboardPage() {
                 </p>
               </div>
             </div>
-            <span className={cn(
-              'rounded-lg px-3 py-1.5 text-sm font-medium',
-              optedIn ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/10 text-navy-300',
-            )}>
-              {optedIn ? t('leaderboard.visible') : t('leaderboard.hidden')}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className={cn(
+                'rounded-lg px-3 py-1.5 text-sm font-medium',
+                optedIn ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/10 text-navy-300',
+              )}>
+                {optedIn ? t('leaderboard.visible') : t('leaderboard.hidden')}
+              </span>
+              <Link to="/settings">
+                <Button variant="outline" size="sm">{optedIn ? 'Change visibility' : 'Opt in'}</Button>
+              </Link>
+            </div>
           </CardContent>
         </Card>
 
@@ -128,6 +162,39 @@ export function LeaderboardPage() {
               </button>
             ))}
           </div>
+        )}
+
+        {publishedMocks.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Mock ranks</CardTitle>
+              <CardDescription>See opted-in ranks for one published mock.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <select
+                value={selectedMock}
+                onChange={(event) => setSelectedMock(event.target.value)}
+                className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white"
+              >
+                <option value="" className="bg-navy-900">Choose a mock</option>
+                {publishedMocks.map((mock) => (
+                  <option key={mock.id} value={mock.id} className="bg-navy-900">{mock.title}</option>
+                ))}
+              </select>
+              {selectedMock && (mockLbLoading ? <Skeleton className="h-24 w-full" /> : (mockLeaderboard || []).length === 0 ? (
+                <p className="text-sm text-navy-300">No opted-in ranks for this mock yet.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {(mockLeaderboard || []).map((row) => (
+                    <div key={row.user_id} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm">
+                      <span className="text-white">#{row.rank} {row.handle}{row.user_id === user?.id ? ' (you)' : ''}</span>
+                      <span className="font-semibold text-white">{Math.round(row.percentage)}%</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         )}
 
         {yourRow && (

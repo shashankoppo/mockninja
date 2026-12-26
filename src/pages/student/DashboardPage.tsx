@@ -87,7 +87,7 @@ export function DashboardPage() {
       if (!user) return { totalAttempts: 0, avgScore: 0, bestScore: 0, totalQuestions: 0 };
       const { data, error } = await supabase
         .from('attempts')
-        .select('score, mock_test:mock_test_id ( total_marks )')
+        .select('id, score, mock_test:mock_test_id ( total_marks )')
         .eq('user_id', user.id)
         .eq('status', 'SUBMITTED');
       if (error) throw error;
@@ -97,11 +97,21 @@ export function DashboardPage() {
         const tm = (a.mock_test as { total_marks?: number })?.total_marks ?? 1;
         return tm > 0 ? ((a.score ?? 0) / tm) * 100 : 0;
       });
+      const attemptIds = all.map((a) => a.id);
+      let totalQuestions = 0;
+      if (attemptIds.length > 0) {
+        const { count, error: responseError } = await supabase
+          .from('responses')
+          .select('question_id', { count: 'exact', head: true })
+          .in('attempt_id', attemptIds);
+        if (responseError) throw responseError;
+        totalQuestions = count ?? 0;
+      }
       return {
         totalAttempts,
         avgScore: scores.length > 0 ? Math.round(scores.reduce((s, v) => s + v, 0) / scores.length) : 0,
         bestScore: scores.length > 0 ? Math.round(Math.max(...scores)) : 0,
-        totalQuestions: 0,
+        totalQuestions,
       };
     },
     enabled: !!user,

@@ -52,7 +52,7 @@ export function AdminIntegrityPage() {
     queryFn: async () => {
       let query = supabase
         .from('attempts')
-        .select('id, user_id, status, started_at, mock_test_id, mock_test:mock_tests(title)')
+        .select('id, user_id, status, started_at, mock_test_id, mock_test:mock_test_id(title)')
         .order('started_at', { ascending: false })
         .limit(200);
       if (mockId) query = query.eq('mock_test_id', mockId);

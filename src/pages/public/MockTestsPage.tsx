@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Clock, FileText, Award, Lock, Search, Filter, ChevronRight } from 'lucide-react';
-import { PublicLayout } from '@/layouts/PublicLayout';
+import { PortalOrPublicLayout } from '@/layouts/PortalOrPublicLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -72,7 +72,7 @@ export function MockTestsPage() {
   ];
 
   return (
-    <PublicLayout>
+    <PortalOrPublicLayout>
       <div className="container-app py-10">
         <div className="mb-8 rounded-3xl border border-white/10 bg-gradient-to-br from-white/[.08] to-vibe-500/[.08] p-6 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-[.18em] text-govt-300">Curated test series</p>
@@ -138,6 +138,6 @@ export function MockTestsPage() {
           </div>
         )}
       </div>
-    </PublicLayout>
+    </PortalOrPublicLayout>
   );
 }

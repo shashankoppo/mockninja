@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2, GripVertical, X, Layers, FileText, ChevronRight } from 'lucide-react';
+import { Plus, Trash2, GripVertical, X, Layers, FileText, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -262,6 +262,28 @@ function SeriesMockManager({ series, onClose }: { series: SeriesRow; onClose: ()
     queryClient.invalidateQueries({ queryKey: ['test-series-list'] });
   };
 
+  const handleMove = async (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= mocksInSeries.length) return;
+    const current = mocksInSeries[index];
+    const swap = mocksInSeries[target];
+    const { error: firstError } = await supabase
+      .from('test_series_mocks')
+      .update({ position: swap.position })
+      .eq('test_series_id', series.id)
+      .eq('mock_test_id', current.mock_test_id);
+    const { error: secondError } = await supabase
+      .from('test_series_mocks')
+      .update({ position: current.position })
+      .eq('test_series_id', series.id)
+      .eq('mock_test_id', swap.mock_test_id);
+    if (firstError || secondError) {
+      toast.error(firstError?.message || secondError?.message || 'Could not reorder mocks');
+      return;
+    }
+    queryClient.invalidateQueries({ queryKey: ['series-mocks', series.id] });
+  };
+
   const handleRemove = async (mockId: string) => {
     const { error } = await supabase
       .from('test_series_mocks')
@@ -311,9 +333,17 @@ function SeriesMockManager({ series, onClose }: { series: SeriesRow; onClose: ()
                     <span className="font-medium text-white">{m.mock_test.title}</span>
                     <span className="text-xs text-navy-400">{m.mock_test.duration_min} min · {m.mock_test.total_marks} marks</span>
                   </div>
-                  <button onClick={() => handleRemove(m.mock_test_id)} className="rounded-lg p-1.5 text-red-400 hover:bg-red-500/10">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => { void handleMove(i, -1); }} disabled={i === 0} className="rounded-lg p-1.5 text-navy-300 hover:bg-white/10 disabled:opacity-30" aria-label="Move up">
+                      <ChevronUp className="h-4 w-4" />
+                    </button>
+                    <button onClick={() => { void handleMove(i, 1); }} disabled={i === mocksInSeries.length - 1} className="rounded-lg p-1.5 text-navy-300 hover:bg-white/10 disabled:opacity-30" aria-label="Move down">
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
+                    <button onClick={() => handleRemove(m.mock_test_id)} className="rounded-lg p-1.5 text-red-400 hover:bg-red-500/10">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

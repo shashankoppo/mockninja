@@ -60,8 +60,8 @@ export function AttemptedTestsPage() {
         .from('attempts')
         .select('id, score, status, started_at, submitted_at, mock_test_id, mock_test:mock_test_id(title, total_marks, duration_min)')
         .eq('user_id', user.id)
-        .eq('status', 'SUBMITTED')
-        .order('submitted_at', { ascending: false });
+        .in('status', ['IN_PROGRESS', 'SUBMITTED'])
+        .order('started_at', { ascending: false });
       if (error) throw error;
       return (data || []) as unknown as AttemptRecord[];
     },
@@ -70,7 +70,8 @@ export function AttemptedTestsPage() {
 
   const stats = useMemo(() => {
     const rows = attempts || [];
-    const percentages = rows.map((attempt) => percentageFor(attempt));
+    const submitted = rows.filter((attempt) => attempt.status === 'SUBMITTED');
+    const percentages = submitted.map((attempt) => percentageFor(attempt));
     return {
       total: rows.length,
       average: percentages.length ? Math.round(percentages.reduce((sum, value) => sum + value, 0) / percentages.length) : 0,
@@ -85,7 +86,9 @@ export function AttemptedTestsPage() {
       const test = mockOf(attempt);
       const percentage = percentageFor(attempt);
       const matchesSearch = !term || (test?.title || '').toLowerCase().includes(term);
-      const matchesFilter = filter === 'all' || (filter === 'strong' ? percentage >= 60 : percentage < 60);
+      const matchesFilter = filter === 'all'
+        || (attempt.status === 'IN_PROGRESS' && filter === 'needs-review')
+        || (attempt.status === 'SUBMITTED' && (filter === 'strong' ? percentage >= 60 : percentage < 60));
       return matchesSearch && matchesFilter;
     });
   }, [attempts, filter, search]);
@@ -102,7 +105,7 @@ export function AttemptedTestsPage() {
                   Your complete test journey
                 </div>
                 <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Attempted Tests</h1>
-                <p className="mt-2 text-sm leading-relaxed text-navy-300">Review every submitted mock, understand the score, and jump straight into detailed solutions or your next re-attempt.</p>
+                <p className="mt-2 text-sm leading-relaxed text-navy-300">Resume an open paper, review every submitted mock, and jump into solutions or a re-attempt.</p>
               </div>
               <Link to="/mocks">
                 <Button><Target className="h-4 w-4" /> Take a new test</Button>
@@ -172,7 +175,7 @@ function AttemptCard({ attempt }: { attempt: AttemptRecord }) {
             <div className="min-w-0">
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 <h2 className="truncate text-base font-bold text-white sm:text-lg">{test?.title || 'Mock test'}</h2>
-                <Badge variant={scoreTone}>{percentage}%</Badge>
+                <Badge variant={attempt.status === 'IN_PROGRESS' ? 'warning' : scoreTone}>{attempt.status === 'IN_PROGRESS' ? 'In progress' : `${percentage}%`}</Badge>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-navy-400">
                 <span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(date)}</span>
@@ -185,13 +188,21 @@ function AttemptCard({ attempt }: { attempt: AttemptRecord }) {
             </div>
           </div>
           <div className="flex flex-wrap gap-2 lg:justify-end">
-            <Link to={`/results/${attempt.id}`}><Button variant="outline" size="sm">View results <ChevronRight className="h-4 w-4" /></Button></Link>
-            <Link to={`/solution/${attempt.id}`}><Button variant="secondary" size="sm">Solutions <BookIcon /></Button></Link>
+            {attempt.status === 'IN_PROGRESS' ? (
+              <Link to={`/exam/${attempt.id}`}><Button size="sm">Resume test <ChevronRight className="h-4 w-4" /></Button></Link>
+            ) : (
+              <>
+                <Link to={`/results/${attempt.id}`}><Button variant="outline" size="sm">View results <ChevronRight className="h-4 w-4" /></Button></Link>
+                <Link to={`/solution/${attempt.id}`}><Button variant="secondary" size="sm">Solutions <BookIcon /></Button></Link>
+              </>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-white/5 px-5 py-3 text-xs text-navy-400 lg:px-6">
-          <span>{percentage >= 60 ? 'Solid attempt. Keep building consistency.' : 'Use the solutions to prepare your next re-attempt.'}</span>
-          <Link to={`/exam/${attempt.id}/reattempt`} className="font-semibold text-govt-300 hover:text-govt-200">Re-attempt this test</Link>
+          <span>{attempt.status === 'IN_PROGRESS' ? 'This paper is still open. Resume to finish and submit.' : percentage >= 60 ? 'Solid attempt. Keep building consistency.' : 'Use the solutions to prepare your next re-attempt.'}</span>
+          {attempt.status === 'SUBMITTED' && (
+            <Link to={`/exam/${attempt.id}/reattempt`} className="font-semibold text-govt-300 hover:text-govt-200">Re-attempt this test</Link>
+          )}
         </div>
       </CardContent>
     </Card>

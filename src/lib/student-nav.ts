@@ -145,7 +145,7 @@ export const STUDENT_NAV_GROUPS: StudentNavGroup[] = [
       {
         to: '/leaderboard',
         label: 'Leaderboard',
-        hint: 'Opted-in ranks on mocks and series.',
+        hint: 'Opted-in subject ranks and per-mock ranks.',
         icon: Trophy,
         keywords: ['rank', 'leaderboard'],
       },

@@ -232,7 +232,13 @@ function buildQuestionsQuery(params: QuestionFilterParams) {
   } = params;
   let query = supabase.from('questions').select(QUESTION_SELECT, { count: 'exact' });
 
-  if (search) query = query.ilike('statement_tex', `%${search}%`);
+  if (search) {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search)) {
+      query = query.eq('id', search);
+    } else {
+      query = query.ilike('statement_tex', `%${search}%`);
+    }
+  }
   if (chapterId) query = query.eq('chapter_id', chapterId);
   if (status) query = query.eq('review_status', status);
   if (difficulty) query = query.eq('difficulty', difficulty);

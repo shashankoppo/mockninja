@@ -98,9 +98,10 @@ export function AdminQuestionsPage() {
   const [searchParams] = useSearchParams();
   const initialStatus = searchParams.get('status') ?? '';
   const initialSource = searchParams.get('source') ?? '';
+  const initialId = searchParams.get('id') ?? '';
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState(initialId);
+  const [searchInput, setSearchInput] = useState(initialId);
   const [filters, setFilters] = useState<{
     subjectId?: number; status?: string; difficulty?: string; type?: string;
     licence?: string; source?: string; chapterId?: number;

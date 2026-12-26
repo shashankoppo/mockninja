@@ -15,13 +15,24 @@ import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
 
+function currentWeekKey() {
+  const ist = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const [year, month, day] = ist.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const weekday = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - weekday);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((date.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
 export function StudyPlanPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
-  const weekKey = new Date().toISOString().slice(0, 7);
+  const weekKey = currentWeekKey();
 
   const completions = useQuery({
     queryKey: ['study-plan-completions', user?.id, weekKey],

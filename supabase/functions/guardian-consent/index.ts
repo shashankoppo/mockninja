@@ -50,36 +50,34 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Use service role to set guardian_consent_at and log notification
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
 
-    // Set guardian_consent_at — only the server can do this (guard trigger blocks students)
     const { error: updateError } = await serviceClient
       .from('profiles')
       .update({
-        guardian_consent_at: new Date().toISOString(),
         guardian_email: guardianEmail,
-        consent_version: 'v1-2026',
       })
       .eq('id', user.id);
 
     if (updateError) {
-      return new Response(JSON.stringify({ error: 'Failed to record consent' }), {
+      return new Response(JSON.stringify({ error: 'Failed to record the guardian request' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    // Log the consent notification
+    await serviceClient.from('consent_events').insert({
+      user_id: user.id,
+      type: 'GUARDIAN_REQUESTED',
+      meta: { guardian_email: guardianEmail },
+    });
+
     await serviceClient.from('notification_log').insert({
       user_id: user.id,
       type: 'GUARDIAN_CONSENT',
     });
 
-    // In production, send email here via a notification service.
-    // For now, we just record it.
-
-    return new Response(JSON.stringify({ success: true }), {
+    return new Response(JSON.stringify({ success: true, pending: true }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {

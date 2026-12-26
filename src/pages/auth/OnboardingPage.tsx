@@ -69,6 +69,16 @@ export function OnboardingPage() {
 
   const handleSkip = async () => {
     setError(null);
+    const year = parseInt(birthYear, 10);
+    if (isNaN(year) || year < 1980 || year > currentYear) {
+      setError(t('onboarding.invalidYear'));
+      return;
+    }
+    if (currentYear - year < 18) {
+      setError('Students under 18 must enter a guardian email before finishing setup.');
+      goToStep(3, 'forward');
+      return;
+    }
     setLoading(true);
     await persistAndFinish(fullName, entrySource);
     setLoading(false);
@@ -139,7 +149,7 @@ export function OnboardingPage() {
     }
 
     const { error: fnError } = await supabase.functions.invoke('guardian-consent', {
-      body: JSON.stringify({ guardian_email: guardianEmail.trim() }),
+      body: { guardian_email: guardianEmail.trim() },
     });
 
     setLoading(false);
@@ -302,7 +312,7 @@ export function OnboardingPage() {
                         {t('common.start')}
                         <ChevronRight className="h-4 w-4" />
                       </Button>
-                      <SkipButton onClick={handleSkip} loading={loading} text={t('onboarding.skipSetup')} />
+                      {!isMinor && <SkipButton onClick={handleSkip} loading={loading} text={t('onboarding.skipSetup')} />}
                     </form>
                   </StepShell>
                 )}
@@ -338,7 +348,7 @@ export function OnboardingPage() {
                           <ChevronRight className="h-4 w-4" />
                         </Button>
                       </div>
-                      <SkipButton onClick={handleSkip} loading={loading} text={t('onboarding.skipSetup')} />
+                      {!isMinor && <SkipButton onClick={handleSkip} loading={loading} text={t('onboarding.skipSetup')} />}
                     </form>
                   </StepShell>
                 )}
@@ -379,7 +389,6 @@ export function OnboardingPage() {
                             <ChevronRight className="h-4 w-4" />
                           </Button>
                         </div>
-                        <SkipButton onClick={handleSkip} loading={loading} text={t('onboarding.skipForNow')} />
                       </form>
                     )}
                   </StepShell>

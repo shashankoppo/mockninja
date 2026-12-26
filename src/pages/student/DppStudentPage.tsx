@@ -50,7 +50,7 @@ export function DppStudentPage() {
     queryKey: ['dpp-today', user?.id],
     queryFn: async () => {
       if (!user) return null;
-      const today = new Date().toISOString().split('T')[0];
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
       const { data } = await supabase
         .from('user_daily_mocks')
         .select(`

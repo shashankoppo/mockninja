@@ -49,11 +49,16 @@ export function AdminExamSettingsPage() {
     setSavingId(mock.id as string);
     setMessage(null);
     const nextStatus = mock.status as string;
+    const scheme = (mock.marking_scheme ?? {}) as { mcq?: { correct?: number; wrong?: number }; numerical?: { correct?: number; wrong?: number } };
     const { error: settingsError } = await supabase.from('mock_tests').update({
       mode: mock.mode,
       duration_min: Number(mock.duration_min),
       total_marks: Number(mock.total_marks),
       access: mock.access,
+      marking_scheme: {
+        mcq: { correct: Number(scheme.mcq?.correct ?? 4), wrong: Number(scheme.mcq?.wrong ?? -1) },
+        numerical: { correct: Number(scheme.numerical?.correct ?? 4), wrong: Number(scheme.numerical?.wrong ?? 0) },
+      },
     }).eq('id', mock.id as string);
     if (settingsError) {
       setSavingId(null);
@@ -111,6 +116,30 @@ export function AdminExamSettingsPage() {
                     <label className="text-xs text-navy-500">Access<select value={mock.access as string} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, access: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900"><option value="FREE">Free</option><option value="PREMIUM">Premium</option></select></label>
                     <label className="text-xs text-navy-500">Status<select value={mock.status as string} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, status: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900"><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
                   </div>
+                  {(() => {
+                    const scheme = (mock.marking_scheme ?? {}) as { mcq?: { correct?: number; wrong?: number }; numerical?: { correct?: number; wrong?: number } };
+                    const setMark = (path: 'mcq' | 'numerical', key: 'correct' | 'wrong', value: string) => {
+                      queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => {
+                        if (row.id !== mock.id) return row;
+                        const current = (row.marking_scheme ?? {}) as { mcq?: { correct?: number; wrong?: number }; numerical?: { correct?: number; wrong?: number } };
+                        return {
+                          ...row,
+                          marking_scheme: {
+                            mcq: { correct: current.mcq?.correct ?? 4, wrong: current.mcq?.wrong ?? -1, ...(path === 'mcq' ? { [key]: Number(value) } : {}) },
+                            numerical: { correct: current.numerical?.correct ?? 4, wrong: current.numerical?.wrong ?? 0, ...(path === 'numerical' ? { [key]: Number(value) } : {}) },
+                          },
+                        };
+                      }));
+                    };
+                    return (
+                      <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                        <label className="text-xs text-navy-500">MCQ correct<input type="number" value={scheme.mcq?.correct ?? 4} onChange={(e) => setMark('mcq', 'correct', e.target.value)} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900" /></label>
+                        <label className="text-xs text-navy-500">MCQ wrong<input type="number" value={scheme.mcq?.wrong ?? -1} onChange={(e) => setMark('mcq', 'wrong', e.target.value)} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900" /></label>
+                        <label className="text-xs text-navy-500">Numerical correct<input type="number" value={scheme.numerical?.correct ?? 4} onChange={(e) => setMark('numerical', 'correct', e.target.value)} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900" /></label>
+                        <label className="text-xs text-navy-500">Numerical wrong<input type="number" value={scheme.numerical?.wrong ?? 0} onChange={(e) => setMark('numerical', 'wrong', e.target.value)} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900" /></label>
+                      </div>
+                    );
+                  })()}
                   <div className="mt-4 flex justify-end"><Button size="sm" variant="primary" onClick={() => saveSettings(mock)} disabled={savingId === mock.id}>{savingId === mock.id ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save settings</Button></div>
                 </CardContent>
               </Card>
@@ -126,13 +155,30 @@ export function AdminExamSettingsPage() {
 
 export function AdminAttemptsPage() {
   const { t } = useTranslation();
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [search, setSearch] = useState('');
   const { data: attempts, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-attempts'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('attempts').select('id, user_id, mock_test_id, status, started_at, submitted_at, score, is_untimed, duration_min, mock_test:mock_test_id(title, total_marks)').order('started_at', { ascending: false }).limit(100);
+      const { data, error } = await supabase.from('attempts').select('id, user_id, mock_test_id, status, started_at, submitted_at, score, is_untimed, duration_min, mock_test:mock_test_id(title, total_marks)').order('started_at', { ascending: false }).limit(200);
       if (error) throw error;
-      return data || [];
+      const rows = data || [];
+      const userIds = [...new Set(rows.map((row) => row.user_id as string))];
+      const names = new Map<string, string>();
+      if (userIds.length > 0) {
+        const { data: profiles, error: profileError } = await supabase.from('profiles').select('id, full_name, email').in('id', userIds);
+        if (profileError) throw profileError;
+        for (const profile of profiles || []) names.set(profile.id, profile.full_name || profile.email || profile.id.slice(0, 8));
+      }
+      return rows.map((row) => ({ ...row, student_name: names.get(row.user_id as string) || (row.user_id as string).slice(0, 8) }));
     },
+  });
+  const filtered = (attempts || []).filter((attempt: Record<string, unknown>) => {
+    if (statusFilter !== 'ALL' && attempt.status !== statusFilter) return false;
+    const term = search.trim().toLowerCase();
+    if (!term) return true;
+    const mock = attempt.mock_test as Record<string, unknown> | null;
+    return String(attempt.student_name || '').toLowerCase().includes(term) || String(mock?.title || '').toLowerCase().includes(term);
   });
   return (
     <AdminLayout>
@@ -143,6 +189,14 @@ export function AdminAttemptsPage() {
             <p className="text-sm text-navy-500">Live view of student exam attempts and submission status.</p>
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className="h-4 w-4" /> Refresh</Button>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search student or mock" className="w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900 sm:max-w-sm" />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900">
+            <option value="ALL">All statuses</option>
+            <option value="IN_PROGRESS">In progress</option>
+            <option value="SUBMITTED">Submitted</option>
+          </select>
         </div>
         {isError ? <ErrorState title="Could not load attempts" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
           <Card>
@@ -159,12 +213,12 @@ export function AdminAttemptsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-navy-100">
-                  {(attempts || []).map((attempt: Record<string, unknown>) => {
+                  {filtered.map((attempt: Record<string, unknown>) => {
                     const mock = attempt.mock_test as Record<string, unknown> | null;
                     return (
                       <tr key={attempt.id as string}>
                         <td className="px-4 py-3 font-medium text-navy-800">{mock?.title as string || 'Mock test'}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-navy-500">{(attempt.user_id as string).slice(0, 8)}…</td>
+                        <td className="px-4 py-3 text-sm text-navy-700">{attempt.student_name as string}</td>
                         <td className="px-4 py-3"><Badge variant={attempt.status === 'SUBMITTED' ? 'success' : attempt.status === 'IN_PROGRESS' ? 'warning' : 'neutral'}>{attempt.status as string}</Badge></td>
                         <td className="px-4 py-3 text-xs text-navy-500">{new Date(attempt.started_at as string).toLocaleString()}</td>
                         <td className="px-4 py-3 font-semibold text-navy-800">{attempt.score !== null ? Math.round(Number(attempt.score)) : '—'}{mock?.total_marks ? ` / ${mock.total_marks}` : ''}</td>
@@ -172,6 +226,7 @@ export function AdminAttemptsPage() {
                       </tr>
                     );
                   })}
+                  {filtered.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-navy-400">No attempts match this view.</td></tr>}
                 </tbody>
               </table>
             </CardContent>
@@ -509,6 +564,8 @@ function UserDetailPanel({ userId }: { userId: string }) {
 /* ──────────────────────────── Deletion Requests ──────────────────────────── */
 
 export function AdminDeletionRequestsPage() {
+  const queryClient = useQueryClient();
+  const [actingId, setActingId] = useState<string | null>(null);
   const { data: requests, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-deletion-requests'],
     queryFn: async () => {
@@ -520,6 +577,43 @@ export function AdminDeletionRequestsPage() {
       return data || [];
     },
   });
+
+  const cancelRequest = async (id: string) => {
+    setActingId(id);
+    const { error: updateError } = await supabase
+      .from('deletion_requests')
+      .update({ status: 'CANCELLED', cancelled_at: new Date().toISOString() })
+      .eq('id', id)
+      .in('status', ['REQUESTED', 'SCHEDULED']);
+    setActingId(null);
+    if (updateError) {
+      toast.error(updateError.message);
+      return;
+    }
+    toast.success('Deletion request cancelled.');
+    queryClient.invalidateQueries({ queryKey: ['admin-deletion-requests'] });
+  };
+
+  const completeRequest = async (req: Record<string, unknown>) => {
+    const email = String((req.profiles as Record<string, unknown> | null)?.email || '');
+    if (!window.confirm(`Permanently delete ${email || 'this student'}? This cannot be undone.`)) return;
+    setActingId(req.id as string);
+    const { data, error: removeError } = await supabase.functions.invoke('admin-remove-user', {
+      body: { target_id: req.user_id },
+    });
+    if (removeError || data?.error) {
+      setActingId(null);
+      toast.error(data?.error ?? removeError?.message ?? 'Could not complete deletion');
+      return;
+    }
+    await supabase
+      .from('deletion_requests')
+      .update({ status: 'COMPLETED', completed_at: new Date().toISOString() })
+      .eq('id', req.id as string);
+    setActingId(null);
+    toast.success('Account deleted.');
+    queryClient.invalidateQueries({ queryKey: ['admin-deletion-requests'] });
+  };
 
   const statusColors: Record<string, string> = {
     REQUESTED: 'bg-amber-100 text-amber-700',
@@ -540,7 +634,7 @@ export function AdminDeletionRequestsPage() {
             <CardContent className="overflow-x-auto p-0">
               <table className="w-full text-sm">
                 <thead className="bg-navy-50 text-left text-xs uppercase text-navy-500">
-                  <tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">Requested by</th><th className="px-4 py-3">Source</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Requested</th><th className="px-4 py-3">Completed</th></tr>
+                  <tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">Requested by</th><th className="px-4 py-3">Source</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Requested</th><th className="px-4 py-3">Completed</th><th className="px-4 py-3">Actions</th></tr>
                 </thead>
                 <tbody className="divide-y divide-navy-100">
                   {(requests || []).map((req: Record<string, unknown>) => {
@@ -553,10 +647,18 @@ export function AdminDeletionRequestsPage() {
                         <td className="px-4 py-3"><span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', statusColors[req.status as string] || statusColors.REQUESTED)}>{req.status as string}</span></td>
                         <td className="px-4 py-3 text-xs text-navy-500">{new Date(req.requested_at as string).toLocaleString()}</td>
                         <td className="px-4 py-3 text-xs text-navy-500">{req.completed_at ? new Date(req.completed_at as string).toLocaleString() : '—'}</td>
+                        <td className="px-4 py-3">
+                          {(req.status === 'REQUESTED' || req.status === 'SCHEDULED') ? (
+                            <div className="flex gap-2">
+                              <Button variant="outline" size="sm" disabled={actingId === req.id} onClick={() => { void cancelRequest(req.id as string); }}>Cancel</Button>
+                              <Button variant="primary" size="sm" disabled={actingId === req.id} onClick={() => { void completeRequest(req); }}>Delete account</Button>
+                            </div>
+                          ) : '—'}
+                        </td>
                       </tr>
                     );
                   })}
-                  {(!requests || requests.length === 0) && <tr><td colSpan={6} className="px-4 py-6 text-center text-navy-400">No deletion requests.</td></tr>}
+                  {(!requests || requests.length === 0) && <tr><td colSpan={7} className="px-4 py-6 text-center text-navy-400">No deletion requests.</td></tr>}
                 </tbody>
               </table>
             </CardContent>

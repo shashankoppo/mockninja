@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Check, Sparkles } from 'lucide-react';
-import { PublicLayout } from '@/layouts/PublicLayout';
+import { PortalOrPublicLayout } from '@/layouts/PortalOrPublicLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -47,7 +47,7 @@ export function PricingPage() {
   const popularSlug = 'pro';
 
   return (
-    <PublicLayout>
+    <PortalOrPublicLayout>
       <div className="container-app py-10">
         <div className="mb-10 text-center">
           <p className="text-sm font-semibold uppercase tracking-[.18em] text-govt-300">Simple plans</p>
@@ -119,6 +119,6 @@ export function PricingPage() {
           })}
         </div>
       </div>
-    </PublicLayout>
+    </PortalOrPublicLayout>
   );
 }

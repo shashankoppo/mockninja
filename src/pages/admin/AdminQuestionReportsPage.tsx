@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ClipboardCheck, RefreshCw, Save } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent } from '@/components/ui/card';
@@ -120,7 +121,7 @@ export function AdminQuestionReportsPage() {
                           <p className="mt-1 text-xs text-navy-500">Submitted {new Date(report.created_at).toLocaleString()} · Student {report.user_id.slice(0, 8)}…</p>
                         </div>
                       </div>
-                      <span className="font-mono text-[10px] text-navy-500">Question {report.question_id.slice(0, 8)}…</span>
+                      <Link to={`/admin/questions?id=${report.question_id}`} className="font-mono text-[10px] text-govt-300 underline">Open question {report.question_id.slice(0, 8)}…</Link>
                     </div>
                     <div className="rounded-lg border border-white/10 bg-white/5 p-3 text-sm leading-6 text-navy-100">{report.details}</div>
                     <div className="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-end">

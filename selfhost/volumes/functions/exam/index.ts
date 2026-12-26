@@ -70,7 +70,7 @@ Deno.serve(async (req: Request) => {
 
       const [{ data: profile }, { data: mockTest }] = await Promise.all([
         serviceClient.from('profiles').select('exam_timer_mode, exam_timer_minutes').eq('id', user.id).maybeSingle(),
-        serviceClient.from('mock_tests').select('duration_min, status, access, marking_scheme, total_marks, visibility, owner_user_id').eq('id', mock_test_id).maybeSingle(),
+        serviceClient.from('mock_tests').select('duration_min, status, access, marking_scheme, total_marks, visibility, owner_user_id, kind').eq('id', mock_test_id).maybeSingle(),
       ]);
 
       if (!profile) {
@@ -187,6 +187,54 @@ Deno.serve(async (req: Request) => {
         return new Response(JSON.stringify({ attempt_id: existing.id }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
+      }
+
+      if ((mockTest.kind ?? 'STANDARD') === 'STANDARD') {
+        const { data: quotaSubs } = await serviceClient
+          .from('user_subscriptions')
+          .select('started_at, expires_at, plan:subscription_plans(mock_quota)')
+          .eq('user_id', user.id)
+          .eq('status', 'ACTIVE');
+        const nowMs = Date.now();
+        const activeQuotaSubs = (quotaSubs ?? []).filter((s: { expires_at: string | null }) =>
+          !s.expires_at || new Date(s.expires_at).getTime() > nowMs);
+        const quotas = activeQuotaSubs
+          .map((s: { plan: { mock_quota: number | null } | { mock_quota: number | null }[] | null }) => {
+            const plan = Array.isArray(s.plan) ? s.plan[0] : s.plan;
+            return plan?.mock_quota;
+          })
+          .filter((q: number | null | undefined): q is number => typeof q === 'number');
+        if (quotas.length > 0) {
+          const quota = Math.max(...quotas);
+          const periodStart = activeQuotaSubs
+            .map((s: { started_at: string }) => s.started_at)
+            .sort()[0];
+          const { data: catalogMocks } = await serviceClient
+            .from('mock_tests')
+            .select('id')
+            .eq('kind', 'STANDARD');
+          const catalogIds = (catalogMocks ?? []).map((m: { id: string }) => m.id);
+          if (catalogIds.length > 0 && periodStart) {
+            const { count, error: quotaError } = await serviceClient
+              .from('attempts')
+              .select('id', { count: 'exact', head: true })
+              .eq('user_id', user.id)
+              .in('mock_test_id', catalogIds)
+              .gte('started_at', periodStart);
+            if (quotaError) {
+              return new Response(JSON.stringify({ error: quotaError.message }), {
+                status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+              });
+            }
+            if ((count ?? 0) >= quota) {
+              return new Response(JSON.stringify({
+                error: `This plan includes ${quota} mock tests. Upgrade or wait for the next billing period to start another catalog mock.`,
+              }), {
+                status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+              });
+            }
+          }
+        }
       }
 
       const { data: watermarkRow, error: watermarkError } = await serviceClient
@@ -385,7 +433,7 @@ Deno.serve(async (req: Request) => {
       // Verify ownership
       const { data: attempt } = await serviceClient
         .from('attempts')
-        .select('id, status')
+        .select('id, status, mock_test_id')
         .eq('id', attempt_id)
         .eq('user_id', user.id)
         .maybeSingle();
@@ -398,6 +446,18 @@ Deno.serve(async (req: Request) => {
 
       if (attempt.status !== 'IN_PROGRESS') {
         return new Response(JSON.stringify({ error: 'Attempt already submitted' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      const { data: linkedQuestion } = await serviceClient
+        .from('mock_test_questions')
+        .select('question_id')
+        .eq('mock_test_id', attempt.mock_test_id)
+        .eq('question_id', question_id)
+        .maybeSingle();
+      if (!linkedQuestion) {
+        return new Response(JSON.stringify({ error: 'This question is not part of the current test.' }), {
           status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
