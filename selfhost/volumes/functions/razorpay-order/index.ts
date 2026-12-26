@@ -153,6 +153,142 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
 
+    if (body?.action === "refund" || body?.action === "sync") {
+      const { data: staffProfile } = await adminClient
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (staffProfile?.role !== "ADMIN") {
+        return new Response(JSON.stringify({ error: "Only administrators can do this." }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const txnId = typeof body.transaction_id === "string" ? body.transaction_id : "";
+      if (!txnId) {
+        return new Response(JSON.stringify({ error: "Transaction id is required." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: txn } = await adminClient
+        .from("transactions")
+        .select("id, user_id, plan_id, amount_inr, promo_code_id, status, razorpay_order_id, razorpay_payment_id")
+        .eq("id", txnId)
+        .maybeSingle();
+      if (!txn) {
+        return new Response(JSON.stringify({ error: "Transaction not found." }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const razorpay = await loadRazorpay(adminClient);
+
+      if (body.action === "sync") {
+        if (!razorpay.keyId || !razorpay.keySecret) {
+          return new Response(JSON.stringify({ error: "Payment gateway key is not configured.", configured: false }), {
+            status: 503,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (!txn.razorpay_order_id) {
+          return new Response(JSON.stringify({ error: "This transaction has no Razorpay order to check." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const paymentsRes = await fetch(`https://api.razorpay.com/v1/orders/${txn.razorpay_order_id}/payments`, {
+          headers: { Authorization: `Basic ${btoa(`${razorpay.keyId}:${razorpay.keySecret}`)}` },
+        });
+        if (!paymentsRes.ok) {
+          return new Response(JSON.stringify({ error: "Razorpay could not be queried for this order." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const paymentsPayload = await paymentsRes.json() as { items?: Array<{ id?: string; status?: string; amount?: number }> };
+        const captured = (paymentsPayload.items || []).find((item) => item.status === "captured" || item.status === "authorized");
+        if (!captured?.id) {
+          return new Response(JSON.stringify({ paid: false, status: txn.status }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (Number(captured.amount) !== txn.amount_inr * 100) {
+          return new Response(JSON.stringify({ error: "Paid amount does not match this order." }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        await activatePaidPlan(adminClient, txn, captured.id, "", "RAZORPAY");
+        return new Response(JSON.stringify({ paid: true, status: "SUCCESS" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const refundRequestId = typeof body.refund_request_id === "string" ? body.refund_request_id : "";
+      const adminNote = typeof body.admin_note === "string" ? body.admin_note : null;
+      let razorpayRefundId: string | null = null;
+      let localOnly = false;
+
+      if (txn.razorpay_payment_id) {
+        if (!razorpay.keyId || !razorpay.keySecret) {
+          return new Response(JSON.stringify({ error: "Payment gateway key is not configured.", configured: false }), {
+            status: 503,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const refundRes = await fetch(`https://api.razorpay.com/v1/payments/${txn.razorpay_payment_id}/refund`, {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${btoa(`${razorpay.keyId}:${razorpay.keySecret}`)}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ amount: txn.amount_inr * 100 }),
+        });
+        if (!refundRes.ok) {
+          const detail = await refundRes.text();
+          return new Response(JSON.stringify({ error: "Razorpay refund failed.", detail }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const refundPayload = await refundRes.json() as { id?: string };
+        razorpayRefundId = refundPayload.id || null;
+      } else {
+        localOnly = true;
+      }
+
+      await adminClient.from("transactions").update({
+        status: "REFUNDED",
+        refund_amount_inr: txn.amount_inr,
+        refunded_at: new Date().toISOString(),
+        refunded_by: user.id,
+      }).eq("id", txn.id);
+
+      await adminClient
+        .from("user_subscriptions")
+        .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
+        .eq("user_id", txn.user_id)
+        .eq("status", "ACTIVE");
+
+      if (refundRequestId) {
+        await adminClient.from("refund_requests").update({
+          status: "APPROVED",
+          admin_note: adminNote,
+          processed_by: user.id,
+          processed_at: new Date().toISOString(),
+        }).eq("id", refundRequestId);
+      }
+
+      return new Response(JSON.stringify({ refunded: true, razorpay_refund_id: razorpayRefundId, local_only: localOnly }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (body?.action === "verify") {
       const orderId = typeof body.razorpay_order_id === "string" ? body.razorpay_order_id : "";
       const paymentId = typeof body.razorpay_payment_id === "string" ? body.razorpay_payment_id : "";

@@ -311,8 +311,16 @@ export function AdminUsersPage() {
     queryClient.invalidateQueries({ queryKey: ['admin-users'] });
   };
 
+  const isMinor = (u: Record<string, unknown>) => {
+    const birthYear = Number(u.birth_year);
+    if (!birthYear) return false;
+    return new Date().getFullYear() - birthYear < 18;
+  };
+
   const filtered = (users || []).filter((u: Record<string, unknown>) => {
-    if (statusFilter !== 'ALL' && u.status !== statusFilter) return false;
+    if (statusFilter === 'PENDING_GUARDIAN') {
+      if (!isMinor(u) || u.guardian_consent_at) return false;
+    } else if (statusFilter !== 'ALL' && u.status !== statusFilter) return false;
     if (!search) return true;
     const name = (u.full_name as string) || '';
     const email = (u.email as string) || '';
@@ -328,12 +336,6 @@ export function AdminUsersPage() {
     ACTIVE: 'bg-emerald-100 text-emerald-700',
     SUSPENDED: 'bg-red-100 text-red-700',
     PENDING_GUARDIAN: 'bg-amber-100 text-amber-700',
-  };
-
-  const isMinor = (u: Record<string, unknown>) => {
-    const birthYear = Number(u.birth_year);
-    if (!birthYear) return false;
-    return new Date().getFullYear() - birthYear < 18;
   };
 
   return (
@@ -853,6 +855,28 @@ export function AdminBillingPage() {
     },
   });
 
+  const { data: sales } = useQuery({
+    queryKey: ['admin-billing-sales'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('amount_inr, status, created_at')
+        .eq('status', 'SUCCESS');
+      if (error) throw error;
+      const rows = data || [];
+      const monthStart = new Date();
+      monthStart.setDate(1);
+      monthStart.setHours(0, 0, 0, 0);
+      return {
+        total: rows.reduce((sum, row) => sum + Number(row.amount_inr || 0), 0),
+        month: rows
+          .filter((row) => new Date(row.created_at).getTime() >= monthStart.getTime())
+          .reduce((sum, row) => sum + Number(row.amount_inr || 0), 0),
+        count: rows.length,
+      };
+    },
+  });
+
   const totalCost = (usage || []).reduce((sum: number, u: Record<string, unknown>) => sum + Number(u.cost_paise || 0), 0);
 
   return (
@@ -865,10 +889,13 @@ export function AdminBillingPage() {
 
         <PaymentGatewayCard />
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-govt-100"><Users className="h-5 w-5 text-govt-700" /></div><div><p className="text-2xl font-bold text-navy-900">{userCounts?.total ?? '—'}</p><p className="text-xs text-navy-500">Total Users</p></div></div></CardContent></Card>
           <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100"><CreditCard className="h-5 w-5 text-blue-700" /></div><div><p className="text-2xl font-bold text-navy-900">{userCounts?.students ?? '—'}</p><p className="text-xs text-navy-500">Students</p></div></div></CardContent></Card>
           <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100"><DollarSign className="h-5 w-5 text-amber-700" /></div><div><p className="text-2xl font-bold text-navy-900">₹{(totalCost / 100).toFixed(2)}</p><p className="text-xs text-navy-500">AI Cost (Total)</p></div></div></CardContent></Card>
+          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100"><DollarSign className="h-5 w-5 text-emerald-700" /></div><div><p className="text-2xl font-bold text-navy-900">₹{sales?.total ?? 0}</p><p className="text-xs text-navy-500">Successful sales</p></div></div></CardContent></Card>
+          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100"><CreditCard className="h-5 w-5 text-emerald-700" /></div><div><p className="text-2xl font-bold text-navy-900">₹{sales?.month ?? 0}</p><p className="text-xs text-navy-500">Sales this month</p></div></div></CardContent></Card>
+          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy-100"><CreditCard className="h-5 w-5 text-navy-700" /></div><div><p className="text-2xl font-bold text-navy-900">{sales?.count ?? 0}</p><p className="text-xs text-navy-500">Paid transactions · <Link to="/admin/transactions" className="underline">Open ledger</Link></p></div></div></CardContent></Card>
         </div>
 
         {usageError ? <ErrorState title="Could not load AI usage" description={usageLoadError instanceof Error ? usageLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchUsage(); }}>Try again</Button>} /> : usageLoading ? <Skeleton className="h-48 w-full" /> : (

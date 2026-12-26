@@ -9,7 +9,9 @@ export function PostLoginRedirect() {
 
   useEffect(() => {
     if (loading || !session || mfaPending) return;
-    const next = takePostLoginPath();
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('next') || '';
+    const next = takePostLoginPath() || (fromUrl.startsWith('/') && !fromUrl.startsWith('//') ? fromUrl : '');
     if (!next) return;
     const dest = next.startsWith('/admin') && profile?.role !== 'ADMIN'
       ? homePathForRole(profile?.role)

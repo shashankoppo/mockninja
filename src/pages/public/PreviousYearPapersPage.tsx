@@ -169,6 +169,11 @@ export function PreviousYearPapersPage() {
                 : 'Published previous-year papers will appear here as they are added to the library.'}
             </p>
             <p className="mt-1 text-sm text-navy-400">The archive is built for 42 years of JEE, AIEEE, and IIT-JEE papers.</p>
+            {(stats?.published_papers ?? 0) === 0 && (
+              <Link to="/mock-tests" className="mt-4 inline-flex text-sm font-semibold text-teal-300 hover:text-white">
+                Browse published mock tests while the library is being filled
+              </Link>
+            )}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

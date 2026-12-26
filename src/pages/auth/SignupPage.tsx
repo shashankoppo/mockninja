@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Mail, Lock, AlertCircle, ChevronRight, Monitor, ShieldCheck, TrendingUp, Phone, Gift, User } from 'lucide-react';
 import { PublicLayout } from '@/layouts/PublicLayout';
@@ -13,6 +13,9 @@ import { useEmailOtpEnabled } from '@/lib/site-settings';
 export function SignupPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextParam = searchParams.get('next') ?? '';
+  const returnTo = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '';
   const { data: emailOtpEnabled } = useEmailOtpEnabled();
 
   const [fullName, setFullName] = useState('');
@@ -252,7 +255,7 @@ export function SignupPage() {
                   or
                   <span className="h-px flex-1 bg-current opacity-20" />
                 </div>
-                <GoogleSignInButton onError={setError} />
+                <GoogleSignInButton onError={setError} returnTo={returnTo || undefined} />
 
                 <p className="mt-6 text-center text-sm text-navy-400">
                   {t('auth.haveAccount')}{' '}

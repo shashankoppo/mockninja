@@ -13,6 +13,9 @@ const SignupPage = lazy(() => import('@/pages/auth/SignupPage').then((m) => ({ d
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })));
 const OnboardingPage = lazy(() => import('@/pages/auth/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
+const GuardianPendingPage = lazy(() => import('@/pages/auth/GuardianPendingPage').then((m) => ({ default: m.GuardianPendingPage })));
+const GuardianConsentPage = lazy(() => import('@/pages/public/GuardianConsentPage').then((m) => ({ default: m.GuardianConsentPage })));
+const ChapterPracticePage = lazy(() => import('@/pages/student/ChapterPracticePage').then((m) => ({ default: m.ChapterPracticePage })));
 const VerifyEmailPage = lazy(() => import('@/pages/auth/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })));
 
 const DashboardPage = lazy(() => import('@/pages/student/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -129,6 +132,8 @@ export const appRoutes: AppRoute[] = [
   { path: '/reset-password', element: withPublicOnly(<ResetPasswordPage />) },
   { path: '/verify-email', element: withSuspense(<VerifyEmailPage />) },
   { path: '/onboarding', element: withAuth(<OnboardingPage />) },
+  { path: '/guardian-pending', element: withAuth(<GuardianPendingPage />) },
+  { path: '/guardian-consent', element: withSuspense(<GuardianConsentPage />) },
   { path: '/trust', element: withSuspense(<TrustPage />) },
   { path: '/about', element: withSuspense(<AboutPage />) },
   { path: '/privacy', element: withSuspense(<PrivacyPage />) },
@@ -138,6 +143,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/previous-year-papers/:paperId', element: withSuspense(<PyqPaperPage />) },
   { path: '/pyqs', element: withSuspense(<PreviousYearPapersPage />) },
   { path: '/chapters', element: withSuspense(<ChaptersPage />) },
+  { path: '/chapters/:chapterId/practice', element: withAuth(<ChapterPracticePage />) },
   { path: '/revision-vault', element: withSuspense(<RevisionVaultPage />) },
   { path: '/dpp', element: withAuth(<DppStudentPage />) },
   { path: '/dpp/custom', element: withAuth(<CustomPracticePage />) },

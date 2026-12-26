@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
+import { invokeRazorpayAdmin } from '@/lib/razorpay-admin';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -118,22 +119,22 @@ export function AdminTransactionsPage() {
 
   const approveRefund = async (rr: RefundRequest) => {
     setActioningId(rr.id);
-    const { error: rrError } = await supabase.from('refund_requests').update({
-      status: 'APPROVED',
-      admin_note: refundNote || null,
-      processed_by: user?.id,
-      processed_at: new Date().toISOString(),
-    }).eq('id', rr.id);
-    if (rrError) { toast.error(rrError.message); setActioningId(null); return; }
-
-    const { error: txnError } = await supabase.from('transactions').update({
-      status: 'REFUNDED',
-      refunded_at: new Date().toISOString(),
-      refunded_by: user?.id,
-    }).eq('id', rr.transaction_id);
-    setActioningId(null);
-    if (txnError) { toast.error(txnError.message); return; }
-    toast.success('Refund approved and transaction marked as refunded');
+    try {
+      const data = await invokeRazorpayAdmin({
+        action: 'refund',
+        transaction_id: rr.transaction_id,
+        refund_request_id: rr.id,
+        admin_note: refundNote || null,
+      });
+      setActioningId(null);
+      toast.success(data.local_only
+        ? 'Refund recorded on the ledger. This payment had no Razorpay id, so no gateway refund was sent.'
+        : 'Refund sent to Razorpay and the ledger was updated.');
+    } catch (refundError) {
+      setActioningId(null);
+      toast.error(refundError instanceof Error ? refundError.message : 'Could not refund this payment.');
+      return;
+    }
     setRefundView(null);
     setRefundNote('');
     queryClient.invalidateQueries({ queryKey: ['admin-refund-requests'] });

@@ -204,8 +204,28 @@ export function StudyPlanPage() {
     : 0;
 
   const completedCount = completedDays.size;
-  const weeklyGoal = 5;
+  const { data: weeklyGoal = 5 } = useQuery({
+    queryKey: ['weekly-goal', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error: goalError } = await supabase
+        .from('profiles')
+        .select('weekly_goal')
+        .eq('id', user!.id)
+        .maybeSingle();
+      if (goalError) return 5;
+      const value = Number(data?.weekly_goal);
+      return Number.isFinite(value) && value >= 1 && value <= 7 ? value : 5;
+    },
+  });
   const goalProgress = Math.min(100, (completedCount / weeklyGoal) * 100);
+
+  const saveWeeklyGoal = async (next: number) => {
+    if (!user) return;
+    const { error: goalError } = await supabase.from('profiles').update({ weekly_goal: next }).eq('id', user.id);
+    if (goalError) return;
+    void queryClient.invalidateQueries({ queryKey: ['weekly-goal', user.id] });
+  };
   const streak = (streakData as { streak: number })?.streak ?? 0;
 
   const selectedDayPlan = weekPlan.find((d) => d.day === selectedDay);
@@ -296,6 +316,21 @@ export function StudyPlanPage() {
             <div className="mt-2 flex items-center justify-between text-xs text-navy-400">
               <span>{completedCount} study days completed this week</span>
               <span>{Math.max(0, weeklyGoal - completedCount)} to go</span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[1, 2, 3, 4, 5, 6, 7].map((goal) => (
+                <button
+                  key={goal}
+                  type="button"
+                  onClick={() => void saveWeeklyGoal(goal)}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-xs font-semibold',
+                    weeklyGoal === goal ? 'border-govt-400 bg-govt-500 text-white' : 'border-white/10 bg-white/5 text-navy-300',
+                  )}
+                >
+                  {goal} {goal === 1 ? 'day' : 'days'}
+                </button>
+              ))}
             </div>
           </CardContent>
         </Card>

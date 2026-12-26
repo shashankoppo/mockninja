@@ -435,6 +435,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LITELLM_BASE_URL: ${LITELLM_BASE_URL:-}
       LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SITE_URL: ${SITE_URL:-https://mockninja.in}
     command:
       [
         "start",

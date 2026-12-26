@@ -31,8 +31,33 @@ export function MistakeNotebookPage() {
 
   useEffect(() => {
     if (!user) return;
-    const saved = window.localStorage.getItem(`mistake-archive:${user.id}`);
-    if (saved) setArchived(new Set(JSON.parse(saved) as string[]));
+    let cancelled = false;
+    (async () => {
+      const { data, error: archiveError } = await supabase
+        .from('mistake_archives')
+        .select('question_id')
+        .eq('user_id', user.id);
+      if (cancelled) return;
+      if (archiveError) {
+        setError(archiveError.message);
+        return;
+      }
+      const next = new Set((data || []).map((row: { question_id: string }) => row.question_id));
+      const saved = window.localStorage.getItem(`mistake-archive:${user.id}`);
+      if (saved) {
+        const localIds = JSON.parse(saved) as string[];
+        const missing = localIds.filter((id) => !next.has(id));
+        if (missing.length > 0) {
+          await supabase.from('mistake_archives').insert(missing.map((question_id) => ({ user_id: user.id, question_id })));
+          missing.forEach((id) => next.add(id));
+        }
+        window.localStorage.removeItem(`mistake-archive:${user.id}`);
+      }
+      setArchived(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   const { data: mistakes, isLoading, isError, error: loadError, refetch } = useQuery({
@@ -101,19 +126,30 @@ export function MistakeNotebookPage() {
     }
   };
 
-  const handleArchive = (questionId: string) => {
-    setArchived((prev) => {
-      const next = new Set(prev).add(questionId);
-      if (user) window.localStorage.setItem(`mistake-archive:${user.id}`, JSON.stringify([...next]));
-      return next;
-    });
+  const handleArchive = async (questionId: string) => {
+    if (!user) return;
+    const { error: archiveError } = await supabase.from('mistake_archives').insert({ user_id: user.id, question_id: questionId });
+    if (archiveError) {
+      setError(archiveError.message);
+      return;
+    }
+    setArchived((prev) => new Set(prev).add(questionId));
   };
 
-  const handleUnarchive = (questionId: string) => {
+  const handleUnarchive = async (questionId: string) => {
+    if (!user) return;
+    const { error: archiveError } = await supabase
+      .from('mistake_archives')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('question_id', questionId);
+    if (archiveError) {
+      setError(archiveError.message);
+      return;
+    }
     setArchived((prev) => {
       const next = new Set(prev);
       next.delete(questionId);
-      if (user) window.localStorage.setItem(`mistake-archive:${user.id}`, JSON.stringify([...next]));
       return next;
     });
   };
@@ -290,7 +326,7 @@ export function MistakeNotebookPage() {
                           {m.awarded_marks > 0 ? '+' : ''}{m.awarded_marks}
                         </span>
                         <button
-                          onClick={() => isArchived ? handleUnarchive(m.question_id) : handleArchive(m.question_id)}
+                          onClick={() => { void (isArchived ? handleUnarchive(m.question_id) : handleArchive(m.question_id)); }}
                           className="text-navy-400 transition-colors hover:text-govt-400"
                           title={isArchived ? 'Restore' : 'Archive'}
                         >

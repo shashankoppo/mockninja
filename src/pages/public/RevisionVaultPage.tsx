@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Archive, Bookmark, BookOpen, Calculator, FileText, ArrowRight } from 'lucide-react';
 import { PortalOrPublicLayout } from '@/layouts/PortalOrPublicLayout';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
+import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 
 interface VaultSection {
@@ -46,6 +48,20 @@ const sections: VaultSection[] = [
 
 export function RevisionVaultPage() {
   const { user } = useAuth();
+  const { data: counts } = useQuery({
+    queryKey: ['revision-vault-counts', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const [notes, cards] = await Promise.all([
+        supabase.from('revision_notes').select('*', { count: 'exact', head: true }).eq('is_published', true),
+        supabase.from('formula_cards').select('*', { count: 'exact', head: true }).eq('is_published', true),
+      ]);
+      return {
+        notes: notes.count ?? 0,
+        cards: cards.count ?? 0,
+      };
+    },
+  });
 
   return (
     <PortalOrPublicLayout>
@@ -73,6 +89,12 @@ export function RevisionVaultPage() {
                 </div>
                 <h2 className="mt-5 text-lg font-semibold text-white">{section.title}</h2>
                 <p className="mt-2 flex-1 text-sm leading-relaxed text-navy-300">{section.description}</p>
+                {user && section.title === 'Chapter notes' && (
+                  <p className="mt-2 text-xs text-navy-400">{counts?.notes ?? 0} published notes</p>
+                )}
+                {user && section.title === 'Formula flashcards' && (
+                  <p className="mt-2 text-xs text-navy-400">{counts?.cards ?? 0} published cards</p>
+                )}
                 {section.to && (
                   <div className="mt-5">
                     {user ? (

@@ -10,6 +10,13 @@ interface ProtectedRouteProps {
   roles?: AppRole[];
 }
 
+function isMinorProfile(birthYear: number | null | undefined) {
+  if (!birthYear) return false;
+  return new Date().getFullYear() - birthYear < 18;
+}
+
+const GUARDIAN_ALLOWED = ['/onboarding', '/guardian-pending', '/settings', '/account'];
+
 export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
   const { session, profile, loading, needsOnboarding, mfaPending, refreshProfile } = useAuth();
   const location = useLocation();
@@ -24,6 +31,16 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
 
   if (needsOnboarding && location.pathname !== '/onboarding') {
     return <Navigate to="/onboarding" replace />;
+  }
+
+  const pendingGuardian = Boolean(
+    profile
+    && profile.role !== 'ADMIN'
+    && isMinorProfile(profile.birth_year)
+    && !profile.guardian_consent_at,
+  );
+  if (pendingGuardian && !GUARDIAN_ALLOWED.includes(location.pathname)) {
+    return <Navigate to="/guardian-pending" replace />;
   }
 
   if (roles && !profile) {

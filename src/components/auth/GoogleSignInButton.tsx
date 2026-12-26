@@ -13,10 +13,14 @@ export function GoogleSignInButton({ onError, returnTo }: GoogleSignInButtonProp
 
   const handleClick = async () => {
     setLoading(true);
-    if (returnTo) rememberPostLoginPath(returnTo);
+    const next = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '';
+    if (next) rememberPostLoginPath(next);
+    const redirectTo = next
+      ? `${window.location.origin}/?next=${encodeURIComponent(next)}`
+      : `${window.location.origin}/`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/` },
+      options: { redirectTo },
     });
     if (error) {
       setLoading(false);

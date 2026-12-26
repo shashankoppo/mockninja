@@ -161,7 +161,7 @@ export function OnboardingPage() {
 
     setConsentSent(true);
     await refreshProfile();
-    setFinished(true);
+    navigate('/guardian-pending', { replace: true });
   };
 
   useEffect(() => {

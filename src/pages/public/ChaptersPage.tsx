@@ -33,7 +33,7 @@ export function ChaptersPage() {
   const [subjectFilter, setSubjectFilter] = useState<number | 'all'>('all');
   const portalTo = homePathForRole(profile?.role);
   const practiceTo = (chapterId: number) => {
-    const target = `/dpp/custom?chapter=${chapterId}`;
+    const target = `/chapters/${chapterId}/practice`;
     return session ? target : `/login?next=${encodeURIComponent(target)}`;
   };
 

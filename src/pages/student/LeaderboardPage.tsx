@@ -29,6 +29,7 @@ export function LeaderboardPage() {
   const { user } = useAuth();
   const [selectedSubject, setSelectedSubject] = useState<number | null>(null);
   const [selectedMock, setSelectedMock] = useState<string>('');
+  const [selectedSeries, setSelectedSeries] = useState<string>('');
 
   const { data: subjects } = useQuery({
     queryKey: ['subjects-lb'],
@@ -88,6 +89,32 @@ export function LeaderboardPage() {
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_mock_leaderboard', {
         p_mock_test_id: selectedMock,
+        p_limit: 50,
+      });
+      if (error) throw error;
+      return (data || []) as { user_id: string; handle: string; score: number; rank: number; percentage: number }[];
+    },
+  });
+
+  const { data: publishedSeries = [] } = useQuery({
+    queryKey: ['leaderboard-series'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('test_series')
+        .select('id, title')
+        .eq('status', 'PUBLISHED')
+        .order('title');
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  const { data: seriesLeaderboard, isLoading: seriesLbLoading } = useQuery({
+    queryKey: ['series-leaderboard-page', selectedSeries],
+    enabled: !!selectedSeries,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_series_leaderboard', {
+        p_series_id: selectedSeries,
         p_limit: 50,
       });
       if (error) throw error;
@@ -186,6 +213,39 @@ export function LeaderboardPage() {
               ) : (
                 <div className="space-y-1.5">
                   {(mockLeaderboard || []).map((row) => (
+                    <div key={row.user_id} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm">
+                      <span className="text-white">#{row.rank} {row.handle}{row.user_id === user?.id ? ' (you)' : ''}</span>
+                      <span className="font-semibold text-white">{Math.round(row.percentage)}%</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
+        {publishedSeries.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Series ranks</CardTitle>
+              <CardDescription>Ranks for students who finished every published mock in a series.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <select
+                value={selectedSeries}
+                onChange={(event) => setSelectedSeries(event.target.value)}
+                className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white"
+              >
+                <option value="" className="bg-navy-900">Choose a series</option>
+                {publishedSeries.map((series) => (
+                  <option key={series.id} value={series.id} className="bg-navy-900">{series.title}</option>
+                ))}
+              </select>
+              {selectedSeries && (seriesLbLoading ? <Skeleton className="h-24 w-full" /> : (seriesLeaderboard || []).length === 0 ? (
+                <p className="text-sm text-navy-300">No opted-in series ranks yet. Finish every mock in the series to appear here.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {(seriesLeaderboard || []).map((row) => (
                     <div key={row.user_id} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm">
                       <span className="text-white">#{row.rank} {row.handle}{row.user_id === user?.id ? ' (you)' : ''}</span>
                       <span className="font-semibold text-white">{Math.round(row.percentage)}%</span>

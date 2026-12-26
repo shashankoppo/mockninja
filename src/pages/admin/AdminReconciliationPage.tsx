@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
+import { invokeRazorpayAdmin } from '@/lib/razorpay-admin';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -106,29 +107,19 @@ export function AdminReconciliationPage() {
       setActioningId(null);
       return;
     }
-    const { error: txnError } = await supabase
-      .from('transactions')
-      .update({ status: 'SUCCESS', failure_reason: null })
-      .eq('id', txn.id);
-    if (txnError) {
-      toast.error(txnError.message);
+    try {
+      const data = await invokeRazorpayAdmin({ action: 'sync', transaction_id: txn.id });
       setActioningId(null);
+      if (!data.paid) {
+        toast.error('Razorpay has no captured payment for this order yet.');
+        return;
+      }
+    } catch (syncError) {
+      setActioningId(null);
+      toast.error(syncError instanceof Error ? syncError.message : 'Could not check this payment with Razorpay.');
       return;
     }
-    const { error: subError } = await supabase
-      .from('user_subscriptions')
-      .insert({
-        user_id: txn.user_id,
-        plan_id: txn.plan_id,
-        status: 'ACTIVE',
-        started_at: new Date().toISOString(),
-      });
-    setActioningId(null);
-    if (subError) {
-      toast.error(subError.message);
-      return;
-    }
-    toast.success('Payment reprocessed and subscription activated');
+    toast.success('Razorpay confirmed the payment and the subscription is active.');
     queryClient.invalidateQueries({ queryKey: ['admin-reconciliation'] });
     queryClient.invalidateQueries({ queryKey: ['admin-transactions'] });
   };
@@ -303,7 +294,7 @@ export function AdminReconciliationPage() {
                                     size="sm"
                                     onClick={() => reprocess(txn)}
                                     loading={actioningId === txn.id}
-                                    title="Mark as success and activate subscription"
+                                    title="Check Razorpay and activate if paid"
                                   >
                                     <Zap className="h-4 w-4 text-emerald-300" />
                                   </Button>

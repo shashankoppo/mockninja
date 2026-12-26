@@ -30,6 +30,10 @@ interface NotificationLog {
   id: string;
   type: string;
   sent_at: string;
+  read_at: string | null;
+  title: string | null;
+  body: string | null;
+  message: string | null;
 }
 
 const statusConfig: Record<string, { label: string; variant: 'success' | 'warning' | 'error' | 'neutral'; icon: typeof CheckCircle2 }> = {
@@ -43,6 +47,10 @@ const notifTypeLabels: Record<string, string> = {
   INACTIVE_3D: 'Final inactivity reminder',
   GUARDIAN_CONSENT: 'Guardian consent',
   UNSUBSCRIBE: 'Unsubscribe confirmation',
+  SUPPORT_INQUIRY: 'Support ticket received',
+  SUPPORT_REPLY: 'Support reply',
+  PAYMENT_SUCCESS: 'Payment successful',
+  DAILY_PRACTICE: 'Daily practice',
 };
 
 export function NotificationsSupportPage() {
@@ -75,10 +83,10 @@ export function NotificationsSupportPage() {
       if (!user) return [];
       const { data, error } = await supabase
         .from('notification_log')
-        .select('id, type, sent_at')
+        .select('id, type, sent_at, read_at, title, body, message')
         .eq('user_id', user.id)
         .order('sent_at', { ascending: false })
-        .limit(20);
+        .limit(50);
       if (error) throw error;
       return (data || []) as NotificationLog[];
     },
@@ -117,6 +125,21 @@ export function NotificationsSupportPage() {
 
   const openCount = (inquiries || []).filter((i) => i.status === 'OPEN' || i.status === 'IN_PROGRESS').length;
   const resolvedCount = (inquiries || []).filter((i) => i.status === 'RESOLVED').length;
+  const unreadCount = (notifications || []).filter((n) => !n.read_at).length;
+
+  const markRead = async (id: string) => {
+    if (!user) return;
+    await supabase.from('notification_log').update({ read_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id);
+    void queryClient.invalidateQueries({ queryKey: ['my-notifications', user.id] });
+    void queryClient.invalidateQueries({ queryKey: ['notification-unread-count', user.id] });
+  };
+
+  const markAllRead = async () => {
+    if (!user) return;
+    await supabase.from('notification_log').update({ read_at: new Date().toISOString() }).eq('user_id', user.id).is('read_at', null);
+    void queryClient.invalidateQueries({ queryKey: ['my-notifications', user.id] });
+    void queryClient.invalidateQueries({ queryKey: ['notification-unread-count', user.id] });
+  };
 
   return (
     <StudentLayout>
@@ -260,8 +283,17 @@ export function NotificationsSupportPage() {
         {/* Notifications */}
         <Card className="border-white/10 bg-[#11121c]">
           <CardHeader>
-            <CardTitle className="text-base text-white">Notifications</CardTitle>
-            <CardDescription className="text-navy-400">Automated reminders and alerts sent to you</CardDescription>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <CardTitle className="text-base text-white">Notifications</CardTitle>
+                <CardDescription className="text-navy-400">
+                  {unreadCount > 0 ? `${unreadCount} unread` : 'Automated reminders and alerts sent to you'}
+                </CardDescription>
+              </div>
+              {unreadCount > 0 && (
+                <Button variant="outline" size="sm" onClick={() => void markAllRead()}>Mark all read</Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-2">
             {notifLoading ? (
@@ -277,15 +309,21 @@ export function NotificationsSupportPage() {
               </div>
             ) : (
               (notifications || []).map((n) => (
-                <div key={n.id} className="flex items-center gap-3 rounded-lg border border-white/5 bg-white/[.02] p-3">
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => { if (!n.read_at) void markRead(n.id); }}
+                  className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left ${n.read_at ? 'border-white/5 bg-white/[.02]' : 'border-govt-400/30 bg-govt-500/10'}`}
+                >
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-govt-500/10 text-govt-300">
                     <Bell className="h-4 w-4" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-sm text-white">{notifTypeLabels[n.type] || n.type}</p>
-                    <p className="text-xs text-navy-400">{new Date(n.sent_at).toLocaleString()}</p>
+                    <p className="text-sm text-white">{n.title || notifTypeLabels[n.type] || n.type}</p>
+                    {(n.body || n.message) && <p className="text-xs text-navy-300">{n.body || n.message}</p>}
+                    <p className="text-xs text-navy-400">{new Date(n.sent_at).toLocaleString()}{n.read_at ? '' : ' · unread'}</p>
                   </div>
-                </div>
+                </button>
               ))
             )}
           </CardContent>

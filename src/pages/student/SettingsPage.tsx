@@ -442,6 +442,40 @@ export function SettingsPage() {
               <label className="mb-1 block text-sm font-medium text-navy-300">Birth Year</label>
               <p className="text-sm text-navy-400">{profile?.birth_year || 'Not set'}</p>
             </div>
+
+            {profile?.birth_year && new Date().getFullYear() - profile.birth_year < 18 && (
+              <div className="rounded-lg border border-white/10 p-3">
+                <p className="text-sm font-medium text-navy-300">Guardian consent</p>
+                <p className="mt-1 text-sm text-navy-400">
+                  {profile.guardian_consent_at
+                    ? `Approved${profile.guardian_email ? ` for ${profile.guardian_email}` : ''}.`
+                    : `Pending${profile.guardian_email ? ` for ${profile.guardian_email}` : ''}.`}
+                </p>
+                {!profile.guardian_consent_at && (
+                  <Button
+                    className="mt-3"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      if (!profile.guardian_email) {
+                        toast.error('Add a guardian email during onboarding first.');
+                        return;
+                      }
+                      const { data, error } = await supabase.functions.invoke('guardian-consent', {
+                        body: { guardian_email: profile.guardian_email },
+                      });
+                      if (error || data?.error) {
+                        toast.error(data?.error || error?.message || 'Could not resend the guardian request.');
+                        return;
+                      }
+                      toast.success(data?.emailed ? 'Approval email sent again.' : 'Guardian request saved.');
+                    }}
+                  >
+                    Resend guardian request
+                  </Button>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 
