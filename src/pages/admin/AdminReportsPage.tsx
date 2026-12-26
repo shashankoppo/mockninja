@@ -37,6 +37,9 @@ export function AdminReportsPage() {
       ]);
 
       if (attempts.error) throw new Error(attempts.error.message);
+      if (students.error) throw new Error(students.error.message);
+      if (questions.error) throw new Error(questions.error.message);
+      if (publishedQ.error) throw new Error(publishedQ.error.message);
       const attemptData = attempts.data || [];
       const mockIds = [...new Set(attemptData.map((a) => a.mock_test_id))];
       const userIds = [...new Set(attemptData.map((a) => a.user_id))];

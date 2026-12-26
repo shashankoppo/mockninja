@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { RotateCcw, FileText, Target, BookOpen, ChevronRight, Info, Loader2, AlertCircle } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -14,49 +14,84 @@ import { cn } from '@/lib/utils';
 export function ReattemptPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { attemptId } = useParams();
   const { user } = useAuth();
   const [loadingMode, setLoadingMode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: wrongCount } = useQuery({
-    queryKey: ['wrong-count', user?.id],
+  const { data: attempt } = useQuery({
+    queryKey: ['reattempt-attempt', attemptId, user?.id],
     queryFn: async () => {
-      if (!user) return 0;
-      const { count, error } = await supabase
+      if (!user || !attemptId) return null;
+      const { data, error: loadError } = await supabase
+        .from('attempts')
+        .select('id, mock_test_id, status')
+        .eq('id', attemptId)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (loadError) throw loadError;
+      return data;
+    },
+    enabled: !!user && !!attemptId,
+  });
+
+  const { data: wrongCount } = useQuery({
+    queryKey: ['wrong-count', user?.id, attemptId],
+    queryFn: async () => {
+      if (!user || !attemptId) return 0;
+      const { count, error: countError } = await supabase
         .from('responses')
         .select('question_id', { count: 'exact', head: true })
+        .eq('attempt_id', attemptId)
         .eq('is_correct', false);
-      if (error) throw error;
+      if (countError) throw countError;
       return count ?? 0;
     },
-    enabled: !!user,
+    enabled: !!user && !!attemptId,
   });
 
   const { data: unattemptedCount } = useQuery({
-    queryKey: ['unattempted-count', user?.id],
+    queryKey: ['unattempted-count', user?.id, attemptId],
     queryFn: async () => {
-      if (!user) return 0;
-      const { data: attempts } = await supabase
-        .from('attempts')
-        .select('id')
-        .eq('user_id', user.id)
-        .eq('status', 'SUBMITTED');
-      if (!attempts || attempts.length === 0) return 0;
-      const attemptIds = attempts.map((a) => a.id);
-      const { count } = await supabase
-        .from('responses')
-        .select('question_id', { count: 'exact', head: true })
-        .in('attempt_id', attemptIds)
-        .is('answer', null);
-      return count ?? 0;
+      if (!user || !attemptId || !attempt?.mock_test_id) return 0;
+      const [{ count: linkedCount, error: linkedError }, { data: responses, error: responseError }] = await Promise.all([
+        supabase
+          .from('mock_test_questions')
+          .select('question_id', { count: 'exact', head: true })
+          .eq('mock_test_id', attempt.mock_test_id),
+        supabase
+          .from('responses')
+          .select('question_id, answer')
+          .eq('attempt_id', attemptId),
+      ]);
+      if (linkedError) throw linkedError;
+      if (responseError) throw responseError;
+      const answered = new Set(
+        (responses || [])
+          .filter((row) => row.answer !== null && row.answer !== undefined)
+          .map((row) => row.question_id),
+      );
+      return Math.max(0, (linkedCount ?? 0) - answered.size);
     },
-    enabled: !!user,
+    enabled: !!user && !!attemptId && !!attempt?.mock_test_id,
   });
 
   const handleRetryIncorrect = async () => {
     setError(null);
     setLoadingMode('retry');
-    const result = await mistakeReattempt();
+    const result = await mistakeReattempt({ attemptId, mode: 'wrong' });
+    setLoadingMode(null);
+    if ('error' in result) {
+      setError(result.error);
+    } else {
+      navigate(`/mocks/${result.mock_test_id}`);
+    }
+  };
+
+  const handleUnanswered = async () => {
+    setError(null);
+    setLoadingMode('unanswered');
+    const result = await mistakeReattempt({ attemptId, mode: 'unanswered' });
     setLoadingMode(null);
     if ('error' in result) {
       setError(result.error);
@@ -67,20 +102,15 @@ export function ReattemptPage() {
 
   const handleFullRetake = async () => {
     setError(null);
-    setLoadingMode('retake');
-    const { data: attempts } = await supabase
-      .from('attempts')
-      .select('mock_test_id')
-      .eq('user_id', user?.id)
-      .eq('status', 'SUBMITTED')
-      .order('submitted_at', { ascending: false })
-      .limit(1);
-    setLoadingMode(null);
-    if (attempts && attempts.length > 0) {
-      navigate(`/mocks/${attempts[0].mock_test_id}`);
-    } else {
-      setError('No previous attempts to retake.');
+    if (!attempt?.mock_test_id) {
+      setError('This attempt could not be loaded for a full retake.');
+      return;
     }
+    navigate(`/mocks/${attempt.mock_test_id}`);
+  };
+
+  const handleTargeted = () => {
+    navigate('/dpp/custom');
   };
 
   const modes = [
@@ -92,12 +122,12 @@ export function ReattemptPage() {
       iconBg: 'bg-govt-600',
       action: handleFullRetake,
       loadingKey: 'retake',
-      disabled: false,
+      disabled: !attempt?.mock_test_id,
     },
     {
       icon: Target,
       title: 'Retry Incorrect',
-      desc: 'Re-attempt only the questions you got wrong last time.',
+      desc: 'Re-attempt only the questions you got wrong on this test.',
       color: 'border-red-200 bg-red-50',
       iconBg: 'bg-red-500',
       action: handleRetryIncorrect,
@@ -108,10 +138,10 @@ export function ReattemptPage() {
     {
       icon: FileText,
       title: 'Practice Unanswered',
-      desc: 'Practice the questions you did not attempt.',
+      desc: 'Practice the questions you did not attempt on this test.',
       color: 'border-amber-200 bg-amber-50',
       iconBg: 'bg-amber-500',
-      action: handleRetryIncorrect,
+      action: handleUnanswered,
       loadingKey: 'unanswered',
       disabled: (unattemptedCount ?? 0) === 0,
       badge: `${unattemptedCount ?? 0} skipped`,
@@ -119,13 +149,12 @@ export function ReattemptPage() {
     {
       icon: BookOpen,
       title: 'New Targeted Practice',
-      desc: 'Get new questions from your weak chapters.',
+      desc: 'Build a new practice set from the chapters you want to strengthen.',
       color: 'border-saffron-200 bg-saffron-50',
       iconBg: 'bg-saffron-600',
-      action: handleRetryIncorrect,
+      action: handleTargeted,
       loadingKey: 'targeted',
-      disabled: (wrongCount ?? 0) === 0,
-      badge: `${wrongCount ?? 0} weak`,
+      disabled: false,
     },
   ];
 

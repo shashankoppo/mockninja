@@ -94,7 +94,7 @@ export function MockQuestionCsvImport({ mockId, startPosition, onImported }: Moc
       solution_tex: q.solution_tex,
       licence: q.licence,
       source_reference: q.source_reference,
-      review_status: 'PUBLISHED',
+      review_status: 'DRAFT',
       source: 'IMPORTED',
       created_by: user.id,
     }));

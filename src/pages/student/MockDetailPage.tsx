@@ -12,6 +12,7 @@ import { useMockTest, useMockTestQuestionCount, useMockTestSections } from '@/li
 import { examStart } from '@/lib/exam-api';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { fetchHasPaidAccess } from '@/lib/revision';
 import { cn } from '@/lib/utils';
 import { PaletteSymbol } from '@/components/exam/PaletteSymbol';
 import { QUESTION_STATES, STATE_ORDER, toPaletteStatus } from '@/exam/questionStates';
@@ -38,6 +39,11 @@ export function MockDetailPage() {
 
   const { data: questionCount } = useMockTestQuestionCount(id);
   const { data: sections } = useMockTestSections(id);
+  const { data: hasPaidAccess } = useQuery({
+    queryKey: ['paid-access', user?.id],
+    queryFn: () => fetchHasPaidAccess(user!.id),
+    enabled: !!user,
+  });
 
   const { data: leaderboard, isLoading: lbLoading } = useQuery<MockLeaderboardRow[]>({
     queryKey: ['mock-leaderboard', id],
@@ -61,6 +67,12 @@ export function MockDetailPage() {
 
     if (!mock || !user) {
       setStarting(false);
+      return;
+    }
+
+    if (mock.access === 'PREMIUM' && !hasPaidAccess) {
+      setStarting(false);
+      navigate('/pricing');
       return;
     }
 
@@ -327,7 +339,7 @@ export function MockDetailPage() {
             {/* Start button */}
             <Button variant="primary" size="lg" fullWidth loading={starting} onClick={handleStart}>
               <Play className="h-5 w-5" />
-              {t('mocks.startMock')}
+              {mock.access === 'PREMIUM' && !hasPaidAccess ? 'Unlock with a paid plan' : t('mocks.startMock')}
             </Button>
           </CardContent>
         </Card>

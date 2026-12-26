@@ -226,7 +226,13 @@ export function ExamPage() {
 
   useEffect(() => {
     if (timeLeft < 0 || loading || preStart) return;
-    if (timeLeft === 0) return;
+    if (timeLeft === 0) {
+      if (!submittingRef.current) {
+        setShowTimeUp(true);
+        void handleSubmitFinal();
+      }
+      return;
+    }
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -302,12 +308,20 @@ export function ExamPage() {
       ...prev,
       [q.id]: { ...prev[q.id], committedAnswer: ans?.answer ?? null, flagged: false, timeSpent: totalTime, visited: true },
     }));
-    await examSave(attemptId, q.id, hasAnswer ? ans?.answer : null, totalTime, false);
+    const saved = await examSave(attemptId, q.id, hasAnswer ? ans?.answer : null, totalTime, false);
+    if ('error' in saved) {
+      setError(saved.error);
+      return;
+    }
+    setError(null);
     setSavedIndicator(true);
     setTimeout(() => setSavedIndicator(false), 1500);
     if (currentIdxRef.current < data.questions.length - 1) {
+      const nextStartedAt = new Date();
       setCurrentIdx(currentIdxRef.current + 1);
-      questionStartRef.current = Date.now();
+      questionStartRef.current = nextStartedAt.getTime();
+      setQuestionStartedAt(nextStartedAt);
+      setQuestionElapsed(0);
     } else {
       setShowSubmitConfirm(true);
     }
@@ -331,7 +345,12 @@ export function ExamPage() {
         visited: true,
       },
     }));
-    await examSave(attemptId, q.id, hasAnswer ? ans?.answer : null, totalTime, true);
+    const saved = await examSave(attemptId, q.id, hasAnswer ? ans?.answer : null, totalTime, true);
+    if ('error' in saved) {
+      setError(saved.error);
+      return;
+    }
+    setError(null);
     setSavedIndicator(true);
     setTimeout(() => setSavedIndicator(false), 1500);
     if (currentIdxRef.current < data.questions.length - 1) {
@@ -531,7 +550,7 @@ export function ExamPage() {
     );
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#FAFAFF] p-4">
         <AlertCircle className="h-10 w-10 text-error" />
@@ -647,6 +666,11 @@ export function ExamPage() {
       {watermarkEnabled && <div className={cn('pointer-events-none absolute inset-0 z-20 overflow-hidden', watermarkPosition)} aria-hidden>
         {Array.from({ length: watermarkCount }, (_, index) => <span key={index} style={{ opacity: watermarkOpacity }}>{watermarkText}</span>)}
       </div>}
+      {error && (
+        <div className="relative z-40 border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+          {error}
+        </div>
+      )}
       {/* NTA-style candidate header */}
       <header className="relative z-30 flex min-h-[68px] shrink-0 items-center justify-between border-b border-[#E5E4F2] bg-white px-4 py-2 shadow-sm transition-shadow">
         <div className="flex min-w-0 items-center gap-3">

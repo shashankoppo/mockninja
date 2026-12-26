@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
+import { firstRelation } from '@/lib/nested';
 
 type CustomSetRow = {
   id: string;
@@ -15,7 +16,7 @@ type CustomSetRow = {
   difficulty: string;
   question_count: number;
   created_at: string;
-  mock_test: { title: string; total_marks: number } | null;
+  mock_test: { title: string; total_marks: number } | { title: string; total_marks: number }[] | null;
   attempts: { id: string; status: string; score: number | null; started_at: string | null; submitted_at: string | null }[];
 };
 
@@ -99,8 +100,13 @@ export function CustomPracticeHistoryPage() {
         {!isLoading && !isError && (sets?.length ?? 0) > 0 && (
           <div className="space-y-3">
             {sets!.map((s) => {
-              const attempt = s.attempts?.[0] ?? null;
-              const totalMarks = s.mock_test?.total_marks ?? 0;
+              const mock = firstRelation(s.mock_test);
+              const attempt = [...(s.attempts || [])].sort((a, b) => {
+                const aTime = new Date(a.submitted_at || a.started_at || 0).getTime();
+                const bTime = new Date(b.submitted_at || b.started_at || 0).getTime();
+                return bTime - aTime;
+              })[0] ?? null;
+              const totalMarks = mock?.total_marks ?? 0;
               const status = attempt?.status;
               const statusVariant =
                 status === 'SUBMITTED' ? 'success' : status === 'IN_PROGRESS' ? 'warning' : 'neutral';
@@ -114,7 +120,7 @@ export function CustomPracticeHistoryPage() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-white">
-                          {s.mock_test?.title ?? 'Custom practice test'}
+                          {mock?.title ?? 'Custom practice test'}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-navy-400">
                           <span>{s.question_count} questions</span>

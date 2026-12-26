@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { requireCount } from '@/lib/count';
 import { PaymentGatewayCard } from '@/components/admin/PaymentGatewayCard';
 import { ErrorState } from '@/components/common/ErrorState';
+import { publishMockTest } from '@/lib/admin-mock-publish';
 
 /* ──────────────────────────── Exam Settings ──────────────────────────── */
 
@@ -60,10 +61,11 @@ export function AdminExamSettingsPage() {
       return;
     }
     if (nextStatus === 'PUBLISHED') {
-      const { error: publishError } = await supabase.rpc('admin_publish_mock_test', { p_mock_id: mock.id as string });
-      if (publishError) {
+      try {
+        await publishMockTest(mock.id as string);
+      } catch (publishError) {
         setSavingId(null);
-        setMessage(publishError.message);
+        setMessage(publishError instanceof Error ? publishError.message : 'Could not publish this test.');
         queryClient.invalidateQueries({ queryKey: ['admin-exam-settings'] });
         return;
       }
@@ -741,8 +743,10 @@ export function AdminBillingPage() {
   const { data: userCounts } = useQuery({
     queryKey: ['admin-billing-users'],
     queryFn: async () => {
-      const { count: total } = await supabase.from('profiles').select('*', { count: 'exact', head: true });
-      const { count: students } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'STUDENT');
+      const { count: total, error: totalError } = await supabase.from('profiles').select('*', { count: 'exact', head: true });
+      if (totalError) throw totalError;
+      const { count: students, error: studentError } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'STUDENT');
+      if (studentError) throw studentError;
       return { total: total ?? 0, students: students ?? 0 };
     },
   });

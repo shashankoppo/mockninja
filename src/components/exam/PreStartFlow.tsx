@@ -76,7 +76,7 @@ export function PreStartFlow({ examData, candidateName, onStart }: PreStartFlowP
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <span className="prestart-badge">FULL SYLLABUS</span>
                   <span className="prestart-badge">{examData.mock_test.mode === 'EXAM' ? 'Exam Mode' : 'Practice Mode'}</span>
-                  <span className="prestart-badge prestart-badge-success">Free</span>
+                  <span className="prestart-badge prestart-badge-success">{examData.mock_test.access === 'PREMIUM' ? 'Premium' : 'Free'}</span>
                 </div>
                 <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{examData.mock_test.title}</h1>
                 <p className="mt-1 text-xs text-white/70">{t('exam.independentPractice')}</p>

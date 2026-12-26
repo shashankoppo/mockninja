@@ -35,11 +35,10 @@ Deno.serve(async (req: Request) => {
     );
 
     const razorpay = await loadRazorpay(supabase);
-    const razorpayKeySecret = razorpay.keySecret;
     const webhookSecret = razorpay.webhookSecret;
 
-    if (!razorpayKeySecret || !webhookSecret) {
-      console.error("Razorpay webhook is not configured: RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET must both be set");
+    if (!webhookSecret) {
+      console.error("Razorpay webhook is not configured: RAZORPAY_WEBHOOK_SECRET must be set");
       return new Response(JSON.stringify({ error: "Gateway not configured" }), {
         status: 503,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

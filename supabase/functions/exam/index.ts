@@ -259,7 +259,7 @@ Deno.serve(async (req: Request) => {
       // Fetch mock test details
       const { data: mockTest } = await serviceClient
         .from('mock_tests')
-        .select('id, title, duration_min, total_marks, marking_scheme, mode, meta_json, visibility, owner_user_id')
+        .select('id, title, duration_min, total_marks, marking_scheme, mode, access, meta_json, visibility, owner_user_id')
         .eq('id', attempt.mock_test_id)
         .maybeSingle();
 
@@ -553,8 +553,10 @@ Deno.serve(async (req: Request) => {
         .eq('id', attempt_id);
       if (attemptUpdateError) throw attemptUpdateError;
 
-      // Refresh mastery scores for this user
-      await serviceClient.rpc('refresh_mastery', { p_user: user.id });
+      // Refresh mastery scores for this user. A mastery refresh failure
+      // must not undo a successful grade.
+      const { error: masteryError } = await serviceClient.rpc('refresh_mastery', { p_user: user.id });
+      if (masteryError) console.error('refresh_mastery failed', masteryError);
 
       return new Response(JSON.stringify({
         success: true,

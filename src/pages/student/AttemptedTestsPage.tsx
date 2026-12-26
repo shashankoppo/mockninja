@@ -23,6 +23,13 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
+import { firstRelation } from '@/lib/nested';
+
+interface MockSummary {
+  title: string;
+  total_marks: number;
+  duration_min: number;
+}
 
 interface AttemptRecord {
   id: string;
@@ -31,11 +38,11 @@ interface AttemptRecord {
   started_at: string;
   submitted_at: string | null;
   mock_test_id: string;
-  mock_test: {
-    title: string;
-    total_marks: number;
-    duration_min: number;
-  }[];
+  mock_test: MockSummary | MockSummary[] | null;
+}
+
+function mockOf(attempt: AttemptRecord): MockSummary | null {
+  return firstRelation(attempt.mock_test);
 }
 
 type AttemptFilter = 'all' | 'strong' | 'needs-review';
@@ -75,7 +82,7 @@ export function AttemptedTestsPage() {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return (attempts || []).filter((attempt) => {
-      const test = attempt.mock_test?.[0];
+      const test = mockOf(attempt);
       const percentage = percentageFor(attempt);
       const matchesSearch = !term || (test?.title || '').toLowerCase().includes(term);
       const matchesFilter = filter === 'all' || (filter === 'strong' ? percentage >= 60 : percentage < 60);
@@ -149,7 +156,7 @@ export function AttemptedTestsPage() {
 }
 
 function AttemptCard({ attempt }: { attempt: AttemptRecord }) {
-  const test = attempt.mock_test?.[0];
+  const test = mockOf(attempt);
   const percentage = percentageFor(attempt);
   const scoreTone = percentage >= 70 ? 'success' : percentage >= 40 ? 'warning' : 'error';
   const date = attempt.submitted_at || attempt.started_at;
@@ -232,7 +239,7 @@ function FilterButton({ active, onClick, children }: { active: boolean; onClick:
 }
 
 function percentageFor(attempt: AttemptRecord): number {
-  const total = attempt.mock_test?.[0]?.total_marks || 0;
+  const total = mockOf(attempt)?.total_marks || 0;
   return total > 0 ? Math.round(((attempt.score ?? 0) / total) * 100) : 0;
 }
 

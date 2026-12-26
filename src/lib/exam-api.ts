@@ -5,13 +5,19 @@ async function getToken(): Promise<string> {
   return data.session?.access_token || '';
 }
 
+async function functionHeaders(json = false): Promise<HeadersInit> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${await getToken()}`,
+    apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+  };
+  if (json) headers['Content-Type'] = 'application/json';
+  return headers;
+}
+
 export async function examStart(mockTestId: string): Promise<{ attempt_id: string } | { error: string }> {
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/exam?action=start`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${await getToken()}`,
-      'Content-Type': 'application/json',
-    },
+    headers: await functionHeaders(true),
     body: JSON.stringify({ mock_test_id: mockTestId }),
   });
   if (!res.ok) {
@@ -41,6 +47,7 @@ export interface ExamData {
     total_marks: number;
     marking_scheme: Record<string, unknown>;
     mode: string;
+    access?: string;
     meta_json: Record<string, unknown> | null;
   };
   questions: {
@@ -59,7 +66,7 @@ export interface ExamData {
 export async function examGet(attemptId: string): Promise<ExamData | { error: string }> {
   const res = await fetch(
     `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/exam?action=get&attempt_id=${attemptId}`,
-    { headers: { Authorization: `Bearer ${await getToken()}` } },
+    { headers: await functionHeaders() },
   );
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -77,10 +84,7 @@ export async function examSave(
 ): Promise<{ success: boolean } | { error: string }> {
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/exam?action=save`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${await getToken()}`,
-      'Content-Type': 'application/json',
-    },
+    headers: await functionHeaders(true),
     body: JSON.stringify({
       attempt_id: attemptId,
       question_id: questionId,
@@ -102,10 +106,7 @@ export async function examSubmit(
 ): Promise<{ success: boolean; attempt_id: string; score: number } | { error: string }> {
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/exam?action=submit`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${await getToken()}`,
-      'Content-Type': 'application/json',
-    },
+    headers: await functionHeaders(true),
     body: JSON.stringify({ attempt_id: attemptId, responses }),
   });
   if (!res.ok) {
@@ -158,10 +159,7 @@ export type DailyMockDifficulty = 'ANY' | 'EASY' | 'MEDIUM' | 'HARD';
 export async function dailyMockGenerate(difficulty: DailyMockDifficulty = 'ANY'): Promise<{ mock_test_id: string; for_date: string; already_exists: boolean } | { error: string }> {
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/daily-mock`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${await getToken()}`,
-      'Content-Type': 'application/json',
-    },
+    headers: await functionHeaders(true),
     body: JSON.stringify({ difficulty }),
   });
   if (!res.ok) {
@@ -171,13 +169,14 @@ export async function dailyMockGenerate(difficulty: DailyMockDifficulty = 'ANY')
   return res.json();
 }
 
-export async function mistakeReattempt(): Promise<{ mock_test_id: string; question_count: number } | { error: string }> {
+export async function mistakeReattempt(options?: { attemptId?: string; mode?: 'wrong' | 'unanswered' }): Promise<{ mock_test_id: string; question_count: number } | { error: string }> {
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mistake-reattempt`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${await getToken()}`,
-      'Content-Type': 'application/json',
-    },
+    headers: await functionHeaders(true),
+    body: JSON.stringify({
+      attempt_id: options?.attemptId,
+      mode: options?.mode ?? 'wrong',
+    }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -189,7 +188,7 @@ export async function mistakeReattempt(): Promise<{ mock_test_id: string; questi
 export async function examResults(attemptId: string): Promise<ResultsData | { error: string }> {
   const res = await fetch(
     `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/exam?action=results&attempt_id=${attemptId}`,
-    { headers: { Authorization: `Bearer ${await getToken()}` } },
+    { headers: await functionHeaders() },
   );
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

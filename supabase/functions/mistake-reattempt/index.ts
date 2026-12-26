@@ -1,4 +1,4 @@
-// Mistake Re-attempt Edge Function: build a private mock from the student's wrong answers
+// Mistake Re-attempt Edge Function: build a private mock from the student's wrong or unanswered questions
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 
 const corsHeaders = {
@@ -6,6 +6,8 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
 };
+
+type AttemptRow = { id: string; status: string; user_id: string; mock_test_id: string };
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -34,42 +36,115 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const body = req.method === 'POST' ? await req.json().catch(() => ({})) as { attempt_id?: string; mode?: string } : {};
+    const attemptId = typeof body.attempt_id === 'string' ? body.attempt_id : '';
+    const mode = body.mode === 'unanswered' ? 'unanswered' : 'wrong';
+
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
 
-    // Find all wrong responses from the user's submitted attempts
-    const { data: wrongResponses, error: respError } = await serviceClient
-      .from('responses')
-      .select(`
-        question_id,
-        attempt:attempt_id ( id, status, user_id, mock_test_id )
-      `)
-      .eq('is_correct', false)
-      .eq('attempt.user_id', user.id)
-      .eq('attempt.status', 'SUBMITTED');
-
-    if (respError) {
-      return new Response(JSON.stringify({ error: respError.message }), {
-        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    let scopedAttempt: AttemptRow | null = null;
+    if (attemptId) {
+      const { data: attempt, error: attemptError } = await serviceClient
+        .from('attempts')
+        .select('id, status, user_id, mock_test_id')
+        .eq('id', attemptId)
+        .maybeSingle();
+      if (attemptError) {
+        return new Response(JSON.stringify({ error: attemptError.message }), {
+          status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (!attempt || attempt.user_id !== user.id || attempt.status !== 'SUBMITTED') {
+        return new Response(JSON.stringify({ error: 'That submitted attempt was not found.' }), {
+          status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      scopedAttempt = attempt as AttemptRow;
     }
 
-    // Deduplicate question IDs (a student may have gotten the same question wrong in multiple attempts)
-    const wrongQuestionIds = [...new Set(
-      (wrongResponses || [])
-        .map((r: { question_id: string }) => r.question_id)
-    )];
+    let selectedIds: string[] = [];
 
-    if (wrongQuestionIds.length === 0) {
-      return new Response(JSON.stringify({ error: 'No wrong answers to re-attempt yet.' }), {
+    if (mode === 'unanswered') {
+      let attemptsQuery = serviceClient
+        .from('attempts')
+        .select('id, mock_test_id')
+        .eq('user_id', user.id)
+        .eq('status', 'SUBMITTED');
+      if (scopedAttempt) attemptsQuery = attemptsQuery.eq('id', scopedAttempt.id);
+
+      const { data: attempts, error: attemptsError } = await attemptsQuery;
+      if (attemptsError) {
+        return new Response(JSON.stringify({ error: attemptsError.message }), {
+          status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (!attempts || attempts.length === 0) {
+        return new Response(JSON.stringify({ error: 'No unanswered questions to practise yet.' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      const mockIds = [...new Set(attempts.map((row: { mock_test_id: string }) => row.mock_test_id))];
+      const attemptIds = attempts.map((row: { id: string }) => row.id);
+
+      const [{ data: links, error: linkError }, { data: responses, error: respError }] = await Promise.all([
+        serviceClient.from('mock_test_questions').select('mock_test_id, question_id').in('mock_test_id', mockIds),
+        serviceClient.from('responses').select('attempt_id, question_id, answer').in('attempt_id', attemptIds),
+      ]);
+      if (linkError || respError) {
+        return new Response(JSON.stringify({ error: (linkError || respError)?.message || 'Could not load unanswered questions.' }), {
+          status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      const answered = new Set(
+        (responses || [])
+          .filter((row: { answer: unknown }) => row.answer !== null && row.answer !== undefined)
+          .map((row: { attempt_id: string; question_id: string }) => `${row.attempt_id}:${row.question_id}`),
+      );
+      const unanswered = new Set<string>();
+      for (const attempt of attempts as { id: string; mock_test_id: string }[]) {
+        for (const link of (links || []) as { mock_test_id: string; question_id: string }[]) {
+          if (link.mock_test_id !== attempt.mock_test_id) continue;
+          if (!answered.has(`${attempt.id}:${link.question_id}`)) unanswered.add(link.question_id);
+        }
+      }
+      selectedIds = [...unanswered];
+    } else {
+      let respQuery = serviceClient
+        .from('responses')
+        .select(`
+          question_id,
+          attempt:attempt_id ( id, status, user_id, mock_test_id )
+        `)
+        .eq('is_correct', false)
+        .eq('attempt.user_id', user.id)
+        .eq('attempt.status', 'SUBMITTED');
+      if (scopedAttempt) respQuery = respQuery.eq('attempt_id', scopedAttempt.id);
+
+      const { data: wrongResponses, error: respError } = await respQuery;
+      if (respError) {
+        return new Response(JSON.stringify({ error: respError.message }), {
+          status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      selectedIds = [...new Set(
+        (wrongResponses || []).map((r: { question_id: string }) => r.question_id),
+      )];
+    }
+
+    if (selectedIds.length === 0) {
+      return new Response(JSON.stringify({
+        error: mode === 'unanswered' ? 'No unanswered questions to practise yet.' : 'No wrong answers to re-attempt yet.',
+      }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    // Limit to 30 questions max, shuffle for variety
-    const shuffled = [...wrongQuestionIds].sort(() => Math.random() - 0.5);
-    const selectedIds = shuffled.slice(0, 30);
+    const shuffled = [...selectedIds].sort(() => Math.random() - 0.5);
+    selectedIds = shuffled.slice(0, 30);
 
-    // Get a default marking scheme from a standard mock
     const { data: refMock } = await serviceClient
       .from('mock_tests')
       .select('marking_scheme')
@@ -82,12 +157,12 @@ Deno.serve(async (req: Request) => {
       numerical: { correct: 4, wrong: 0 },
     };
 
-    // Create a private MISTAKE_REATTEMPT mock
+    const title = mode === 'unanswered' ? 'Unanswered Practice' : 'Mistake Re-attempt';
     const { data: newMock, error: mockError } = await serviceClient
       .from('mock_tests')
       .insert({
-        title: 'Mistake Re-attempt',
-        category: 'Mistake Re-attempt',
+        title,
+        category: title,
         mode: 'PRACTICE',
         duration_min: Math.min(180, selectedIds.length * 3),
         total_marks: selectedIds.length * 4,
@@ -97,7 +172,7 @@ Deno.serve(async (req: Request) => {
         owner_user_id: user.id,
         visibility: 'PRIVATE',
         marking_scheme: markingScheme,
-        meta_json: { question_count: selectedIds.length },
+        meta_json: { question_count: selectedIds.length, source_attempt_id: scopedAttempt?.id ?? null, mode },
       })
       .select('id')
       .single();
@@ -108,7 +183,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Link questions to the mock
     const mtqRows = selectedIds.map((questionId, i) => ({
       mock_test_id: newMock.id,
       question_id: questionId,
@@ -133,8 +207,7 @@ Deno.serve(async (req: Request) => {
   } catch (err) {
     return new Response(
       JSON.stringify({ error: err instanceof Error ? err.message : 'Unknown error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   }
 });
-

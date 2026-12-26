@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
+import { firstRelation } from '@/lib/nested';
+import { fetchStudentReviewQuestions } from '@/lib/student-review';
 
 interface SubjectStat {
   subject: string;
@@ -75,14 +77,12 @@ export function PerformanceAnalytics() {
 
       const { data: responses, error: rErr } = await supabase
         .from('responses')
-        .select(`
-          is_correct, awarded_marks, time_spent_sec, question_id,
-          question:question_id ( chapter:chapter_id ( subject:subject_id ( name ) ) )
-        `)
+        .select('attempt_id, is_correct, awarded_marks, time_spent_sec, question_id')
         .in('attempt_id', attemptIds);
 
       if (rErr) throw rErr;
       const allResponses = responses || [];
+      const reviewQuestions = await fetchStudentReviewQuestions(allResponses.map((row) => row.question_id));
 
       let totalCorrect = 0;
       let totalWrong = 0;
@@ -91,10 +91,10 @@ export function PerformanceAnalytics() {
       let bestPct = 0;
 
       const subjMap: Record<string, { correct: number; wrong: number; time: number; marks: number; totalMarks: number; attempted: number }> = {};
+      const attemptStats: Record<string, { correct: number; wrong: number; time: number; attempted: number }> = {};
 
       for (const r of allResponses) {
-        const q = r.question as unknown as { chapter: { subject: { name: string } } } | null;
-        const subjName = q?.chapter?.subject?.name || 'Unknown';
+        const subjName = reviewQuestions.get(r.question_id)?.subject_name || 'Unknown';
         if (!subjMap[subjName]) {
           subjMap[subjName] = { correct: 0, wrong: 0, time: 0, marks: 0, totalMarks: 0, attempted: 0 };
         }
@@ -106,6 +106,15 @@ export function PerformanceAnalytics() {
         if (r.is_correct === false) { s.wrong++; totalWrong++; }
         totalTime += r.time_spent_sec || 0;
         totalQs++;
+
+        if (!attemptStats[r.attempt_id]) {
+          attemptStats[r.attempt_id] = { correct: 0, wrong: 0, time: 0, attempted: 0 };
+        }
+        const attemptStat = attemptStats[r.attempt_id];
+        attemptStat.attempted++;
+        attemptStat.time += r.time_spent_sec || 0;
+        if (r.is_correct === true) attemptStat.correct++;
+        if (r.is_correct === false) attemptStat.wrong++;
       }
 
       const subjectStats: SubjectStat[] = Object.entries(subjMap).map(([subject, s]) => ({
@@ -120,11 +129,13 @@ export function PerformanceAnalytics() {
       }));
 
       const trend: AttemptTrend[] = allAttempts.map((a) => {
-        const mt = a.mock_test as { title?: string; total_marks?: number } | null;
+        const mt = firstRelation(a.mock_test as { title?: string; total_marks?: number } | { title?: string; total_marks?: number }[] | null);
         const totalMarks = mt?.total_marks ?? 0;
         const score = Number(a.score ?? 0);
         const pct = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
         if (pct > bestPct) bestPct = pct;
+        const stats = attemptStats[a.id];
+        const graded = (stats?.correct ?? 0) + (stats?.wrong ?? 0);
 
         return {
           id: a.id,
@@ -132,8 +143,8 @@ export function PerformanceAnalytics() {
           score,
           totalMarks,
           percentage: pct,
-          accuracy: 0,
-          avgTimePerQ: 0,
+          accuracy: graded > 0 ? Math.round(((stats?.correct ?? 0) / graded) * 100) : 0,
+          avgTimePerQ: stats && stats.attempted > 0 ? Math.round(stats.time / stats.attempted) : 0,
           submittedAt: a.submitted_at || a.started_at,
         };
       });

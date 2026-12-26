@@ -62,6 +62,7 @@ if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
       exit 0
     fi
     psql -U postgres -h 127.0.0.1 -d postgres -c "CREATE TABLE IF NOT EXISTS public.mockninja_schema_migrations (filename text PRIMARY KEY, applied_at timestamptz DEFAULT now())" || exit 0
+    mig_failed=0
     for f in /migrations/*.sql; do
       [ -f "$f" ] || continue
       name=$(basename "$f")
@@ -76,8 +77,13 @@ if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
       else
         echo "migration failed: $name"
         tail -20 /tmp/mn-mig.log
+        mig_failed=1
+        break
       fi
     done
+    if [ "$mig_failed" = "1" ]; then
+      echo "app migrations stopped after a failure"
+    fi
     psql -U postgres -h 127.0.0.1 -d postgres -c "NOTIFY pgrst, 'reload schema'" >/dev/null 2>&1 || true
     if psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 -f /ensure-admin.sql; then
       echo "first account is admin"

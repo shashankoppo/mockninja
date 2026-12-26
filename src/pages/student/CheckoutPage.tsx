@@ -154,7 +154,7 @@ export function CheckoutPage() {
     }
     setReferralLoading(true);
     try {
-      const { data, error } = await supabase.rpc('apply_referral_discount', {
+      const { data, error } = await supabase.rpc('preview_referral_discount', {
         p_code: referralCode.trim(),
         p_amount: originalAmount,
       });

@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { mistakeReattempt } from '@/lib/exam-api';
 import { Math as MathTex } from '@/components/Math';
 import { cn } from '@/lib/utils';
+import { fetchStudentReviewQuestions, toReviewQuestionView } from '@/lib/student-review';
 
 export function MistakeNotebookPage() {
   const { t } = useTranslation();
@@ -42,8 +43,7 @@ export function MistakeNotebookPage() {
         .from('responses')
         .select(`
           question_id, is_correct, awarded_marks, answer, flagged, time_spent_sec,
-          attempt:attempt_id(id, status, mock_test_id, mock_test:mock_test_id(title)),
-          question:question_id(id, type, statement_tex, options_json, answer_json, difficulty, solution_tex, chapter:chapter_id(name, subject:subject_id(name)))
+          attempt:attempt_id(id, status, mock_test_id, mock_test:mock_test_id(title))
         `)
         .eq('attempt.user_id', user.id)
         .eq('attempt.status', 'SUBMITTED')
@@ -54,7 +54,19 @@ export function MistakeNotebookPage() {
 
       const { data, error } = await q;
       if (error) throw error;
-      return data || [];
+      const rows = data || [];
+      const questions = await fetchStudentReviewQuestions(rows.map((row: { question_id: string }) => row.question_id));
+      const seen = new Set<string>();
+      const hydrated = [];
+      for (const row of rows as Array<Record<string, unknown> & { question_id: string }>) {
+        if (seen.has(row.question_id)) continue;
+        seen.add(row.question_id);
+        hydrated.push({
+          ...row,
+          question: toReviewQuestionView(questions.get(row.question_id)),
+        });
+      }
+      return hydrated;
     },
     enabled: !!user,
   });

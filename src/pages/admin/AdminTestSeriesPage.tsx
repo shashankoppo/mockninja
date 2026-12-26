@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
+import { firstRelation } from '@/lib/nested';
 
 interface SeriesRow {
   id: string;
@@ -92,15 +93,16 @@ export function AdminTestSeriesPage() {
   const handleToggleStatus = async (s: SeriesRow) => {
     const newStatus = s.status === 'PUBLISHED' ? 'ARCHIVED' : 'PUBLISHED';
     if (newStatus === 'PUBLISHED') {
-      const { count, error: countError } = await supabase
+      const { data: links, error: countError } = await supabase
         .from('test_series_mocks')
-        .select('*', { count: 'exact', head: true })
+        .select('mock_test_id, mock_test:mock_test_id(status)')
         .eq('test_series_id', s.id);
       if (countError) {
         toast.error(countError.message);
         return;
       }
-      if (!count) {
+      const publishedCount = (links || []).filter((row) => firstRelation(row.mock_test as { status: string } | { status: string }[] | null)?.status === 'PUBLISHED').length;
+      if (publishedCount < 1) {
         toast.error('Add at least one published mock before publishing this series.');
         setManagingSeries(s);
         return;

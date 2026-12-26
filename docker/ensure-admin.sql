@@ -144,8 +144,7 @@ BEGIN
     'public.admin_set_profile_hidden(uuid, boolean)',
     'public.suspend_user(uuid, boolean)',
     'public.rollback_import_batch(uuid)',
-    'public.update_question_report(uuid, text, text)',
-    'public.delete_user_data(uuid)'
+    'public.update_question_report(uuid, text, text)'
   ]
   LOOP
     IF to_regprocedure(fn) IS NOT NULL THEN
@@ -153,6 +152,14 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', fn);
     END IF;
   END LOOP;
+END $$;
+
+DO $$
+BEGIN
+  IF to_regprocedure('public.delete_user_data(uuid)') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.delete_user_data(uuid) FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION public.delete_user_data(uuid) TO service_role;
+  END IF;
 END $$;
 
 BEGIN;

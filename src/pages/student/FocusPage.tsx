@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X, Plus, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Belt } from '@/components/common/Belt';
+import { firstRelation } from '@/lib/nested';
 
 interface FocusTopic {
   chapter_id: number;
@@ -20,6 +22,7 @@ interface FocusTopic {
 export function FocusPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
 
@@ -61,7 +64,10 @@ export function FocusPage() {
         .order('subject_id')
         .order('ordinal');
       if (error) throw error;
-      return (data || []) as unknown as { id: number; name: string; subject_id: number; subject: { name: string } }[];
+      return ((data || []) as unknown as { id: number; name: string; subject_id: number; subject: { name: string } | { name: string }[] | null }[]).map((row) => ({
+        ...row,
+        subject: firstRelation(row.subject) ?? { name: '' },
+      }));
     },
   });
 
@@ -180,6 +186,9 @@ export function FocusPage() {
                       {m && (
                         <Belt level={m.belt} size="xs" showLabel />
                       )}
+                      <Button size="sm" variant="outline" onClick={() => navigate(`/dpp/custom?chapter=${ft.chapter_id}`)}>
+                        Practise
+                      </Button>
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => movePosition(ft.chapter_id, -1)}

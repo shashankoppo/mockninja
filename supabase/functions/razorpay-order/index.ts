@@ -52,7 +52,7 @@ async function activatePaidPlan(
 ) {
   if (txn.status === "SUCCESS") return;
 
-  await admin
+  const { error: txnError } = await admin
     .from("transactions")
     .update({
       status: "SUCCESS",
@@ -61,14 +61,16 @@ async function activatePaidPlan(
       payment_method: method?.toUpperCase() || "RAZORPAY",
     })
     .eq("id", txn.id);
+  if (txnError) throw txnError;
 
   if (!txn.plan_id) return;
 
-  const { data: plan } = await admin
+  const { data: plan, error: planError } = await admin
     .from("subscription_plans")
     .select("id, name, billing_period")
     .eq("id", txn.plan_id)
     .maybeSingle();
+  if (planError) throw planError;
   if (!plan) return;
 
   const now = new Date();
@@ -83,23 +85,21 @@ async function activatePaidPlan(
     expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
   }
 
-  await admin
+  const { error: expireError } = await admin
     .from("user_subscriptions")
     .update({ status: "EXPIRED" })
     .eq("user_id", txn.user_id)
     .eq("status", "ACTIVE");
+  if (expireError) throw expireError;
 
-  await admin.from("user_subscriptions").insert({
+  const { error: insertError } = await admin.from("user_subscriptions").insert({
     user_id: txn.user_id,
     plan_id: plan.id,
     status: "ACTIVE",
     expires_at: expiresAt,
     razorpay_payment_id: paymentId,
   });
-
-  if (txn.promo_code_id) {
-    await admin.rpc("sync_promo_used_count");
-  }
+  if (insertError) throw insertError;
 
   await admin.from("notification_log").insert({
     user_id: txn.user_id,
@@ -192,6 +192,36 @@ Deno.serve(async (req: Request) => {
       if (!txn || txn.razorpay_order_id !== orderId) {
         return new Response(JSON.stringify({ error: "Transaction not found for this payment." }), {
           status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      if (!razorpay.keyId) {
+        return new Response(JSON.stringify({ error: "Payment gateway key is not configured." }), {
+          status: 503,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const paymentRes = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, {
+        headers: { Authorization: `Basic ${btoa(`${razorpay.keyId}:${razorpay.keySecret}`)}` },
+      });
+      if (!paymentRes.ok) {
+        return new Response(JSON.stringify({ error: "The payment could not be confirmed with Razorpay." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const payment = await paymentRes.json() as { order_id?: string; amount?: number; status?: string };
+      const paidAmountPaise = Number(payment.amount);
+      if (
+        payment.order_id !== orderId
+        || !Number.isFinite(paidAmountPaise)
+        || paidAmountPaise !== txn.amount_inr * 100
+        || (payment.status !== "captured" && payment.status !== "authorized")
+      ) {
+        return new Response(JSON.stringify({ error: "Paid amount does not match this order." }), {
+          status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }

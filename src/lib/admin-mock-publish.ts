@@ -41,8 +41,7 @@ export async function inspectMockPublish(mockId: string): Promise<MockPublishIns
     unpublished: questions.filter((question) => question.review_status !== 'PUBLISHED'),
     unknownLicence: questions.filter((question) => (question.licence ?? 'UNKNOWN') === 'UNKNOWN'),
     publishable: questions.filter((question) =>
-      question.review_status !== 'PUBLISHED'
-      && question.review_status !== 'REJECTED'
+      question.review_status === 'REVIEW'
       && (question.licence ?? 'UNKNOWN') !== 'UNKNOWN',
     ),
   };

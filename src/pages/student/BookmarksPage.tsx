@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { fetchStudentReviewQuestions, toReviewQuestionView } from '@/lib/student-review';
 
 interface BookmarkWithQuestion {
   id: string;
@@ -28,7 +29,7 @@ interface BookmarkWithQuestion {
     answer_json: Record<string, unknown> | null;
     solution_tex: string | null;
     chapter: { id: number; name: string; subject_id: number; subject: { name: string } };
-  };
+  } | null;
 }
 
 export function BookmarksPage() {
@@ -46,22 +47,17 @@ export function BookmarksPage() {
       if (!user) return [];
       const { data, error } = await supabase
         .from('question_bookmarks')
-        .select(`
-          id, question_id, note, created_at,
-          question:question_id (
-            id, type, difficulty, statement_tex, options_json, answer_json,
-            solution_tex,
-            chapter:chapter_id (
-              id, name, subject_id,
-              subject:subject_id ( name )
-            )
-          )
-        `)
+        .select('id, question_id, note, created_at')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      return (data || []) as unknown as BookmarkWithQuestion[];
+      const rows = data || [];
+      const questions = await fetchStudentReviewQuestions(rows.map((row) => row.question_id));
+      return rows.map((row) => ({
+        ...row,
+        question: toReviewQuestionView(questions.get(row.question_id)),
+      })) as BookmarkWithQuestion[];
     },
     enabled: !!user,
   });

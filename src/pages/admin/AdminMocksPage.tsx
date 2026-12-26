@@ -91,7 +91,7 @@ export function AdminMocksPage() {
 
   const { data: mocks, isLoading, isError, error: loadError, refetch } = useMockTests();
   const { data: chapters } = useChapters();
-  const { data: allQuestions } = useQuestions({ status: 'PUBLISHED' });
+  const { data: allQuestions, isError: questionsError, error: questionsLoadError } = useQuestions({ status: 'PUBLISHED' });
 
   const openCreate = () => {
     setForm(emptyMockForm);
@@ -252,11 +252,15 @@ export function AdminMocksPage() {
     setQuestionChapter('');
     setError(null);
 
-    const { data: existing } = await supabase
+    const { data: existing, error: pickerError } = await supabase
       .from('mock_test_questions')
       .select('question_id, position, question:question_id(statement_tex, review_status)')
       .eq('mock_test_id', mockId)
       .order('position');
+    if (pickerError) {
+      setError(pickerError.message);
+      return;
+    }
     const rows = (existing || []) as unknown as { question_id: string; position: number; question: { statement_tex: string; review_status: string } | { statement_tex: string; review_status: string }[] | null }[];
     const existingIds = new Set(rows.map((row) => row.question_id));
     setLinkedPreview(rows.map((row) => {
@@ -279,11 +283,15 @@ export function AdminMocksPage() {
     const isLinked = linkedIds.has(q.id);
 
     if (isLinked) {
-      await supabase
+      const { error: unlinkError } = await supabase
         .from('mock_test_questions')
         .delete()
         .eq('mock_test_id', activeMockId)
         .eq('question_id', q.id);
+      if (unlinkError) {
+        setError(unlinkError.message);
+        return;
+      }
       const next = new Set(linkedIds);
       next.delete(q.id);
       setLinkedIds(next);
@@ -718,7 +726,9 @@ export function AdminMocksPage() {
             )}
 
             <div className="flex-1 overflow-y-auto p-4">
-              {filteredPickerQuestions.length === 0 ? (
+              {questionsError ? (
+                <p className="py-8 text-center text-sm text-red-300">{questionsLoadError instanceof Error ? questionsLoadError.message : 'Could not load the question bank.'}</p>
+              ) : filteredPickerQuestions.length === 0 ? (
                 <p className="py-8 text-center text-sm text-navy-400">{t('admin.noPublishedQuestions')}</p>
               ) : (
                 <div className="space-y-2">
