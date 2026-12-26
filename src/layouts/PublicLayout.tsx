@@ -226,7 +226,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 
           <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-navy-500 sm:flex-row">
             <p>© {new Date().getFullYear()} {settings?.copyright_line || t('app.name')}. All rights reserved.</p>
-            <p className="text-center sm:text-right">Independent practice platform. Not affiliated with NTA.</p>
+            <p className="text-center sm:text-right">Secured by ELSxGlobal · Technical partner of Mock Ninja.</p>
           </div>
           <div className="mt-3 flex flex-col items-center gap-1 text-xs text-navy-500">
             <p>Technical Partner <a href="https://evolucentsphere.com/" target="_blank" rel="noopener noreferrer" className="font-medium text-navy-300 transition-colors hover:text-white">ELSxGlobal</a> <span className="text-navy-600">|</span> Div of Evolucentsphere Private Limited</p>

@@ -133,7 +133,7 @@ Payment Method: ${txn.payment_method}
 Status: ${txn.status}
 
 Thank you for your purchase!
-Independent practice platform. Not affiliated with NTA.`;
+Secured by ELSxGlobal · Technical partner of Mock Ninja.`;
     const blob = new Blob([invoiceText], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

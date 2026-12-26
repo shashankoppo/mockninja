@@ -26,9 +26,9 @@ interface SubPlan {
 }
 
 const FALLBACK_PLANS: SubPlan[] = [
-  { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['3 free mock tests', 'Chapter practice', 'Daily practice problems', 'Basic score report'], is_active: true, sort_order: 0, mock_quota: null, ai_dpp_monthly_quota: 2 },
-  { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['Unlimited mock tests', 'Full-length mocks', 'Custom mock generator', 'Mistake re-attempt', 'Performance analytics', 'Priority support'], is_active: true, sort_order: 1, mock_quota: null, ai_dpp_monthly_quota: 15 },
-  { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', 'Higher AI DPP monthly quota', 'Personalised study plan', 'Priority support', 'Early access to new features'], is_active: true, sort_order: 2, mock_quota: null, ai_dpp_monthly_quota: 40 },
+  { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['Unlimited question-bank DPPs', 'Daily practice set', 'Chapter-wise practice', 'Free mock tests', '2 AI DPPs each month'], is_active: true, sort_order: 0, mock_quota: null, ai_dpp_monthly_quota: 2 },
+  { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['Everything in Free', 'Premium mock tests', 'Full performance analytics', 'Rank predictor and revision vault', 'Previous-year paper downloads', '15 AI DPPs each month'], is_active: true, sort_order: 1, mock_quota: null, ai_dpp_monthly_quota: 15 },
+  { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', '40 AI DPPs each month', 'Personalised study plan', 'Priority support', 'Early access to new features'], is_active: true, sort_order: 2, mock_quota: null, ai_dpp_monthly_quota: 40 },
 ];
 
 function periodLabel(billing: string): string {
@@ -94,8 +94,9 @@ export function PricingPage() {
                   {plan.mock_quota !== null && plan.mock_quota !== undefined && (
                     <p className="mb-1 text-sm font-semibold text-navy-900">{plan.mock_quota} mock tests included</p>
                   )}
+                  <p className="mb-1 text-sm font-semibold text-navy-900">Unlimited question-bank DPPs</p>
                   {typeof plan.ai_dpp_monthly_quota === 'number' && (
-                    <p className="mb-4 text-sm font-semibold text-navy-900">{plan.ai_dpp_monthly_quota} AI DPPs each month</p>
+                    <p className="mb-4 text-sm font-semibold text-navy-900">{plan.ai_dpp_monthly_quota} AI-generated DPPs each month</p>
                   )}
                   <ul className="mb-6 space-y-3">
                     {features.map((feat) => (

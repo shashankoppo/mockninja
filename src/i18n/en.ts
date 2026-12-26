@@ -1,7 +1,7 @@
 export default {
   'app.name': 'Mock Ninja',
   'app.tagline': 'JEE-style mock tests that tell you exactly what to fix next',
-  'app.independent': 'Independent practice platform. Not affiliated with NTA.',
+  'app.independent': 'Secured by ELSxGlobal · Technical partner of Mock Ninja.',
 
   'nav.home': 'Home',
   'nav.website': 'Website',
@@ -346,7 +346,7 @@ export default {
   'exam.totalQuestions': 'Total Questions',
   'exam.autoSubmitted': 'Time up! Auto-submitting…',
 
-  'exam.independentPractice': 'Independent practice platform. Not affiliated with NTA.',
+  'exam.independentPractice': 'Secured by ELSxGlobal · Technical partner of Mock Ninja.',
   'exam.minutesShort': 'min',
   'exam.questionsLabel': 'questions',
   'exam.marksLabel': 'marks',
@@ -375,7 +375,7 @@ export default {
   'exam.instrRule2': 'Do not refresh the page, press the browser Back button, or close the tab during the test.',
   'exam.instrRule3': 'In EXAM mode, leaving fullscreen is recorded. No camera or microphone is used.',
   'exam.instrRule4': 'Your answers are graded by the server. You cannot change them after submission.',
-  'exam.instrDisclaimer': 'Independent practice platform. Not affiliated with NTA.',
+  'exam.instrDisclaimer': 'Secured by ELSxGlobal · Technical partner of Mock Ninja.',
   'exam.declarationTitle': 'Declaration',
   'exam.declarationText': 'I have read and understood the instructions. I am aware that the timer is set by the server and the test will be submitted automatically when the time runs out. I agree to follow the rules of this practice test.',
   'exam.readyToBegin': 'I am ready to begin',

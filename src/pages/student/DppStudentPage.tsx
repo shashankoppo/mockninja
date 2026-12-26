@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Flame, Clock, FileText, Play, Calendar, Loader2, AlertCircle,
   CheckCircle2, Zap, Target, TrendingUp, Sparkles, ChevronRight, Search,
@@ -36,11 +36,23 @@ interface DailyMockRow {
   mock_test: MockTestInfo | MockTestInfo[] | null;
 }
 
+function istDateKey(date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
+}
+
+function shiftIstDate(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return shifted.toISOString().slice(0, 10);
+}
+
 export function DppStudentPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [generating, setGenerating] = useState(false);
+  const [autoTried, setAutoTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [historySearch, setHistorySearch] = useState('');
   const [dateFilter, setDateFilter] = useState<'all' | '7d' | '30d'>('all');
@@ -50,7 +62,7 @@ export function DppStudentPage() {
     queryKey: ['dpp-today', user?.id],
     queryFn: async () => {
       if (!user) return null;
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      const today = istDateKey();
       const { data } = await supabase
         .from('user_daily_mocks')
         .select(`
@@ -95,15 +107,14 @@ export function DppStudentPage() {
         .limit(60);
       if (!data || data.length === 0) return 0;
       const dates = new Set(data.map((row) => row.for_date));
-      const today = new Date();
-      const todayKey = today.toISOString().split('T')[0];
-      const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const todayKey = istDateKey();
+      const yesterday = shiftIstDate(todayKey, -1);
       if (!dates.has(todayKey) && !dates.has(yesterday)) return 0;
       let count = 0;
-      const cursor = new Date(dates.has(todayKey) ? todayKey : yesterday);
-      while (dates.has(cursor.toISOString().split('T')[0])) {
+      let cursor = dates.has(todayKey) ? todayKey : yesterday;
+      while (dates.has(cursor)) {
         count++;
-        cursor.setDate(cursor.getDate() - 1);
+        cursor = shiftIstDate(cursor, -1);
       }
       return count;
     },
@@ -114,7 +125,7 @@ export function DppStudentPage() {
     queryKey: ['dpp-weekly-count', user?.id],
     queryFn: async () => {
       if (!user) return 0;
-      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const weekAgo = shiftIstDate(istDateKey(), -7);
       const { count } = await supabase
         .from('user_daily_mocks')
         .select('*', { count: 'exact', head: true })
@@ -137,11 +148,34 @@ export function DppStudentPage() {
     if ('error' in result) {
       setError(result.error);
     } else if (!result.mock_test_id) {
-      setError('Attempt a few mocks first so we can find the chapters that need the most practice.');
+      setError('Today\'s set could not be built because no published practice questions are available yet.');
     } else {
+      await queryClient.invalidateQueries({ queryKey: ['dpp-today', user?.id] });
+      await queryClient.invalidateQueries({ queryKey: ['dpp-history', user?.id] });
       navigate(`/mocks/${result.mock_test_id}`);
     }
   };
+
+  useEffect(() => {
+    if (!user || isLoading || todayMock?.mock_test_id || autoTried || generating) return;
+    setAutoTried(true);
+    setGenerating(true);
+    void dailyMockGenerate(difficulty).then(async (result) => {
+      setGenerating(false);
+      if ('error' in result) {
+        setError(result.error);
+        return;
+      }
+      if (!result.mock_test_id) {
+        setError('Today\'s set could not be built because no published practice questions are available yet.');
+        return;
+      }
+      await queryClient.invalidateQueries({ queryKey: ['dpp-today', user.id] });
+      await queryClient.invalidateQueries({ queryKey: ['dpp-history', user.id] });
+      await queryClient.invalidateQueries({ queryKey: ['dpp-streak', user.id] });
+      await queryClient.invalidateQueries({ queryKey: ['dpp-weekly-count', user.id] });
+    });
+  }, [user, isLoading, todayMock?.mock_test_id, autoTried, generating, difficulty, queryClient]);
 
   const getMockInfo = (row: DailyMockRow | null | undefined): MockTestInfo | null => {
     if (!row?.mock_test) return null;
@@ -218,7 +252,7 @@ export function DppStudentPage() {
                 <div className="mb-1 flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-govt-400" />
                   <span className="text-xs font-bold uppercase tracking-wider text-govt-300">
-                    {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+                    {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'Asia/Kolkata' })}
                   </span>
                 </div>
                 <h2 className="text-xl font-bold text-white">
@@ -299,7 +333,7 @@ export function DppStudentPage() {
           <CardContent className="grid gap-4 p-5 sm:grid-cols-3">
             {[
               { icon: Zap, title: 'Daily consistency', desc: 'Short, focused sets keep your prep momentum alive every day.' },
-              { icon: Target, title: 'Targeted practice', desc: 'Questions drawn from your weakest chapters based on real performance.' },
+              { icon: Target, title: 'Targeted practice', desc: 'Weak chapters come first. If you are new, the set still refreshes from the published bank.' },
               { icon: TrendingUp, title: 'Track progress', desc: 'Your streak and weekly count show exactly how consistent you are.' },
             ].map((item) => {
               const Icon = item.icon;

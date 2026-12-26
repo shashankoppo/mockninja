@@ -4,15 +4,19 @@ import { ChevronDown } from 'lucide-react';
 const faqItems: { question: string; answer: ReactNode }[] = [
   {
     question: 'Can I switch plans later?',
-    answer: 'Yes, you can upgrade or switch at any time. Switching to the Free plan ends a paid plan immediately.',
+    answer: 'Yes. Upgrade or renew from checkout. Returning to Free keeps paid features until the current paid period ends.',
   },
   {
-    question: 'What payment methods will be supported?',
-    answer: 'We will support UPI, credit/debit cards, and net banking through our secure payment gateway once activated.',
+    question: 'What payment methods are supported?',
+    answer: 'UPI, credit/debit cards, and net banking through Razorpay. Checkout is a one-time payment for the selected period.',
   },
   {
-    question: 'Is there a free trial for paid plans?',
-    answer: 'The Free plan is always available. Paid plan trials will be announced when payments go live.',
+    question: 'Does the plan renew automatically?',
+    answer: 'No. Card details are not stored for automatic charges. Renew from Billing or Plans before the expiry date to keep paid privileges.',
+  },
+  {
+    question: 'Are question-bank DPPs limited on Free?',
+    answer: 'No. Every plan can create unlimited question-bank DPPs. AI-generated DPPs use the monthly allowance shown on each plan.',
   },
   {
     question: 'Can I request a refund?',

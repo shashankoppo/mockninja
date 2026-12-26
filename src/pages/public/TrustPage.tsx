@@ -34,7 +34,7 @@ export function TrustPage() {
         <Card className="mx-auto mt-8 max-w-5xl border-white/15 bg-white/[.07]">
           <CardHeader><CardTitle className="text-xl">What you can expect</CardTitle></CardHeader>
           <CardContent className="grid gap-4 text-sm text-navy-300 sm:grid-cols-2">
-            {['No ads in the focused practice experience', 'Bilingual-friendly practice flows', 'Transparent NTA affiliation disclaimer', 'Account controls for your practice history', 'NTA-style interface inspiration, not an official NTA product', 'A clear path to contact support'].map((item) => <div key={item} className="flex items-start gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-300" />{item}</div>)}
+            {['No ads in the focused practice experience', 'Bilingual-friendly practice flows', 'Secured by ELSxGlobal, technical partner of Mock Ninja', 'Account controls for your practice history', 'Exam-style interface built for familiar test-day practice', 'A clear path to contact support'].map((item) => <div key={item} className="flex items-start gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-300" />{item}</div>)}
           </CardContent>
         </Card>
         <div className="mt-10 flex flex-wrap justify-center gap-3"><Link to="/privacy"><Button variant="outline">Read Privacy</Button></Link><Link to="/terms"><Button variant="outline">Read Terms</Button></Link><Link to="/contact"><Button variant="primary">Contact support</Button></Link></div>

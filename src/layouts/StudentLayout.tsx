@@ -55,6 +55,12 @@ const NOTIF_TYPE_LABELS: Record<string, { title: string; icon: typeof Bell; colo
   SUPPORT_INQUIRY: { title: 'Support ticket received', icon: Bell, color: 'text-govt-300 bg-govt-500/15' },
   SUPPORT_REPLY: { title: 'Support reply received', icon: Bell, color: 'text-govt-300 bg-govt-500/15' },
   PAYMENT_SUCCESS: { title: 'Payment successful', icon: Bell, color: 'text-emerald-300 bg-emerald-500/15' },
+  PAYMENT_FAILED: { title: 'Payment failed', icon: Bell, color: 'text-red-300 bg-red-500/15' },
+  PLAN_RENEWED: { title: 'Plan renewed', icon: Bell, color: 'text-emerald-300 bg-emerald-500/15' },
+  PLAN_UPGRADED: { title: 'Plan upgraded', icon: Bell, color: 'text-govt-300 bg-govt-500/15' },
+  PLAN_EXPIRING: { title: 'Plan ending soon', icon: Bell, color: 'text-amber-300 bg-amber-500/15' },
+  PLAN_EXPIRED: { title: 'Paid plan ended', icon: Bell, color: 'text-amber-300 bg-amber-500/15' },
+  REFUND_APPROVED: { title: 'Refund approved', icon: Bell, color: 'text-govt-300 bg-govt-500/15' },
   DAILY_PRACTICE: { title: 'Daily practice', icon: Bell, color: 'text-saffron-300 bg-saffron-500/15' },
 };
 

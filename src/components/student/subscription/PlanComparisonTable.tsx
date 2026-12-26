@@ -60,6 +60,12 @@ export function PlanComparisonTable({ plans, currentPlanId }: PlanComparisonTabl
               ))}
             </tr>
             <tr className="border-b border-white/5">
+              <th scope="row" className="px-6 py-3.5 text-left font-normal text-navy-200">Question-bank DPPs</th>
+              {plans.map((p) => (
+                <td key={p.id} className="px-4 py-3.5 text-center text-white">Unlimited</td>
+              ))}
+            </tr>
+            <tr className="border-b border-white/5">
               <th scope="row" className="px-6 py-3.5 text-left font-normal text-navy-200">AI DPPs / month</th>
               {plans.map((p) => (
                 <td key={p.id} className="px-4 py-3.5 text-center text-white">

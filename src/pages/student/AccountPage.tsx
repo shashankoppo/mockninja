@@ -347,6 +347,7 @@ export function AccountPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
+              <p className="text-sm text-navy-300">Question-bank DPPs: unlimited on every plan</p>
               {typeof aiQuota?.remaining === 'number' && (
                 <p className="text-sm text-navy-300">
                   AI DPPs left this month: <span className="font-semibold text-white">{aiQuota.remaining}</span>

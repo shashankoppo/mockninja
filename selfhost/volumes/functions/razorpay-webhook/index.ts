@@ -7,6 +7,51 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
+function periodMs(period: string): number | null {
+  if (period === "YEARLY") return 365 * 24 * 60 * 60 * 1000;
+  if (period === "QUARTERLY") return 90 * 24 * 60 * 60 * 1000;
+  if (period === "LIFETIME" || period === "ONE_TIME") return null;
+  return 30 * 24 * 60 * 60 * 1000;
+}
+
+async function notifyBilling(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  type: string,
+  title: string,
+  body: string,
+) {
+  const { error } = await admin.from("notification_log").insert({
+    user_id: userId,
+    type,
+    title,
+    body,
+  });
+  if (error) console.error("Billing notification insert failed:", error.message);
+
+  const resendApiKey = Deno.env.get("RESEND_API_KEY");
+  if (!resendApiKey) return;
+  const { data: authUser } = await admin.auth.admin.getUserById(userId);
+  const email = authUser.user?.email;
+  if (!email) return;
+  const emailResponse = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${resendApiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: "Mock Ninja <noreply@mockninja.in>",
+      to: [email],
+      subject: title,
+      html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto"><h2>${title}</h2><p>${body}</p><p>Secured by ELSxGlobal · Technical partner of Mock Ninja.</p><p><a href="https://mockninja.in/billing">Open billing</a></p></div>`,
+    }),
+  });
+  if (!emailResponse.ok) {
+    console.error("Billing email send failed:", await emailResponse.text());
+  }
+}
+
 async function loadRazorpay(admin: ReturnType<typeof createClient>) {
   const { data, error } = await admin
     .from("integration_secrets")
@@ -67,6 +112,39 @@ Deno.serve(async (req: Request) => {
     const event = body.event;
     const paymentEntity = body.payload?.payment?.entity;
 
+    if (event === "refund.processed" || event === "payment.refunded") {
+      const refundPaymentId = body.payload?.refund?.entity?.payment_id || paymentEntity?.id;
+      if (refundPaymentId) {
+        const { data: refundTxn } = await supabase
+          .from("transactions")
+          .select("id, user_id, amount_inr, status")
+          .eq("razorpay_payment_id", refundPaymentId)
+          .maybeSingle();
+        if (refundTxn && refundTxn.status !== "REFUNDED") {
+          await supabase.from("transactions").update({
+            status: "REFUNDED",
+            refund_amount_inr: refundTxn.amount_inr,
+            refunded_at: new Date().toISOString(),
+          }).eq("id", refundTxn.id);
+          await supabase
+            .from("user_subscriptions")
+            .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
+            .eq("user_id", refundTxn.user_id)
+            .eq("status", "ACTIVE");
+          await notifyBilling(
+            supabase,
+            refundTxn.user_id,
+            "REFUND_APPROVED",
+            "Refund processed",
+            `A refund of ₹${refundTxn.amount_inr} was processed. Paid plan access for this payment has ended.`,
+          );
+        }
+      }
+      return new Response(JSON.stringify({ received: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (!paymentEntity) {
       return new Response(JSON.stringify({ received: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -122,21 +200,30 @@ Deno.serve(async (req: Request) => {
 
       const { data: plan } = await supabase
         .from("subscription_plans")
-        .select("id, name, billing_period")
+        .select("id, name, slug, price_inr, billing_period")
         .eq("id", txn.plan_id)
         .maybeSingle();
 
       if (plan) {
-        const now = new Date();
+        const { data: current } = await supabase
+          .from("user_subscriptions")
+          .select("id, plan_id, expires_at, plan:plan_id(price_inr, slug, name)")
+          .eq("user_id", txn.user_id)
+          .eq("status", "ACTIVE")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const currentPlan = Array.isArray(current?.plan) ? current?.plan[0] : current?.plan;
+        const now = Date.now();
+        const duration = periodMs(plan.billing_period);
+        const currentExpiry = current?.expires_at ? new Date(current.expires_at).getTime() : null;
+        const samePlan = current?.plan_id === plan.id && currentExpiry && currentExpiry > now;
+        const upgrading = (currentPlan?.price_inr ?? 0) > 0 && plan.price_inr > (currentPlan?.price_inr ?? 0) && currentExpiry && currentExpiry > now;
         let expiresAt: string | null = null;
-        if (plan.billing_period === "YEARLY") {
-          expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
-        } else if (plan.billing_period === "QUARTERLY") {
-          expiresAt = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString();
-        } else if (plan.billing_period === "LIFETIME" || plan.billing_period === "ONE_TIME") {
-          expiresAt = null;
-        } else {
-          expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        if (duration !== null) {
+          const base = samePlan ? currentExpiry! : now;
+          const carried = upgrading ? currentExpiry! - now : 0;
+          expiresAt = new Date(base + duration + carried).toISOString();
         }
 
         await supabase
@@ -158,16 +245,26 @@ Deno.serve(async (req: Request) => {
         if (txn.promo_code_id) {
           await supabase.rpc("sync_promo_used_count");
         }
-      }
 
-      await supabase
-        .from("notification_log")
-        .insert({
-          user_id: txn.user_id,
-          type: "PAYMENT_SUCCESS",
-          title: "Payment Successful",
-          body: `Your payment of ₹${txn.amount_inr} was successful. Your plan is now active.`,
-        });
+        const eventType = samePlan ? "PLAN_RENEWED" : upgrading ? "PLAN_UPGRADED" : "PAYMENT_SUCCESS";
+        const title = samePlan ? "Plan renewed" : upgrading ? "Plan upgraded" : "Payment successful";
+        const until = expiresAt ? ` Valid until ${new Date(expiresAt).toLocaleDateString("en-IN")}.` : "";
+        await notifyBilling(
+          supabase,
+          txn.user_id,
+          eventType,
+          title,
+          `Your payment of ₹${txn.amount_inr} was successful. ${plan.name} is now active.${until} This is a one-time payment for the selected period.`,
+        );
+      } else {
+        await notifyBilling(
+          supabase,
+          txn.user_id,
+          "PAYMENT_SUCCESS",
+          "Payment successful",
+          `Your payment of ₹${txn.amount_inr} was successful.`,
+        );
+      }
     } else if (event === "payment.failed") {
       if (txn.status === "SUCCESS") {
         return new Response(JSON.stringify({ received: true, message: "Already processed" }), {
@@ -184,14 +281,13 @@ Deno.serve(async (req: Request) => {
         })
         .eq("id", txn.id);
 
-      await supabase
-        .from("notification_log")
-        .insert({
-          user_id: txn.user_id,
-          type: "PAYMENT_FAILED",
-          title: "Payment Failed",
-          body: `Your payment of ₹${txn.amount_inr} could not be processed: ${failReason}`,
-        });
+      await notifyBilling(
+        supabase,
+        txn.user_id,
+        "PAYMENT_FAILED",
+        "Payment failed",
+        `Your payment of ₹${txn.amount_inr} could not be processed: ${failReason}. No plan change was made. You can try again from checkout.`,
+      );
     }
 
     return new Response(JSON.stringify({ received: true }), {

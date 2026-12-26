@@ -7,6 +7,84 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
 };
 
+function istDateKey(date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
+}
+
+async function fallbackDailyMock(
+  serviceClient: ReturnType<typeof createClient>,
+  userId: string,
+  forDate: string,
+  count: number,
+  difficulty: string,
+): Promise<string | null> {
+  const { data: existing } = await serviceClient
+    .from('user_daily_mocks')
+    .select('mock_test_id')
+    .eq('user_id', userId)
+    .eq('for_date', forDate)
+    .maybeSingle();
+  if (existing?.mock_test_id) return existing.mock_test_id as string;
+
+  let query = serviceClient
+    .from('questions')
+    .select('id')
+    .eq('review_status', 'PUBLISHED')
+    .limit(Math.max(count * 4, 40));
+  if (difficulty !== 'ANY') query = query.eq('difficulty', difficulty);
+  const { data: questions, error: questionError } = await query;
+  if (questionError || !questions?.length) return null;
+
+  const picked = [...questions].sort(() => Math.random() - 0.5).slice(0, count);
+  const { data: mock, error: mockError } = await serviceClient
+    .from('mock_tests')
+    .insert({
+      title: `Daily Target Mock — ${forDate}`,
+      category: 'daily target',
+      mode: 'EXAM',
+      duration_min: Math.max(picked.length * 2, 1),
+      total_marks: picked.length * 4,
+      access: 'FREE',
+      status: 'PUBLISHED',
+      kind: 'DAILY_TARGET',
+      owner_user_id: userId,
+      visibility: 'PRIVATE',
+      meta_json: { requested: count, delivered: picked.length, for_date: forDate, difficulty, source: 'fallback' },
+    })
+    .select('id')
+    .single();
+  if (mockError || !mock?.id) return null;
+
+  const { error: linkError } = await serviceClient.from('mock_test_questions').insert(
+    picked.map((question, index) => ({
+      mock_test_id: mock.id,
+      question_id: question.id,
+      position: index,
+      section: 'Daily Target',
+    })),
+  );
+  if (linkError) {
+    await serviceClient.from('mock_tests').delete().eq('id', mock.id);
+    return null;
+  }
+
+  const { error: dailyError } = await serviceClient.from('user_daily_mocks').insert({
+    user_id: userId,
+    mock_test_id: mock.id,
+    for_date: forDate,
+  });
+  if (dailyError) {
+    const { data: raced } = await serviceClient
+      .from('user_daily_mocks')
+      .select('mock_test_id')
+      .eq('user_id', userId)
+      .eq('for_date', forDate)
+      .maybeSingle();
+    return (raced?.mock_test_id as string | undefined) ?? null;
+  }
+  return mock.id as string;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -36,7 +114,6 @@ Deno.serve(async (req: Request) => {
 
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
 
-    // Fetch the user's daily_mock_size preference (default 15)
     const { data: profile } = await serviceClient
       .from('profiles')
       .select('daily_mock_size')
@@ -58,12 +135,8 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Compute today's date in Asia/Kolkata
-    const now = new Date();
-    const istTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-    const forDate = istTime.toISOString().split('T')[0];
+    const forDate = istDateKey();
 
-    // Check if a daily mock already exists for today
     const { data: existing } = await serviceClient
       .from('user_daily_mocks')
       .select('mock_test_id')
@@ -86,14 +159,24 @@ Deno.serve(async (req: Request) => {
       p_difficulty: difficulty,
     });
 
-    if (buildError) {
-      return new Response(JSON.stringify({ error: buildError.message }), {
-        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    let resolvedId = typeof mockTestId === 'string' ? mockTestId : null;
+    if (!resolvedId) {
+      resolvedId = await fallbackDailyMock(serviceClient, user.id, forDate, mockSize, difficulty);
+    }
+
+    if (!resolvedId) {
+      return new Response(JSON.stringify({
+        error: buildError?.message || 'Today\'s set could not be built because no published practice questions are available yet.',
+        mock_test_id: null,
+        for_date: forDate,
+      }), {
+        status: buildError ? 500 : 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
     return new Response(JSON.stringify({
-      mock_test_id: mockTestId,
+      mock_test_id: resolvedId,
       for_date: forDate,
       already_exists: false,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });

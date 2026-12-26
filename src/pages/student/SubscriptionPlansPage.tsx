@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowRight, Loader2, Receipt, RefreshCw, ShieldCheck } from 'lucide-react';
@@ -47,6 +47,13 @@ export function SubscriptionPlansPage() {
     },
   });
 
+  useEffect(() => {
+    if (!user) return;
+    void supabase.rpc('student_refresh_plan').then(() => {
+      queryClient.invalidateQueries({ queryKey: ['my-subscription', user.id] });
+    });
+  }, [user, queryClient]);
+
   const { data: currentSub } = useQuery({
     queryKey: ['my-subscription', user?.id],
     queryFn: async () => {
@@ -81,7 +88,9 @@ export function SubscriptionPlansPage() {
     },
     onSuccess: (_, plan) => {
       setConfirmPlanId(null);
-      toast.success(`You're now on the ${plan.name} plan.`);
+      toast.success(isPaidCurrent
+        ? `Paid features stay until the current period ends, then ${plan.name} starts.`
+        : `You're now on the ${plan.name} plan.`);
       queryClient.invalidateQueries({ queryKey: ['my-subscription'] });
     },
     onError: () => {
@@ -102,9 +111,10 @@ export function SubscriptionPlansPage() {
   };
 
   const getCtaLabel = (plan: Plan) => {
-    if (isFreePlan(plan)) return 'Switch to Free';
+    if (isFreePlan(plan)) return 'Switch to Free after this period';
     if (!currentPlan || isFreePlan(currentPlan)) return `Choose ${plan.name}`;
-    return plan.price_inr > currentPlan.price_inr ? `Upgrade to ${plan.name}` : `Downgrade to ${plan.name}`;
+    if (plan.id === currentPlan.id) return `Renew ${plan.name}`;
+    return plan.price_inr > currentPlan.price_inr ? `Upgrade to ${plan.name}` : `Available after ${currentPlan.name} ends`;
   };
 
   const pendingPlanId = switchToFreeMutation.isPending ? switchToFreeMutation.variables?.id : undefined;
@@ -116,7 +126,7 @@ export function SubscriptionPlansPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-govt-300">Plans</p>
         <h1 className="mt-2 text-3xl font-bold text-white sm:text-4xl">Choose your prep plan</h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-navy-300">
-          Start free and upgrade when you need more. You can change your plan at any time.
+          Question-bank DPPs stay unlimited on every plan. Paid plans add premium mocks, analytics, downloads, and a higher AI allowance. Payments are one-time for each period.
         </p>
       </header>
 
@@ -184,6 +194,15 @@ export function SubscriptionPlansPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {currentPlan && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => navigate(`/checkout?plan=${currentPlan.slug}`)}
+                >
+                  Renew
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -198,7 +217,7 @@ export function SubscriptionPlansPage() {
                   onClick={() => setConfirmPlanId(freePlan.id)}
                   className="text-vibe-300 hover:text-vibe-200"
                 >
-                  Cancel subscription
+                  Return to Free after expiry
                 </Button>
               )}
             </div>

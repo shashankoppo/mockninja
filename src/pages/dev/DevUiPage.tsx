@@ -329,7 +329,7 @@ export function DevUiPage() {
 
         <p className="mt-8 flex items-center justify-center gap-1.5 text-center text-xs text-navy-400">
           <Info className="h-3 w-3" />
-          Independent practice platform. Not affiliated with NTA.
+          Secured by ELSxGlobal · Technical partner of Mock Ninja.
         </p>
       </div>
     </div>

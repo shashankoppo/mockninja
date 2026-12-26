@@ -28,7 +28,7 @@ const queryClient = new QueryClient({
 
 const ROUTE_META: Record<string, { title: string; description: string }> = {
   '/': { title: 'Mock Ninja — JEE mock tests that tell you what to fix next', description: 'Independent JEE Main and JEE Advanced mock-test and practice platform. Realistic tests, honest scoring, clear weak-topic tracking.' },
-  '/about': { title: 'About Mock Ninja', description: 'An independent JEE practice platform built for honest, data-driven preparation. Not affiliated with NTA.' },
+  '/about': { title: 'About Mock Ninja', description: 'A JEE practice platform built for honest, data-driven preparation. Secured by ELSxGlobal, technical partner of Mock Ninja.' },
   '/mock-tests': { title: 'Mock Tests — JEE Main & Advanced', description: 'Browse full-length, subject-wise, and chapter mock tests for JEE Main and Advanced.' },
   '/previous-year-papers': { title: 'Previous Year Papers — JEE', description: 'View 42 years of JEE, AIEEE, and IIT-JEE papers on site. Download is available on paid plans.' },
   '/chapters': { title: 'Chapter Practice — JEE PCM', description: 'Practice questions by chapter across Physics, Chemistry, and Mathematics.' },

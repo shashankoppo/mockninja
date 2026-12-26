@@ -8,7 +8,7 @@ function buildSections(supportEmail: string): { title: string; body: string[] }[
       title: '1. Who we are',
       body: [
         'Mock Ninja (“we”, “us”) is an independent JEE practice platform operated for educational use. This Privacy Policy explains what personal data we collect, why we use it, and the choices you have.',
-        'Mock Ninja is not affiliated with the National Testing Agency (NTA) or any government exam body.',
+        'Mock Ninja is secured by ELSxGlobal, technical partner of Mock Ninja and a division of Evolucentsphere Private Limited.',
       ],
     },
     {

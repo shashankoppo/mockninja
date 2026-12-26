@@ -154,8 +154,8 @@ export function LandingPage() {
   const { data: subPlans } = useSubscriptionPlans();
   const adsContent = getSectionContent<{ items?: AdItem[] }>(homeContent, 'advertisements');
   const subPlanData = (subPlans && subPlans.length > 0 ? subPlans : [
-    { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['Access to free mock tests', 'Chapter-wise practice', 'Basic performance tracking', '2 AI DPPs each month'], is_active: true, sort_order: 0, mock_quota: null },
-    { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['All mock tests included', 'Full performance analytics', 'Mastery belt tracking', 'Daily target mock', '15 AI DPPs each month'], is_active: true, sort_order: 1, mock_quota: null },
+    { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['Unlimited question-bank DPPs', 'Daily practice set', 'Chapter-wise practice', 'Free mock tests', '2 AI DPPs each month'], is_active: true, sort_order: 0, mock_quota: null },
+    { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['Everything in Free', 'Premium mock tests', 'Full performance analytics', 'Rank predictor and revision vault', 'Previous-year paper downloads', '15 AI DPPs each month'], is_active: true, sort_order: 1, mock_quota: null },
     { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', '40 AI DPPs each month', 'Personalised study plan', 'Priority support', 'Early access to new features'], is_active: true, sort_order: 2, mock_quota: null },
   ]) as { id: string; name: string; slug: string; description: string; price_inr: number; billing_period: string; features_json: string[]; is_active: boolean; sort_order: number }[];
   const landingFaqs = faqs && faqs.length > 0 ? faqs : defaultLandingFaqs;
@@ -333,7 +333,7 @@ export function LandingPage() {
                 </div>
               ))}
             </div>
-            <p className="mt-4 text-2xs text-navy-500">Independent practice platform. Not affiliated with NTA.</p>
+            <p className="mt-4 text-2xs text-navy-500">Secured by ELSxGlobal · Technical partner of Mock Ninja.</p>
           </div>
         </div>
       </section>

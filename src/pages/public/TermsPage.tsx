@@ -14,7 +14,7 @@ function buildSections(supportEmail: string): { title: string; body: string[] }[
     title: '2. About Mock Ninja',
     body: [
       'Mock Ninja is an independent practice platform for JEE Main and JEE Advanced preparation. It offers mock tests, chapter practice, analytics and revision tools.',
-      'Mock Ninja is not affiliated with, endorsed by, or connected to the National Testing Agency (NTA) or any government body. Practice results are for self-assessment only and do not predict or guarantee any official exam outcome.',
+      'Mock Ninja is secured by ELSxGlobal, technical partner of Mock Ninja. Practice results are for self-assessment only and do not predict or guarantee any official exam outcome.',
     ],
   },
   {
@@ -31,7 +31,7 @@ function buildSections(supportEmail: string): { title: string; body: string[] }[
       'Some features require a paid plan. Plan names, prices and included features are shown on the Pricing and Plans pages at the time of purchase.',
       'Payments are processed by a third-party payment gateway. We do not store your full card details.',
       'Invoices are generated for completed payments and are available on the Billing page.',
-      'Switching to the Free plan ends a paid plan immediately.',
+      'Paid plans stay active until the paid period ends. You can schedule a return to Free from the Plans page, and paid features remain available until expiry. Renew before expiry to keep paid privileges. Checkout is a one-time payment for the selected period.',
     ],
   },
   {

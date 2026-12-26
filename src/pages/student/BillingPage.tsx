@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -84,6 +84,13 @@ export function BillingPage() {
     enabled: !!user,
   });
 
+  useEffect(() => {
+    if (!user) return;
+    void supabase.rpc('student_refresh_plan').then(() => {
+      queryClient.invalidateQueries({ queryKey: ['my-subscription-billing', user.id] });
+    });
+  }, [user, queryClient]);
+
   const { data: currentSub } = useQuery({
     queryKey: ['my-subscription-billing', user?.id],
     queryFn: async () => {
@@ -144,7 +151,7 @@ export function BillingPage() {
     const gstAmount = Math.round(txn.amount_inr - (txn.amount_inr / 1.18));
     const baseAmount = txn.amount_inr - gstAmount;
     const text = `MOCK NINJA
-Independent practice platform. Not affiliated with NTA.
+Secured by ELSxGlobal · Technical partner of Mock Ninja.
 ==========================================
 
 INVOICE
@@ -177,8 +184,8 @@ require a physical signature.
 
 For billing queries: ${supportEmail}
 
-Mock Ninja . Independent practice platform
-Not affiliated with NTA.`;
+Mock Ninja · Secured by ELSxGlobal
+Technical partner of Mock Ninja.`;
     const blob = new Blob([text], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -257,14 +264,21 @@ Not affiliated with NTA.`;
                   {typeof billingPlan?.mock_quota === 'number' && (
                     <p className="text-xs text-navy-300">{billingPlan.mock_quota} mock tests included</p>
                   )}
+                  <p className="text-xs text-navy-300">Question-bank DPPs: unlimited</p>
                   {typeof aiQuota?.remaining === 'number' && (
                     <p className="text-xs text-navy-300">
                       AI DPPs left this month: <span className="font-semibold text-white">{aiQuota.remaining}</span>
                       {typeof aiQuota.quota === 'number' ? ` of ${aiQuota.quota}` : ''}
                     </p>
                   )}
+                  <p className="text-xs text-navy-400">Paid periods are one-time payments. Renew before expiry to keep paid privileges. Charges are not automatic.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {billingPlan?.slug && billingPlan.slug !== 'free' && (
+                    <Button variant="primary" size="sm" onClick={() => navigate(`/checkout?plan=${billingPlan.slug}`)}>
+                      Renew plan
+                    </Button>
+                  )}
                   <Button variant="outline" size="sm" onClick={() => navigate('/dpp/custom')}>
                     Create DPP
                   </Button>
@@ -277,6 +291,7 @@ Not affiliated with NTA.`;
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm text-navy-400">You are on the Free plan.</p>
+                  <p className="mt-1 text-xs text-navy-300">Question-bank DPPs: unlimited</p>
                   {typeof aiQuota?.remaining === 'number' && (
                     <p className="mt-1 text-xs text-navy-300">
                       AI DPPs left this month: <span className="font-semibold text-white">{aiQuota.remaining}</span>

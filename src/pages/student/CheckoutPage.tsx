@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
 import { displayPlanFeatures } from '@/lib/plan-features';
 import { isFreePlan } from '@/lib/plans';
+import { useAuth } from '@/lib/auth';
 
 interface Plan {
   id: string;
@@ -59,6 +60,7 @@ interface RazorpayInstance {
 export function CheckoutPage() {
   const [searchParams] = useSearchParams();
   const planSlug = searchParams.get('plan') || 'pro';
+  const { user } = useAuth();
 
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number; promoId: string } | null>(null);
@@ -83,6 +85,37 @@ export function CheckoutPage() {
       return data as Plan | null;
     },
   });
+
+  const { data: currentSub } = useQuery({
+    queryKey: ['checkout-current-plan', user?.id],
+    queryFn: async () => {
+      if (!user) return null;
+      await supabase.rpc('student_refresh_plan');
+      const { data, error } = await supabase
+        .from('user_subscriptions')
+        .select('expires_at, plan:plan_id(name, slug, price_inr)')
+        .eq('user_id', user.id)
+        .eq('status', 'ACTIVE')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user,
+  });
+  const currentPlan = (() => {
+    const raw = currentSub?.plan as { name?: string; slug?: string; price_inr?: number } | { name?: string; slug?: string; price_inr?: number }[] | null | undefined;
+    return Array.isArray(raw) ? raw[0] ?? null : raw ?? null;
+  })();
+  const currentActive = !!currentSub && (!currentSub.expires_at || new Date(currentSub.expires_at).getTime() > Date.now());
+  const renewingSame = currentActive && currentPlan?.slug === planSlug && (currentPlan?.price_inr ?? 0) > 0;
+  const downgradeBlocked = currentActive && (currentPlan?.price_inr ?? 0) > (plan?.price_inr ?? 0);
+
+  useEffect(() => {
+    if (!user) return;
+    void supabase.rpc('student_refresh_plan');
+  }, [user]);
 
   const { data: gatewayConfigured, isError: gatewayError } = useQuery({
     queryKey: ['payment-gateway-status'],
@@ -196,6 +229,10 @@ export function CheckoutPage() {
 
   const handlePayment = async () => {
     if (!plan || isFreePlan(plan) || totalAmount <= 0) return;
+    if (downgradeBlocked) {
+      toast.error(`You are on ${currentPlan?.name}. A lower plan can start after the current paid period ends.`);
+      return;
+    }
     if (gatewayError) {
       toast.error('Could not check the payment gateway. Please try again.');
       return;
@@ -359,7 +396,9 @@ export function CheckoutPage() {
           </Link>
           <div>
             <h1 className="text-2xl font-bold text-white">Checkout</h1>
-            <p className="text-sm text-navy-400">Review your order and complete payment</p>
+            <p className="text-sm text-navy-400">
+              {renewingSame ? 'Renew this plan for another billing period' : 'Review your order and complete payment'}
+            </p>
           </div>
         </div>
 
@@ -370,6 +409,29 @@ export function CheckoutPage() {
               <p className="text-sm font-semibold text-red-100">Could not check the payment gateway</p>
               <p className="mt-1 text-sm text-red-100/80">Checkout stayed closed because the gateway status request failed. Refresh this page and try again.</p>
             </div>
+          </div>
+        )}
+        {downgradeBlocked && (
+          <div className="flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+            <div>
+              <p className="text-sm font-semibold text-amber-100">Lower plan starts after expiry</p>
+              <p className="mt-1 text-sm text-amber-100/80">
+                You are on {currentPlan?.name}
+                {currentSub?.expires_at ? ` until ${new Date(currentSub.expires_at).toLocaleDateString('en-IN')}` : ''}.
+                Paid privileges stay until then. Choose this plan after the current period ends.
+              </p>
+            </div>
+          </div>
+        )}
+        {renewingSame && currentSub?.expires_at && (
+          <div className="rounded-xl border border-govt-400/30 bg-govt-500/10 p-4 text-sm text-govt-100">
+            Renewing keeps {currentPlan?.name} and extends access from {new Date(currentSub.expires_at).toLocaleDateString('en-IN')}. Unused days are not lost.
+          </div>
+        )}
+        {currentActive && (currentPlan?.price_inr ?? 0) > 0 && (plan?.price_inr ?? 0) > (currentPlan?.price_inr ?? 0) && (
+          <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+            Upgrading from {currentPlan?.name} starts the new plan now and carries unused days from the current period.
           </div>
         )}
         {paymentsOffline && (
@@ -410,7 +472,7 @@ export function CheckoutPage() {
               <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-400" />
               <div>
                 <p className="text-sm font-medium text-emerald-200">Secure Payment</p>
-                <p className="text-xs text-emerald-200/70">Your payment is processed through Razorpay's encrypted gateway. We never store your card details.</p>
+                <p className="text-xs text-emerald-200/70">Your payment is processed through Razorpay's encrypted gateway. We never store your card details. This is a one-time charge for the selected period, so renew before expiry to keep paid privileges.</p>
               </div>
             </div>
           </div>
@@ -528,9 +590,9 @@ export function CheckoutPage() {
                   </div>
                 </div>
 
-                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={totalAmount <= 0 || paymentsOffline || gatewayError}>
+                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={totalAmount <= 0 || paymentsOffline || gatewayError || downgradeBlocked}>
                   <Lock className="h-4 w-4" />
-                  {gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payment gateway key is not configured' : paying ? 'Processing...' : `Pay ₹${totalAmount}`}
+                  {gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payment gateway key is not configured' : downgradeBlocked ? 'Available after current plan ends' : paying ? 'Processing...' : renewingSame ? `Renew for ₹${totalAmount}` : `Pay ₹${totalAmount}`}
                 </Button>
 
                 <p className="text-center text-xs text-navy-500">

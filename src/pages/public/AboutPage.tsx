@@ -33,7 +33,7 @@ export function AboutPage() {
             Focused practice. Real progress.
           </h1>
           <p className="mt-5 text-base leading-8 text-navy-300 sm:text-lg">
-            Mock Ninja is an independent JEE Main and Advanced practice platform. It is not affiliated with NTA or any government body. The goal is simple: give students a realistic, honest, and data-driven way to prepare.
+            Mock Ninja is a JEE Main and Advanced practice platform, secured by ELSxGlobal, our technical partner. The goal is simple: give students a realistic, honest, and data-driven way to prepare.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link to={session ? homePathForRole(profile?.role) : '/signup'}>
@@ -73,9 +73,9 @@ export function AboutPage() {
 
         <div className="mx-auto mt-10 max-w-3xl rounded-2xl border border-white/10 bg-white/5 p-8 text-center">
           <Award className="mx-auto h-10 w-10 text-amber-300" />
-          <h2 className="mt-4 text-xl font-bold text-white govt-heading">Independent and honest</h2>
+          <h2 className="mt-4 text-xl font-bold text-white govt-heading">Secured and honest</h2>
           <p className="mt-3 text-sm leading-7 text-navy-400">
-            Mock Ninja is an independent practice platform. It is not affiliated with NTA or any government body. The NTA-style exam interface is inspired by the real CBT layout, not an official product.
+            Mock Ninja is secured by ELSxGlobal, technical partner of Mock Ninja. Practice scores are for preparation, and the exam screen is built so test day feels familiar.
           </p>
           <p className="mt-4 text-xs text-navy-500">
             Technical Partner <a href="https://evolucentsphere.com/" target="_blank" rel="noopener noreferrer" className="font-medium text-navy-300 transition-colors hover:text-white">ELSxGlobal</a> | Div of Evolucentsphere Private Limited

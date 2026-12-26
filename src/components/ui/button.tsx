@@ -14,8 +14,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants: Record<Variant, string> = {
   primary: 'text-white bg-gradient-to-r from-govt-500 via-vibe-500 to-saffron-400 hover:from-govt-400 hover:to-vibe-400 active:from-govt-700 active:to-vibe-700 shadow-md shadow-vibe-950/20 hover:-translate-y-0.5 hover:shadow-glow-aurora',
-  secondary: 'border border-white/15 bg-white/5 text-white hover:-translate-y-0.5 hover:bg-white/10 active:bg-white/15 shadow-sm',
-  outline: 'border border-white/15 bg-transparent text-white hover:-translate-y-0.5 hover:bg-white/10 hover:border-govt-400 hover:text-white',
+  secondary: 'border border-white/25 bg-white/10 text-white hover:-translate-y-0.5 hover:bg-white/15 active:bg-white/20 shadow-sm',
+  outline: 'border border-white/30 bg-white/10 text-white hover:-translate-y-0.5 hover:bg-white/15 hover:border-govt-300 hover:text-white',
   ghost: 'text-navy-300 hover:bg-white/10 active:bg-white/15',
   destructive: 'bg-error text-white hover:-translate-y-0.5 hover:bg-vibe-700 active:bg-vibe-800 shadow-sm',
   success: 'bg-gradient-to-r from-india-500 to-govt-500 text-white hover:-translate-y-0.5 hover:from-india-600 hover:to-govt-600 shadow-sm',

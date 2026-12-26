@@ -219,7 +219,7 @@ export function CustomPracticePage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-white">Create your DPP</h1>
-            <p className="text-sm text-navy-400">Pick chapters, choose bank or AI, then start. Private AI sets stay only on your account.</p>
+            <p className="text-sm text-navy-400">Question-bank DPPs are unlimited on every plan. AI sets are optional fresh questions and use your monthly AI allowance.</p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => navigate('/dpp/custom/history')}>
             Your DPPs
@@ -237,9 +237,19 @@ export function CustomPracticePage() {
           <button type="button" onClick={() => { setBuilder('ai'); setSelected((prev) => prev.slice(0, aiLimits.max_chapters)); setCount((n) => Math.min(aiLimits.max_questions, Math.max(aiLimits.min_questions, n))); }} className={cn('inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold', builder === 'ai' ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-200')}><Sparkles className="h-3.5 w-3.5" /> Generate with AI</button>
         </div>
 
-        {builder === 'ai' && (
+        {builder === 'bank' ? (
+          <Card className="border-white/10 bg-[#11121c]">
+            <CardContent className="space-y-2 p-5 text-sm text-navy-300">
+              <p className="font-semibold text-white">Question bank — unlimited on Free, Pro, and Elite</p>
+              <p>These are published practice questions. Use this when you want exam-faithful drills you can repeat until the method feels automatic.</p>
+              <p>Paid plans add premium mocks, deeper analytics, revision vault, previous-year downloads, and a higher AI allowance. Bank DPPs stay unlimited either way.</p>
+            </CardContent>
+          </Card>
+        ) : (
           <Card className="border-white/10 bg-[#11121c]">
             <CardContent className="space-y-3 p-5 text-sm text-navy-300">
+              <p className="font-semibold text-white">AI generate — a fresh set, not a second bank</p>
+              <p>Use AI after a bank drill when you want new wording on the same chapters. The set stays private and does not enter the public question bank.</p>
               <p>
                 {quota
                   ? `${quota.plan_name}: ${quota.remaining} of ${quota.quota} AI DPPs left this month.`
@@ -249,11 +259,11 @@ export function CustomPracticePage() {
               </p>
               <p>
                 {aiLimits.enabled
-                  ? `Choose up to ${aiLimits.max_chapters} chapters and ${aiLimits.min_questions}–${aiLimits.max_questions} questions. The set stays private and does not enter the public question bank.`
+                  ? `Choose up to ${aiLimits.max_chapters} chapters and ${aiLimits.min_questions}–${aiLimits.max_questions} questions.`
                   : 'AI DPPs are turned off by the admin.'}
               </p>
-              {(quota?.quota ?? 0) === 0 && (
-                <Link to="/subscription" className="inline-flex font-semibold text-govt-300 underline">See plans that include AI DPPs</Link>
+              {(quota?.remaining ?? 1) <= 0 && (
+                <Link to="/subscription" className="inline-flex font-semibold text-govt-300 underline">Upgrade for more AI DPPs, or keep practising with the unlimited question bank</Link>
               )}
             </CardContent>
           </Card>

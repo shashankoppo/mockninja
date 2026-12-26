@@ -124,10 +124,10 @@ export function SolutionsPage() {
   }
 
   const tabs: { key: typeof filter; label: string; color: string }[] = [
-    { key: 'all', label: 'All questions', color: 'bg-navy-100 text-navy-700' },
-    { key: 'wrong', label: 'Needs another look', color: 'bg-red-100 text-red-700' },
-    { key: 'unattempted', label: 'Skipped', color: 'bg-amber-100 text-amber-700' },
-    { key: 'correct', label: 'Correct', color: 'bg-emerald-100 text-emerald-700' },
+    { key: 'all', label: 'All questions', color: 'bg-white/10 text-white' },
+    { key: 'wrong', label: 'Needs another look', color: 'bg-red-500/20 text-red-200' },
+    { key: 'unattempted', label: 'Skipped', color: 'bg-amber-500/20 text-amber-200' },
+    { key: 'correct', label: 'Correct', color: 'bg-emerald-500/20 text-emerald-200' },
   ];
 
   return (
@@ -141,7 +141,7 @@ export function SolutionsPage() {
             <ArrowLeft className="h-4 w-4" />
             Back to results
           </button>
-          <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setShareOpen(true)}>
             <Share2 className="h-4 w-4" aria-hidden="true" />
             Share
           </Button>
@@ -191,7 +191,7 @@ export function SolutionsPage() {
               <p className="mt-1 text-sm text-navy-500">Every answer includes the worked solution and a clear answer check.</p>
             </div>
             <div className="flex shrink-0 gap-2">
-              <Button size="sm" variant="outline" onClick={() => setExpanded(new Set(filteredResults.map((item) => item.question_id)))}>Expand all</Button>
+              <Button size="sm" variant="secondary" onClick={() => setExpanded(new Set(filteredResults.map((item) => item.question_id)))}>Expand all</Button>
               <Button size="sm" variant="ghost" onClick={() => setExpanded(new Set())}>Collapse all</Button>
             </div>
           </CardHeader>
@@ -259,12 +259,12 @@ function SolutionCard({ item, index, expanded, onToggle, t }: { item: ResultItem
   return (
     <article className={cn(
       'overflow-hidden rounded-xl border transition-shadow hover:shadow-card',
-      correct ? 'border-emerald-200' : skipped ? 'border-amber-200' : 'border-red-200',
+      correct ? 'border-emerald-400/40' : skipped ? 'border-amber-400/40' : 'border-white/10',
     )}>
       <button onClick={onToggle} className="flex w-full items-center gap-3 p-4 text-left sm:px-5" aria-expanded={expanded}>
         <span className={cn(
           'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold',
-          correct ? 'bg-emerald-100 text-emerald-700' : skipped ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700',
+          correct ? 'bg-emerald-500/20 text-emerald-200' : skipped ? 'bg-amber-500/20 text-amber-200' : 'bg-red-500/20 text-red-200',
         )}>
           Q{item.position || index + 1}
         </span>
@@ -274,25 +274,25 @@ function SolutionCard({ item, index, expanded, onToggle, t }: { item: ResultItem
             <Badge variant="neutral" className="text-2xs">{item.type}</Badge>
             <span className="text-2xs text-navy-400">{item.chapter_name}</span>
           </span>
-          <span className="mt-1 flex items-center gap-2 text-sm font-semibold text-navy-900">
+          <span className="mt-1 flex items-center gap-2 text-sm font-semibold text-white">
             {correct ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : skipped ? <MinusCircle className="h-4 w-4 text-amber-600" /> : <XCircle className="h-4 w-4 text-red-600" />}
             {correct ? 'Correct answer' : skipped ? 'Not attempted' : 'Review this mistake'}
           </span>
         </span>
-        <span className={cn('hidden rounded-md px-2 py-1 text-xs font-bold sm:inline', item.awarded_marks > 0 ? 'bg-emerald-100 text-emerald-700' : item.awarded_marks < 0 ? 'bg-red-100 text-red-700' : 'bg-navy-100 text-navy-500')}>
+        <span className={cn('hidden rounded-md px-2 py-1 text-xs font-bold sm:inline', item.awarded_marks > 0 ? 'bg-emerald-500/20 text-emerald-200' : item.awarded_marks < 0 ? 'bg-red-500/20 text-red-200' : 'bg-white/10 text-navy-200')}>
           {item.awarded_marks > 0 ? '+' : ''}{item.awarded_marks} marks
         </span>
         <ChevronDown className={cn('h-5 w-5 shrink-0 text-navy-400 transition-transform', expanded && 'rotate-180')} />
       </button>
 
       {expanded && (
-        <div className="border-t border-navy-100 bg-navy-50/30 p-4 sm:p-5">
-          <div className="rounded-xl border border-navy-200 bg-white p-4">
+        <div className="border-t border-white/10 bg-white/[.03] p-4 sm:p-5">
+          <div className="rounded-xl border border-white/10 bg-white/[.04] p-4">
             <div className="mb-2 flex items-center justify-between gap-3">
               <p className="text-xs font-bold uppercase tracking-wide text-navy-400">Question</p>
               <span className="flex items-center gap-1 text-xs text-navy-400"><Clock3 className="h-3.5 w-3.5" />{formatDuration(item.time_spent_sec)}</span>
             </div>
-            <div className="prose-exam text-navy-900"><MathTex display>{item.statement_tex}</MathTex></div>
+            <div className="prose-exam text-navy-100"><MathTex display>{item.statement_tex}</MathTex></div>
           </div>
 
           {item.type === 'MCQ' && item.options_json && (
@@ -302,13 +302,13 @@ function SolutionCard({ item, index, expanded, onToggle, t }: { item: ResultItem
                 const isCorrect = option.id === correctOption;
                 const isStudent = option.id === studentOption;
                 return (
-                  <div key={option.id} className={cn('flex items-center gap-3 rounded-lg border-2 bg-white px-3 py-2.5 text-sm', isCorrect ? 'border-emerald-400' : isStudent ? 'border-red-400' : 'border-navy-200')}>
-                    <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-bold', isCorrect ? 'bg-emerald-500 text-white' : isStudent ? 'bg-red-500 text-white' : 'bg-navy-100 text-navy-600')}>{option.id.toUpperCase()}</span>
+                  <div key={option.id} className={cn('flex items-center gap-3 rounded-lg border-2 px-3 py-2.5 text-sm text-navy-100', isCorrect ? 'border-emerald-400 bg-emerald-500/15' : isStudent ? 'border-red-400 bg-red-500/15' : 'border-white/10 bg-white/[.04]')}>
+                    <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-bold', isCorrect ? 'bg-emerald-500 text-white' : isStudent ? 'bg-red-500 text-white' : 'bg-white/10 text-navy-100')}>{option.id.toUpperCase()}</span>
                     <MathTex>{option.text}</MathTex>
                     <span className="ml-auto shrink-0 text-2xs font-semibold text-right">
-                      {isCorrect && <span className="text-emerald-600">Correct answer</span>}
-                      {isStudent && !isCorrect && <span className="text-red-600">Your answer</span>}
-                      {isStudent && isCorrect && <span className="block text-emerald-600">Your answer</span>}
+                      {isCorrect && <span className="text-emerald-300">Correct answer</span>}
+                      {isStudent && !isCorrect && <span className="text-red-300">Your answer</span>}
+                      {isStudent && isCorrect && <span className="block text-emerald-300">Your answer</span>}
                     </span>
                   </div>
                 );
@@ -323,9 +323,9 @@ function SolutionCard({ item, index, expanded, onToggle, t }: { item: ResultItem
             </div>
           )}
 
-          <div className="mt-4 rounded-xl border border-govt-200 bg-govt-50 p-4">
-            <div className="mb-2 flex items-center gap-2 text-sm font-bold text-govt-800"><Lightbulb className="h-4 w-4 text-govt-600" />Step-by-step solution</div>
-            {item.solution_tex ? <div className="prose-exam text-navy-800"><MathTex display>{item.solution_tex}</MathTex></div> : <p className="text-sm text-navy-500">A detailed solution for this question is being prepared.</p>}
+          <div className="mt-4 rounded-xl border border-govt-400/30 bg-govt-500/10 p-4">
+            <div className="mb-2 flex items-center gap-2 text-sm font-bold text-govt-200"><Lightbulb className="h-4 w-4 text-govt-300" />Step-by-step solution</div>
+            {item.solution_tex ? <div className="prose-exam text-navy-100"><MathTex display>{item.solution_tex}</MathTex></div> : <p className="text-sm text-navy-400">A detailed solution for this question is being prepared.</p>}
           </div>
         </div>
       )}
@@ -335,9 +335,9 @@ function SolutionCard({ item, index, expanded, onToggle, t }: { item: ResultItem
 
 function AnswerBox({ label, value, tone }: { label: string; value: string | number; tone: 'success' | 'error' | 'neutral' }) {
   return (
-    <div className={cn('rounded-xl border-2 p-3', tone === 'success' ? 'border-emerald-300 bg-emerald-50' : tone === 'error' ? 'border-red-300 bg-red-50' : 'border-navy-200 bg-white')}>
-      <div className={cn('text-xs font-medium', tone === 'success' ? 'text-emerald-600' : tone === 'error' ? 'text-red-600' : 'text-navy-500')}>{label}</div>
-      <div className={cn('mt-1 font-bold', tone === 'success' ? 'text-emerald-700' : tone === 'error' ? 'text-red-700' : 'text-navy-700')}>{value}</div>
+    <div className={cn('rounded-xl border-2 p-3', tone === 'success' ? 'border-emerald-400/50 bg-emerald-500/15' : tone === 'error' ? 'border-red-400/50 bg-red-500/15' : 'border-white/10 bg-white/[.04]')}>
+      <div className={cn('text-xs font-medium', tone === 'success' ? 'text-emerald-300' : tone === 'error' ? 'text-red-300' : 'text-navy-300')}>{label}</div>
+      <div className={cn('mt-1 font-bold', tone === 'success' ? 'text-emerald-200' : tone === 'error' ? 'text-red-200' : 'text-white')}>{value}</div>
     </div>
   );
 }

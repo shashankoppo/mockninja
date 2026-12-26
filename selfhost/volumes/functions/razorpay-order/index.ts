@@ -43,6 +43,51 @@ function signaturesMatch(expected: string, actual: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+function periodMs(period: string): number | null {
+  if (period === "YEARLY") return 365 * 24 * 60 * 60 * 1000;
+  if (period === "QUARTERLY") return 90 * 24 * 60 * 60 * 1000;
+  if (period === "LIFETIME" || period === "ONE_TIME") return null;
+  return 30 * 24 * 60 * 60 * 1000;
+}
+
+async function notifyBilling(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  type: string,
+  title: string,
+  body: string,
+) {
+  const { error } = await admin.from("notification_log").insert({
+    user_id: userId,
+    type,
+    title,
+    body,
+  });
+  if (error) console.error("Billing notification insert failed:", error.message);
+
+  const resendApiKey = Deno.env.get("RESEND_API_KEY");
+  if (!resendApiKey) return;
+  const { data: authUser } = await admin.auth.admin.getUserById(userId);
+  const email = authUser.user?.email;
+  if (!email) return;
+  const emailResponse = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${resendApiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: "Mock Ninja <noreply@mockninja.in>",
+      to: [email],
+      subject: title,
+      html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto"><h2>${title}</h2><p>${body}</p><p>Secured by ELSxGlobal · Technical partner of Mock Ninja.</p><p><a href="https://mockninja.in/billing">Open billing</a></p></div>`,
+    }),
+  });
+  if (!emailResponse.ok) {
+    console.error("Billing email send failed:", await emailResponse.text());
+  }
+}
+
 async function activatePaidPlan(
   admin: ReturnType<typeof createClient>,
   txn: { id: string; user_id: string; plan_id: string | null; amount_inr: number; promo_code_id: string | null; status: string },
@@ -67,22 +112,32 @@ async function activatePaidPlan(
 
   const { data: plan, error: planError } = await admin
     .from("subscription_plans")
-    .select("id, name, billing_period")
+    .select("id, name, slug, price_inr, billing_period")
     .eq("id", txn.plan_id)
     .maybeSingle();
   if (planError) throw planError;
   if (!plan) return;
 
-  const now = new Date();
+  const { data: current } = await admin
+    .from("user_subscriptions")
+    .select("id, plan_id, expires_at, plan:plan_id(price_inr, slug, name)")
+    .eq("user_id", txn.user_id)
+    .eq("status", "ACTIVE")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const currentPlan = Array.isArray(current?.plan) ? current?.plan[0] : current?.plan;
+  const now = Date.now();
+  const duration = periodMs(plan.billing_period);
+  const currentExpiry = current?.expires_at ? new Date(current.expires_at).getTime() : null;
+  const samePlan = current?.plan_id === plan.id && currentExpiry && currentExpiry > now;
+  const upgrading = (currentPlan?.price_inr ?? 0) > 0 && plan.price_inr > (currentPlan?.price_inr ?? 0) && currentExpiry && currentExpiry > now;
   let expiresAt: string | null = null;
-  if (plan.billing_period === "YEARLY") {
-    expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
-  } else if (plan.billing_period === "QUARTERLY") {
-    expiresAt = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString();
-  } else if (plan.billing_period === "LIFETIME" || plan.billing_period === "ONE_TIME") {
-    expiresAt = null;
-  } else {
-    expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  if (duration !== null) {
+    const base = samePlan ? currentExpiry! : now;
+    const carried = upgrading ? currentExpiry! - now : 0;
+    expiresAt = new Date(base + duration + carried).toISOString();
   }
 
   const { error: expireError } = await admin
@@ -101,12 +156,16 @@ async function activatePaidPlan(
   });
   if (insertError) throw insertError;
 
-  await admin.from("notification_log").insert({
-    user_id: txn.user_id,
-    type: "PAYMENT_SUCCESS",
-    title: "Payment Successful",
-    body: `Your payment of ₹${txn.amount_inr} was successful. Your plan is now active.`,
-  });
+  const eventType = samePlan ? "PLAN_RENEWED" : upgrading ? "PLAN_UPGRADED" : "PAYMENT_SUCCESS";
+  const title = samePlan ? "Plan renewed" : upgrading ? "Plan upgraded" : "Payment successful";
+  const until = expiresAt ? ` Valid until ${new Date(expiresAt).toLocaleDateString("en-IN")}.` : "";
+  await notifyBilling(
+    admin,
+    txn.user_id,
+    eventType,
+    title,
+    `Your payment of ₹${txn.amount_inr} was successful. ${plan.name} is now active.${until} This is a one-time payment for the selected period.`,
+  );
 }
 
 Deno.serve(async (req: Request) => {
@@ -275,6 +334,14 @@ Deno.serve(async (req: Request) => {
         .eq("user_id", txn.user_id)
         .eq("status", "ACTIVE");
 
+      await notifyBilling(
+        adminClient,
+        txn.user_id,
+        "REFUND_APPROVED",
+        "Refund approved",
+        `A refund of ₹${txn.amount_inr} was approved. Paid plan access for this payment has ended.`,
+      );
+
       if (refundRequestId) {
         await adminClient.from("refund_requests").update({
           status: "APPROVED",
@@ -394,6 +461,25 @@ Deno.serve(async (req: Request) => {
     if (plan.price_inr === 0 || plan.slug === "free") {
       return new Response(JSON.stringify({ error: "Cannot create order for free plan" }), {
         status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: currentSub } = await adminClient
+      .from("user_subscriptions")
+      .select("expires_at, plan:plan_id(price_inr, name, slug)")
+      .eq("user_id", user.id)
+      .eq("status", "ACTIVE")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const currentPlan = Array.isArray(currentSub?.plan) ? currentSub?.plan[0] : currentSub?.plan;
+    const currentActive = currentSub && (!currentSub.expires_at || new Date(currentSub.expires_at).getTime() > Date.now());
+    if (currentActive && (currentPlan?.price_inr ?? 0) > plan.price_inr) {
+      return new Response(JSON.stringify({
+        error: `You are on ${currentPlan?.name}. A lower plan can start after the current paid period ends.`,
+      }), {
+        status: 409,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

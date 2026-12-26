@@ -4,5 +4,9 @@ const FEATURE_REWRITES: Record<string, string> = {
 };
 
 export function displayPlanFeatures(features: string[] | null | undefined): string[] {
-  return (features || []).map((feat) => FEATURE_REWRITES[feat.trim().toLowerCase()] || feat);
+  const rewritten = (features || []).map((feat) => FEATURE_REWRITES[feat.trim().toLowerCase()] || feat);
+  if (!rewritten.some((feat) => feat.toLowerCase().includes('question-bank'))) {
+    return ['Unlimited question-bank DPPs', ...rewritten];
+  }
+  return rewritten;
 }

@@ -116,8 +116,9 @@ export function PlanCard({
         {typeof plan.mock_quota === 'number' && (
           <p className="mt-4 text-sm font-semibold text-white">{plan.mock_quota} mock tests included</p>
         )}
+        <p className="mt-4 text-sm font-semibold text-white">Unlimited question-bank DPPs</p>
         {typeof plan.ai_dpp_monthly_quota === 'number' && (
-          <p className="mt-1 text-sm font-semibold text-white">{plan.ai_dpp_monthly_quota} AI DPPs each month</p>
+          <p className="mt-1 text-sm font-semibold text-white">{plan.ai_dpp_monthly_quota} AI-generated DPPs each month</p>
         )}
 
         {isLocked && (
@@ -150,7 +151,7 @@ export function PlanCard({
           ) : isConfirming ? (
             <div className="space-y-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
               <p className="text-sm leading-relaxed text-amber-100">
-                Switching to {plan.name} ends your {currentPlanName ?? 'current'} plan right away. This cannot be undone here.
+                {currentPlanName ?? 'Your paid plan'} stays active until the paid period ends. After that, {plan.name} starts.
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <Button variant="secondary" onClick={onCancelConfirm} disabled={isPending}>

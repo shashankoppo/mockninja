@@ -323,10 +323,10 @@ export function ResultsPage() {
   };
 
   const filterTabs: { key: typeof filter; label: string; count: number; color: string }[] = [
-    { key: 'all', label: t('exam.filter_all'), count: stats.total, color: 'bg-navy-200 text-navy-700' },
-    { key: 'correct', label: t('exam.filter_correct'), count: stats.correct, color: 'bg-emerald-100 text-emerald-700' },
-    { key: 'wrong', label: t('exam.filter_wrong'), count: stats.wrong, color: 'bg-red-100 text-red-700' },
-    { key: 'unattempted', label: t('exam.filter_unattempted'), count: stats.unattempted, color: 'bg-gray-100 text-gray-600' },
+    { key: 'all', label: t('exam.filter_all'), count: stats.total, color: 'bg-white/10 text-white' },
+    { key: 'correct', label: t('exam.filter_correct'), count: stats.correct, color: 'bg-emerald-500/20 text-emerald-200' },
+    { key: 'wrong', label: t('exam.filter_wrong'), count: stats.wrong, color: 'bg-red-500/20 text-red-200' },
+    { key: 'unattempted', label: t('exam.filter_unattempted'), count: stats.unattempted, color: 'bg-white/10 text-navy-100' },
   ];
 
   const difficultyLabels: Record<string, string> = {
@@ -379,17 +379,17 @@ export function ResultsPage() {
           <CardContent className="p-6">
             {/* Score breakdown: gain vs loss vs net */}
             <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center">
-                <div className="text-xs font-medium text-emerald-600">{t('results.scoreGain')}</div>
-                <div className="mt-1 text-xl font-bold text-emerald-700">+{fmtMarks(stats.positiveMarks)}</div>
+              <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-center">
+                <div className="text-xs font-medium text-emerald-300">{t('results.scoreGain')}</div>
+                <div className="mt-1 text-xl font-bold text-emerald-200">+{fmtMarks(stats.positiveMarks)}</div>
               </div>
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-center">
-                <div className="text-xs font-medium text-red-600">{t('results.scoreLoss')}</div>
-                <div className="mt-1 text-xl font-bold text-red-700">{fmtMarks(stats.negativeMarks)}</div>
+              <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-center">
+                <div className="text-xs font-medium text-red-300">{t('results.scoreLoss')}</div>
+                <div className="mt-1 text-xl font-bold text-red-200">{fmtMarks(stats.negativeMarks)}</div>
               </div>
-              <div className={cn('rounded-xl border p-3 text-center', stats.score >= 0 ? 'border-govt-200 bg-govt-50' : 'border-red-200 bg-red-50')}>
-                <div className={cn('text-xs font-medium', stats.score >= 0 ? 'text-govt-600' : 'text-red-600')}>{t('results.netScore')}</div>
-                <div className={cn('mt-1 text-xl font-bold', stats.score >= 0 ? 'text-govt-700' : 'text-red-700')}>
+              <div className={cn('rounded-xl border p-3 text-center', stats.score >= 0 ? 'border-govt-400/30 bg-govt-500/10' : 'border-red-400/30 bg-red-500/10')}>
+                <div className={cn('text-xs font-medium', stats.score >= 0 ? 'text-govt-300' : 'text-red-300')}>{t('results.netScore')}</div>
+                <div className={cn('mt-1 text-xl font-bold', stats.score >= 0 ? 'text-govt-200' : 'text-red-200')}>
                   {stats.score > 0 ? '+' : ''}{fmtMarks(stats.score)} / {stats.totalMarks}
                 </div>
               </div>
@@ -397,25 +397,25 @@ export function ResultsPage() {
 
             {/* Quick stats grid */}
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div className="rounded-xl bg-emerald-50 p-4 text-center">
-                <CheckCircle2 className="mx-auto mb-1 h-5 w-5 text-emerald-600" />
-                <div className="text-2xl font-bold text-emerald-700">{stats.correct}</div>
-                <div className="text-xs text-navy-500">{t('exam.correct')}</div>
+              <div className="rounded-xl bg-emerald-500/10 p-4 text-center">
+                <CheckCircle2 className="mx-auto mb-1 h-5 w-5 text-emerald-300" />
+                <div className="text-2xl font-bold text-emerald-200">{stats.correct}</div>
+                <div className="text-xs text-navy-300">{t('exam.correct')}</div>
               </div>
-              <div className="rounded-xl bg-red-50 p-4 text-center">
-                <XCircle className="mx-auto mb-1 h-5 w-5 text-red-600" />
-                <div className="text-2xl font-bold text-red-700">{stats.wrong}</div>
-                <div className="text-xs text-navy-500">{t('exam.wrong')}</div>
+              <div className="rounded-xl bg-red-500/10 p-4 text-center">
+                <XCircle className="mx-auto mb-1 h-5 w-5 text-red-300" />
+                <div className="text-2xl font-bold text-red-200">{stats.wrong}</div>
+                <div className="text-xs text-navy-300">{t('exam.wrong')}</div>
               </div>
-              <div className="rounded-xl bg-navy-50 p-4 text-center">
-                <MinusCircle className="mx-auto mb-1 h-5 w-5 text-navy-400" />
-                <div className="text-2xl font-bold text-navy-700">{stats.unattempted}</div>
-                <div className="text-xs text-navy-500">{t('exam.skipped')}</div>
+              <div className="rounded-xl bg-white/5 p-4 text-center">
+                <MinusCircle className="mx-auto mb-1 h-5 w-5 text-navy-300" />
+                <div className="text-2xl font-bold text-white">{stats.unattempted}</div>
+                <div className="text-xs text-navy-300">{t('exam.skipped')}</div>
               </div>
-              <div className="rounded-xl bg-govt-50 p-4 text-center">
-                <Target className="mx-auto mb-1 h-5 w-5 text-govt-600" />
+              <div className="rounded-xl bg-govt-500/10 p-4 text-center">
+                <Target className="mx-auto mb-1 h-5 w-5 text-govt-300" />
                 <div className={cn('text-2xl font-bold', scoreColor)}>{stats.accuracy}%</div>
-                <div className="text-xs text-navy-500">{t('results.accuracy')}</div>
+                <div className="text-xs text-navy-300">{t('results.accuracy')}</div>
               </div>
             </div>
 
@@ -456,7 +456,7 @@ export function ResultsPage() {
               <p className="font-medium text-navy-900">Rank predictor</p>
               <p className="text-sm text-navy-600">See an estimate of how your score compares with other students on this test.</p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => navigate(`/rank-predictor/${data.attempt.id}`)}>
+            <Button variant="secondary" size="sm" onClick={() => navigate(`/rank-predictor/${data.attempt.id}`)}>
               View estimate
             </Button>
           </CardContent>
@@ -711,7 +711,7 @@ export function ResultsPage() {
         )}
 
         {/* Action plan */}
-        <Card className="border-govt-200 bg-govt-50/30">
+        <Card className="border-govt-400/30 bg-govt-500/10">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Zap className="h-5 w-5 text-govt-600" />
@@ -722,26 +722,26 @@ export function ResultsPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <button
                 onClick={() => navigate(`/exam/${attemptId}/reattempt`)}
-                className="flex items-center gap-3 rounded-xl border border-navy-200 bg-white p-4 text-left transition-[border-color,box-shadow] hover:border-govt-300 hover:shadow-card-hover"
+                className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/5 p-4 text-left transition-[border-color,box-shadow] hover:border-govt-300 hover:bg-white/10"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-50">
-                  <RotateCcw className="h-5 w-5 text-red-600" />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-500/15">
+                  <RotateCcw className="h-5 w-5 text-red-300" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-navy-900">{t('results.reattemptWrong')}</p>
-                  <p className="text-xs text-navy-500">{t('results.reattemptWrongDesc')}</p>
+                  <p className="text-sm font-semibold text-white">{t('results.reattemptWrong')}</p>
+                  <p className="text-xs text-navy-300">{t('results.reattemptWrongDesc')}</p>
                 </div>
               </button>
               <button
                 onClick={() => navigate('/focus')}
-                className="flex items-center gap-3 rounded-xl border border-navy-200 bg-white p-4 text-left transition-[border-color,box-shadow] hover:border-govt-300 hover:shadow-card-hover"
+                className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/5 p-4 text-left transition-[border-color,box-shadow] hover:border-govt-300 hover:bg-white/10"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50">
-                  <BookOpen className="h-5 w-5 text-amber-600" />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/15">
+                  <BookOpen className="h-5 w-5 text-amber-300" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-navy-900">{t('results.practiceWeak')}</p>
-                  <p className="text-xs text-navy-500">
+                  <p className="text-sm font-semibold text-white">{t('results.practiceWeak')}</p>
+                  <p className="text-xs text-navy-300">
                     {weakChapters.length > 0
                       ? weakChapters.map((c) => c.chapter).join(', ').slice(0, 50)
                       : t('results.practiceWeakDesc')}
@@ -753,10 +753,10 @@ export function ResultsPage() {
               <Button variant="primary" size="sm" onClick={() => navigate(`/solution/${data.attempt.id}?filter=wrong`)}>
                 {t('results.viewAllSolutions')}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowSolutions((v) => !v)}>
+              <Button variant="secondary" size="sm" onClick={() => setShowSolutions((v) => !v)}>
                 {showSolutions ? 'Hide quick review' : 'Show quick review'}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => navigate('/mocks')}>
+              <Button variant="secondary" size="sm" onClick={() => navigate('/mocks')}>
                 {t('results.backToMocks')}
               </Button>
             </div>
@@ -776,11 +776,11 @@ export function ResultsPage() {
                       onClick={() => setFilter(ft.key)}
                       className={cn(
                         'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-                        filter === ft.key ? 'bg-govt-700 text-white' : ft.color + ' hover:opacity-80',
+                        filter === ft.key ? 'bg-govt-500 text-white' : ft.color + ' hover:opacity-90',
                       )}
                     >
                       {ft.label}
-                      <span className={cn('rounded px-1 text-2xs', filter === ft.key ? 'bg-white/20' : 'bg-white/50')}>
+                      <span className={cn('rounded px-1 text-2xs', filter === ft.key ? 'bg-white/20' : 'bg-black/20')}>
                         {ft.count}
                       </span>
                     </button>
@@ -798,7 +798,7 @@ export function ResultsPage() {
                   ))
                 )}
                 {filteredResults.length > 8 && (
-                  <Button variant="outline" size="sm" onClick={() => navigate(`/solution/${data.attempt.id}?filter=${filter}`)}>
+                  <Button variant="secondary" size="sm" onClick={() => navigate(`/solution/${data.attempt.id}?filter=${filter}`)}>
                     View all {filteredResults.length} in solutions
                   </Button>
                 )}
@@ -820,22 +820,22 @@ function ResultQuestionCard({ r, idx, t }: { r: ResultItem; idx: number; t: (key
     <div
       className={cn(
         'rounded-xl border-2 p-4 transition-[color,background-color,border-color,box-shadow] hover:shadow-card',
-        r.is_correct === true ? 'border-emerald-200 bg-emerald-50/40'
-        : r.is_correct === false ? 'border-red-200 bg-red-50/40'
-        : 'border-navy-200 bg-navy-50/20',
+        r.is_correct === true ? 'border-emerald-400/40 bg-emerald-500/10'
+        : r.is_correct === false ? 'border-white/10 bg-white/[.04]'
+        : 'border-white/10 bg-white/[.03]',
       )}
     >
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-bold text-navy-900">Q{r.position || idx + 1}</span>
+          <span className="text-sm font-bold text-white">Q{r.position || idx + 1}</span>
           <Badge variant="neutral" className="text-xs">{r.subject_name}</Badge>
           <Badge variant="neutral" className="text-xs">{r.type}</Badge>
           {r.difficulty && (
             <span className={cn(
               'rounded-md px-2 py-0.5 text-xs font-medium',
-              r.difficulty === 'EASY' ? 'bg-emerald-50 text-emerald-600'
-              : r.difficulty === 'HARD' ? 'bg-red-50 text-red-600'
-              : 'bg-amber-50 text-amber-600',
+              r.difficulty === 'EASY' ? 'bg-emerald-500/15 text-emerald-200'
+              : r.difficulty === 'HARD' ? 'bg-red-500/15 text-red-200'
+              : 'bg-amber-500/15 text-amber-200',
             )}>
               {r.difficulty}
             </span>
@@ -850,16 +850,16 @@ function ResultQuestionCard({ r, idx, t }: { r: ResultItem; idx: number; t: (key
           {r.is_correct === null && <MinusCircle className="h-5 w-5 text-navy-400" />}
           <span className={cn(
             'rounded-md px-2 py-0.5 text-xs font-bold',
-            r.awarded_marks > 0 ? 'bg-emerald-100 text-emerald-700'
-            : r.awarded_marks < 0 ? 'bg-red-100 text-red-700'
-            : 'bg-navy-100 text-navy-500',
+            r.awarded_marks > 0 ? 'bg-emerald-500/20 text-emerald-200'
+            : r.awarded_marks < 0 ? 'bg-red-500/20 text-red-200'
+            : 'bg-white/10 text-navy-200',
           )}>
             {fmtMarks(r.awarded_marks)}
           </span>
         </div>
       </div>
 
-      <div className="mb-3 text-sm leading-relaxed text-navy-800">
+      <div className="mb-3 text-sm leading-relaxed text-navy-100">
         <MathTex display>{r.statement_tex}</MathTex>
       </div>
 
@@ -875,23 +875,23 @@ function ResultQuestionCard({ r, idx, t }: { r: ResultItem; idx: number; t: (key
                 key={opt.id}
                 className={cn(
                   'flex items-center gap-2 rounded-lg border-2 px-3 py-2 text-sm',
-                  isCorrect ? 'border-emerald-400 bg-emerald-50'
-                  : isStudent ? 'border-red-400 bg-red-50'
-                  : 'border-navy-200 bg-white',
+                  isCorrect ? 'border-emerald-400 bg-emerald-500/15'
+                  : isStudent ? 'border-red-400 bg-red-500/15'
+                  : 'border-white/10 bg-white/[.04]',
                 )}
               >
                 <span className={cn(
                   'flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-bold',
                   isCorrect ? 'bg-emerald-500 text-white'
                   : isStudent ? 'bg-red-500 text-white'
-                  : 'bg-navy-100 text-navy-600',
+                  : 'bg-white/10 text-navy-100',
                 )}>
                   {opt.id.toUpperCase()}
                 </span>
                 <MathTex>{opt.text}</MathTex>
-                {isCorrect && <span className="ml-auto text-xs font-medium text-emerald-600">{t('exam.correctAnswer')}</span>}
-                {isStudent && !isCorrect && <span className="ml-auto text-xs font-medium text-red-600">{t('exam.yourAnswer')}</span>}
-                {isStudent && isCorrect && <span className="ml-auto text-xs font-medium text-emerald-600">{t('exam.yourAnswer')}</span>}
+                {isCorrect && <span className="ml-auto text-xs font-medium text-emerald-300">{t('exam.correctAnswer')}</span>}
+                {isStudent && !isCorrect && <span className="ml-auto text-xs font-medium text-red-300">{t('exam.yourAnswer')}</span>}
+                {isStudent && isCorrect && <span className="ml-auto text-xs font-medium text-emerald-300">{t('exam.yourAnswer')}</span>}
               </div>
             );
           })}
@@ -900,20 +900,20 @@ function ResultQuestionCard({ r, idx, t }: { r: ResultItem; idx: number; t: (key
 
       {r.type === 'NUMERICAL' && (
         <div className="mb-3 grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-lg border-2 border-emerald-300 bg-emerald-50 p-3">
-            <div className="text-xs font-medium text-emerald-600">{t('exam.correctAnswer')}</div>
-            <div className="mt-0.5 font-bold text-emerald-700">
+          <div className="rounded-lg border-2 border-emerald-400/50 bg-emerald-500/15 p-3">
+            <div className="text-xs font-medium text-emerald-300">{t('exam.correctAnswer')}</div>
+            <div className="mt-0.5 font-bold text-emerald-200">
               {(r.answer_json as { value?: number })?.value ?? '—'}
             </div>
           </div>
           <div className={cn(
             'rounded-lg border-2 p-3',
-            r.is_correct === false ? 'border-red-300 bg-red-50' : 'border-navy-200 bg-white',
+            r.is_correct === false ? 'border-red-400/50 bg-red-500/15' : 'border-white/10 bg-white/[.04]',
           )}>
-            <div className={cn('text-xs font-medium', r.is_correct === false ? 'text-red-600' : 'text-navy-500')}>
+            <div className={cn('text-xs font-medium', r.is_correct === false ? 'text-red-300' : 'text-navy-300')}>
               {t('exam.yourAnswer')}
             </div>
-            <div className={cn('mt-0.5 font-bold', r.is_correct === false ? 'text-red-700' : 'text-navy-700')}>
+            <div className={cn('mt-0.5 font-bold', r.is_correct === false ? 'text-red-200' : 'text-white')}>
               {(r.student_answer as { value?: number } | null)?.value ?? t('exam.notAttempted')}
             </div>
           </div>
@@ -921,9 +921,9 @@ function ResultQuestionCard({ r, idx, t }: { r: ResultItem; idx: number; t: (key
       )}
 
       {r.solution_tex && (
-        <div className="mt-3 rounded-lg border border-govt-200 bg-govt-50 p-3">
-          <div className="mb-1 text-xs font-semibold text-govt-700">{t('exam.solution')}</div>
-          <div className="text-sm text-navy-800">
+        <div className="mt-3 rounded-lg border border-govt-400/30 bg-govt-500/10 p-3">
+          <div className="mb-1 text-xs font-semibold text-govt-300">{t('exam.solution')}</div>
+          <div className="text-sm text-navy-100">
             <MathTex display>{r.solution_tex}</MathTex>
           </div>
         </div>

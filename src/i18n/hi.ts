@@ -1,7 +1,7 @@
 export default {
   'app.name': 'MOCK NINJA',
   'app.tagline': 'JEE-शैली के मॉक टेस्ट जो बताते हैं कि आगे क्या सुधारें',
-  'app.independent': 'स्वतंत्र अभ्यास प्लेटफ़ॉर्म। NTA से संबद्ध नहीं।',
+  'app.independent': 'ELSxGlobal द्वारा सुरक्षित · Mock Ninja के तकनीकी साझेदार।',
 
   'nav.home': 'होम',
   'nav.website': 'वेबसाइट',
@@ -351,7 +351,7 @@ export default {
   'exam.totalQuestions': 'कुल प्रश्न',
   'exam.autoSubmitted': 'समय समाप्त! स्वतः जमा हो रहा है…',
 
-  'exam.independentPractice': 'स्वतंत्र अभ्यास प्लेटफ़ॉर्म। NTA से संबद्ध नहीं।',
+  'exam.independentPractice': 'ELSxGlobal द्वारा सुरक्षित · Mock Ninja के तकनीकी साझेदार।',
   'exam.minutesShort': 'मिनट',
   'exam.questionsLabel': 'प्रश्न',
   'exam.marksLabel': 'अंक',
@@ -380,7 +380,7 @@ export default {
   'exam.instrRule2': 'परीक्षा के दौरान पेज रिफ़्रेश न करें, बैक बटन न दबाएं, और टैब बंद न करें।',
   'exam.instrRule3': 'EXAM मोड में, फुलस्क्रीन छोड़ना दर्ज किया जाता है। कोई कैमरा या माइक्रोफ़ोन नहीं उपयोग होता।',
   'exam.instrRule4': 'आपके उत्तर सर्वर द्वारा मूल्यांकित होते हैं। जमा करने के बाद आप उन्हें नहीं बदल सकते।',
-  'exam.instrDisclaimer': 'स्वतंत्र अभ्यास प्लेटफ़ॉर्म। NTA से संबद्ध नहीं।',
+  'exam.instrDisclaimer': 'ELSxGlobal द्वारा सुरक्षित · Mock Ninja के तकनीकी साझेदार।',
   'exam.declarationTitle': 'घोषणा',
   'exam.declarationText': 'मैंने निर्देश पढ़ और समझ लिए हैं। मुझे पता है कि टाइमर सर्वर द्वारा निर्धारित है और समय समाप्त होने पर परीक्षा स्वतः जमा होगी। मैं इस अभ्यास परीक्षा के नियमों का पालन करने के लिए सहमत हूं।',
   'exam.readyToBegin': 'मैं शुरू करने के लिए तैयार हूं',

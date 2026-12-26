@@ -50,6 +50,12 @@ const notifTypeLabels: Record<string, string> = {
   SUPPORT_INQUIRY: 'Support ticket received',
   SUPPORT_REPLY: 'Support reply',
   PAYMENT_SUCCESS: 'Payment successful',
+  PAYMENT_FAILED: 'Payment failed',
+  PLAN_RENEWED: 'Plan renewed',
+  PLAN_UPGRADED: 'Plan upgraded',
+  PLAN_EXPIRING: 'Plan ending soon',
+  PLAN_EXPIRED: 'Paid plan ended',
+  REFUND_APPROVED: 'Refund approved',
   DAILY_PRACTICE: 'Daily practice',
 };
 

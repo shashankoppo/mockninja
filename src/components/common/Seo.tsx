@@ -63,13 +63,13 @@ export function Seo({ title, description, path = '', image, keywords, type = 'we
 
     // Always overwrite description/og:description — leaving the previous
     // route's copy in place makes private pages inherit landing-page meta.
-    setMeta('description', description || 'Mock Ninja — independent JEE Main & Advanced practice platform. Not affiliated with NTA.');
+    setMeta('description', description || 'Mock Ninja — JEE Main & Advanced practice platform. Secured by ELSxGlobal, technical partner of Mock Ninja.');
     if (keywords) setMeta('keywords', keywords);
 
     setMeta('robots', noindex ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large');
 
     setOg('og:title', fullTitle);
-    setOg('og:description', description || 'Independent JEE Main & Advanced practice platform. Not affiliated with NTA.');
+    setOg('og:description', description || 'JEE Main & Advanced practice platform. Secured by ELSxGlobal, technical partner of Mock Ninja.');
     setOg('og:type', type);
     setOg('og:url', `${SITE_URL}${path}`);
     setOg('og:site_name', 'Mock Ninja');
@@ -78,7 +78,7 @@ export function Seo({ title, description, path = '', image, keywords, type = 'we
     if (image) setOg('og:image', image);
 
     setMeta('twitter:title', fullTitle);
-    setMeta('twitter:description', description || 'Independent JEE Main & Advanced practice platform. Not affiliated with NTA.');
+    setMeta('twitter:description', description || 'JEE Main & Advanced practice platform. Secured by ELSxGlobal, technical partner of Mock Ninja.');
     setMeta('twitter:card', 'summary_large_image');
     if (image) setMeta('twitter:image', image);
 
