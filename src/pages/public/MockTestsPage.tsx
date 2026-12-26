@@ -46,6 +46,7 @@ export function MockTestsPage() {
         .select('id, title, category, duration_min, total_marks, access, mock_test_questions(count)')
         .eq('status', 'PUBLISHED')
         .eq('visibility', 'PUBLIC')
+        .eq('kind', 'STANDARD')
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []).map((mock) => ({

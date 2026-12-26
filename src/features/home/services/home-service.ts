@@ -42,6 +42,7 @@ export async function fetchFreeTests(limit = 6): Promise<FeaturedTest[]> {
     .eq('status', 'PUBLISHED')
     .eq('access', 'FREE')
     .eq('visibility', 'PUBLIC')
+    .eq('kind', 'STANDARD')
     .order('created_at', { ascending: false })
     .limit(limit);
 

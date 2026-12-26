@@ -261,6 +261,7 @@ export function DashboardPage() {
         .select('id, title, category, duration_min, total_marks, access')
         .eq('status', 'PUBLISHED')
         .eq('visibility', 'PUBLIC')
+        .eq('kind', 'STANDARD')
         .order('created_at', { ascending: false })
         .limit(4);
       if (error) throw error;

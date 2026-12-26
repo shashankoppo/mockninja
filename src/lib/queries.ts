@@ -104,7 +104,27 @@ export function useMockTests(filters?: { status?: string; visibility?: string })
 }
 
 export function usePublishedMocks() {
-  return useMockTests({ status: 'PUBLISHED', visibility: 'PUBLIC' });
+  return useQuery({
+    queryKey: ['mock-tests', { status: 'PUBLISHED', visibility: 'PUBLIC', kind: 'STANDARD' }],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('mock_tests')
+        .select(`
+          id, title, category, mode, duration_min, total_marks, access, status,
+          kind, visibility, marking_scheme, created_at, question_paper_path,
+          mock_test_questions(count)
+        `)
+        .eq('status', 'PUBLISHED')
+        .eq('visibility', 'PUBLIC')
+        .eq('kind', 'STANDARD')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data || []).map((m) => ({
+        ...m,
+        question_count: relationCount(m.mock_test_questions as { count: number }[] | { count: number } | null),
+      })) as MockTestWithCount[];
+    },
+  });
 }
 
 export function useMockTest(id: string | undefined) {
