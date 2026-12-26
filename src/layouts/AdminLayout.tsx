@@ -81,7 +81,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       const result = await supabase
         .from('support_inquiries')
         .select('*', { count: 'exact', head: true })
-        .eq('status', 'OPEN');
+        .in('status', ['OPEN', 'IN_PROGRESS']);
       if (result.error) throw new Error(result.error.message);
       return result.count ?? 0;
     },

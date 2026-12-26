@@ -31,6 +31,7 @@ interface Transaction {
   refund_reason: string | null;
   refunded_at: string | null;
   created_at: string;
+  razorpay_payment_id?: string | null;
   plan?: { name: string } | null;
   user?: { email: string; full_name: string | null } | null;
   promo?: { code: string } | null;
@@ -48,7 +49,7 @@ interface RefundRequest {
   user?: { email: string; full_name: string | null } | null;
 }
 
-type StatusFilter = 'ALL' | 'SUCCESS' | 'FAILED' | 'PENDING' | 'REFUND_PENDING' | 'REFUNDED';
+type StatusFilter = 'ALL' | 'SUCCESS' | 'FAILED' | 'PENDING' | 'REFUND_PENDING' | 'REFUNDED' | 'AMOUNT_MISMATCH';
 
 const statusConfig: Record<string, { label: string; variant: 'success' | 'error' | 'warning' | 'neutral' }> = {
   SUCCESS: { label: 'Success', variant: 'success' },
@@ -56,6 +57,7 @@ const statusConfig: Record<string, { label: string; variant: 'success' | 'error'
   PENDING: { label: 'Pending', variant: 'warning' },
   REFUND_PENDING: { label: 'Refund Pending', variant: 'warning' },
   REFUNDED: { label: 'Refunded', variant: 'neutral' },
+  AMOUNT_MISMATCH: { label: 'Amount mismatch', variant: 'error' },
 };
 
 export function AdminTransactionsPage() {
@@ -73,9 +75,9 @@ export function AdminTransactionsPage() {
     queryFn: async () => {
       let q = supabase
         .from('transactions')
-        .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, refund_amount_inr, refund_reason, refunded_at, created_at, plan:plan_id(name), user:user_id(email, full_name), promo:promo_code_id(code)')
+        .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, refund_amount_inr, refund_reason, refunded_at, created_at, razorpay_payment_id, plan:plan_id(name), user:user_id(email, full_name), promo:promo_code_id(code)')
         .order('created_at', { ascending: false })
-        .limit(100);
+        .limit(500);
       if (statusFilter !== 'ALL') q = q.eq('status', statusFilter);
       const { data, error } = await q;
       if (error) throw error;
@@ -108,7 +110,8 @@ export function AdminTransactionsPage() {
     if (!search) return true;
     const email = (t.user as { email?: string })?.email?.toLowerCase() || '';
     const inv = t.invoice_number?.toLowerCase() || '';
-    return email.includes(search.toLowerCase()) || inv.includes(search.toLowerCase());
+    const pay = t.razorpay_payment_id?.toLowerCase() || '';
+    return email.includes(search.toLowerCase()) || inv.includes(search.toLowerCase()) || pay.includes(search.toLowerCase()) || t.id.toLowerCase().includes(search.toLowerCase());
   });
 
   const totalRevenue = (transactions || []).filter((t) => t.status === 'SUCCESS').reduce((s, t) => s + t.amount_inr, 0);
@@ -157,6 +160,25 @@ export function AdminTransactionsPage() {
     queryClient.invalidateQueries({ queryKey: ['admin-refund-requests'] });
   };
 
+  const refundTxn = async (txn: Transaction) => {
+    setActioningId(txn.id);
+    try {
+      const data = await invokeRazorpayAdmin({
+        action: 'refund',
+        transaction_id: txn.id,
+        admin_note: 'Admin refund from transactions',
+      });
+      toast.success(data.local_only
+        ? 'Refund recorded on the ledger. This payment had no Razorpay id, so no gateway refund was sent.'
+        : 'Refund sent to Razorpay and the ledger was updated.');
+    } catch (refundError) {
+      toast.error(refundError instanceof Error ? refundError.message : 'Could not refund this payment.');
+    }
+    setActioningId(null);
+    queryClient.invalidateQueries({ queryKey: ['admin-transactions'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-refund-requests'] });
+  };
+
   const markFailed = async (txn: Transaction) => {
     setActioningId(txn.id);
     const { error } = await supabase.from('transactions').update({ status: 'FAILED', failure_reason: 'Marked as failed by admin' }).eq('id', txn.id);
@@ -166,7 +188,7 @@ export function AdminTransactionsPage() {
     queryClient.invalidateQueries({ queryKey: ['admin-transactions'] });
   };
 
-  const statusFilters: StatusFilter[] = ['ALL', 'SUCCESS', 'FAILED', 'PENDING', 'REFUND_PENDING', 'REFUNDED'];
+  const statusFilters: StatusFilter[] = ['ALL', 'SUCCESS', 'FAILED', 'PENDING', 'REFUND_PENDING', 'REFUNDED', 'AMOUNT_MISMATCH'];
 
   return (
     <AdminLayout>
@@ -231,7 +253,7 @@ export function AdminTransactionsPage() {
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-500" />
                 <input
                   type="text"
-                  placeholder="Search invoice or email..."
+                  placeholder="Search invoice, email, or payment id..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="w-full rounded-lg border border-white/15 bg-white/[.04] py-2 pl-10 pr-3 text-sm text-white placeholder:text-navy-500 focus:border-govt-400 focus:outline-none"
@@ -304,6 +326,11 @@ export function AdminTransactionsPage() {
                               {txn.status === 'PENDING' && (
                                 <Button variant="ghost" size="sm" onClick={() => markFailed(txn)} loading={actioningId === txn.id}>
                                   <XCircle className="h-4 w-4 text-vibe-300" />
+                                </Button>
+                              )}
+                              {txn.status === 'SUCCESS' && (
+                                <Button variant="ghost" size="sm" onClick={() => void refundTxn(txn)} loading={actioningId === txn.id} title="Refund payment">
+                                  <RotateCcw className="h-4 w-4" />
                                 </Button>
                               )}
                             </div>

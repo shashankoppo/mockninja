@@ -88,3 +88,16 @@ export function isSectionEnabled(content: HomepageContent | undefined, sectionKe
 export function getSectionContent<T = Record<string, unknown>>(content: HomepageContent | undefined, sectionKey: string): T | undefined {
   return content?.[sectionKey] as T | undefined;
 }
+
+export function sectionCopy(
+  content: HomepageContent | undefined,
+  sectionKey: string,
+  fallbackTitle: string,
+  fallbackSubtitle: string,
+): { title: string; subtitle: string } {
+  const section = getSectionContent<{ title?: string; subtitle?: string }>(content, sectionKey);
+  return {
+    title: section?.title?.trim() || fallbackTitle,
+    subtitle: section?.subtitle?.trim() || fallbackSubtitle,
+  };
+}

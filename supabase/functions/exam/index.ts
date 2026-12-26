@@ -56,6 +56,12 @@ Deno.serve(async (req: Request) => {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+    const { data: gateMessage } = await serviceClient.rpc('student_product_gate', { p_user: user.id });
+    if (typeof gateMessage === 'string' && gateMessage) {
+      return new Response(JSON.stringify({ error: gateMessage }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     const url = new URL(req.url);
     const action = url.searchParams.get('action') || (req.method === 'GET' ? 'get' : 'submit');
 
@@ -281,6 +287,38 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === 'begin') {
+      const { attempt_id } = await req.json();
+      if (!attempt_id) {
+        return new Response(JSON.stringify({ error: 'attempt_id required' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const { data: attempt } = await serviceClient
+        .from('attempts')
+        .select('id, status, started_at, clock_started_at, duration_min, is_untimed')
+        .eq('id', attempt_id)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (!attempt) {
+        return new Response(JSON.stringify({ error: 'Attempt not found' }), {
+          status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (attempt.status !== 'IN_PROGRESS') {
+        return new Response(JSON.stringify({ error: 'Attempt already submitted' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const clock = attempt.clock_started_at || new Date().toISOString();
+      if (!attempt.clock_started_at) {
+        await serviceClient.from('attempts').update({ clock_started_at: clock }).eq('id', attempt.id);
+      }
+      return new Response(JSON.stringify({ clock_started_at: clock }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     // ─── GET: fetch questions for an attempt ───
     if (action === 'get' && req.method === 'GET') {
       const attemptId = url.searchParams.get('attempt_id');
@@ -293,7 +331,7 @@ Deno.serve(async (req: Request) => {
       // Verify ownership
       const { data: attempt, error: attError } = await serviceClient
         .from('attempts')
-        .select('id, status, mock_test_id, started_at, submitted_at, score, duration_min, is_untimed, watermark_snapshot')
+        .select('id, status, mock_test_id, started_at, clock_started_at, submitted_at, score, duration_min, is_untimed, watermark_snapshot')
         .eq('id', attemptId)
         .eq('user_id', user.id)
         .maybeSingle();
@@ -302,6 +340,19 @@ Deno.serve(async (req: Request) => {
         return new Response(JSON.stringify({ error: 'Attempt not found' }), {
           status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
+      }
+
+      if (attempt.status === 'IN_PROGRESS' && !attempt.is_untimed && attempt.duration_min && attempt.clock_started_at) {
+        const elapsedMs = Date.now() - new Date(attempt.clock_started_at).getTime();
+        if (elapsedMs > attempt.duration_min * 60 * 1000 + 15_000) {
+          return new Response(JSON.stringify({
+            error: 'Time is up for this attempt. Submit it to see your score.',
+            expired: true,
+            attempt_id: attempt.id,
+          }), {
+            status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
       }
 
       // Fetch mock test details
@@ -433,7 +484,7 @@ Deno.serve(async (req: Request) => {
       // Verify ownership
       const { data: attempt } = await serviceClient
         .from('attempts')
-        .select('id, status, mock_test_id')
+        .select('id, status, mock_test_id, clock_started_at, duration_min, is_untimed')
         .eq('id', attempt_id)
         .eq('user_id', user.id)
         .maybeSingle();
@@ -448,6 +499,15 @@ Deno.serve(async (req: Request) => {
         return new Response(JSON.stringify({ error: 'Attempt already submitted' }), {
           status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
+      }
+
+      if (!attempt.is_untimed && attempt.duration_min && attempt.clock_started_at) {
+        const elapsedMs = Date.now() - new Date(attempt.clock_started_at).getTime();
+        if (elapsedMs > attempt.duration_min * 60 * 1000 + 15_000) {
+          return new Response(JSON.stringify({ error: 'Time is up for this attempt.', expired: true }), {
+            status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
       }
 
       const { data: linkedQuestion } = await serviceClient
@@ -555,9 +615,16 @@ Deno.serve(async (req: Request) => {
       // Grade every question from the server-owned question set.
       let totalScore = 0;
       const gradedResults: { question_id: string; is_correct: boolean | null; awarded_marks: number }[] = [];
+      const { data: savedRows } = await serviceClient
+        .from('responses')
+        .select('question_id, answer, time_spent_sec, flagged')
+        .eq('attempt_id', attempt_id);
       const submittedResponses = new Map(
-        (Array.isArray(clientResponses) ? clientResponses : []).map((response: { question_id: string; answer: unknown; time_spent_sec?: number; flagged?: boolean }) => [response.question_id, response]),
+        (savedRows ?? []).map((response) => [response.question_id, response]),
       );
+      for (const response of (Array.isArray(clientResponses) ? clientResponses : []) as { question_id: string; answer: unknown; time_spent_sec?: number; flagged?: boolean }[]) {
+        submittedResponses.set(response.question_id, response);
+      }
 
       for (const questionId of questionIds) {
         const question = qMap.get(questionId);

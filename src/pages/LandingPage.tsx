@@ -25,7 +25,7 @@ import { PopularMockTestsSection } from '@/features/home/components/PopularMockT
 import { FreeOnMockNinjaSection } from '@/features/home/components/FreeOnMockNinjaSection';
 import { useHomepageContent, usePlatformStats, useSubscriptionPlans } from '@/features/home/services/queries';
 import { fetchPyqLibraryStats, fetchPyqYearStats } from '@/lib/pyq';
-import { isSectionEnabled, getSectionContent } from '@/features/home/services/home-service';
+import { isSectionEnabled, getSectionContent, sectionCopy } from '@/features/home/services/home-service';
 import { HomeAdsSection } from '@/features/home/components/HomeAdsSection';
 import type { AdItem } from '@/features/home/types/advertisements';
 
@@ -98,6 +98,7 @@ export function LandingPage() {
   const { session, profile } = useAuth();
   const portalTo = homePathForRole(profile?.role);
   const { data: homeContent } = useHomepageContent();
+  const copy = (key: string, title: string, subtitle: string) => sectionCopy(homeContent, key, title, subtitle);
   const { data: liveStats } = usePlatformStats();
   const { data: pyqYears } = useQuery({ queryKey: ['pyq-year-stats'], queryFn: fetchPyqYearStats });
   const { data: pyqLibrary } = useQuery({ queryKey: ['pyq-library-stats'], queryFn: fetchPyqLibraryStats });
@@ -156,7 +157,7 @@ export function LandingPage() {
   const subPlanData = (subPlans && subPlans.length > 0 ? subPlans : [
     { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['Daily practice set', '5 question-bank DPPs each month', 'Chapter practice within the monthly DPP allowance', 'Free mock tests', '2 AI DPPs each month'], is_active: true, sort_order: 0, mock_quota: null },
     { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['Everything in Free', '30 question-bank DPPs each month', 'Premium mock tests', 'Full performance analytics', 'Rank predictor and revision vault', 'Previous-year paper downloads', '15 AI DPPs each month'], is_active: true, sort_order: 1, mock_quota: null },
-    { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', 'Unlimited question-bank DPPs', '40 AI DPPs each month', 'Personalised study plan', 'Priority support', 'Early access to new features'], is_active: true, sort_order: 2, mock_quota: null },
+    { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', 'Unlimited question-bank DPPs', '40 AI DPPs each month', 'Personalised study plan', 'Priority support'], is_active: true, sort_order: 2, mock_quota: null },
   ]) as { id: string; name: string; slug: string; description: string; price_inr: number; billing_period: string; features_json: string[]; is_active: boolean; sort_order: number }[];
   const landingFaqs = faqs && faqs.length > 0 ? faqs : defaultLandingFaqs;
   const popularSlug = 'pro';
@@ -261,8 +262,8 @@ export function LandingPage() {
           <div className="grid items-center gap-10 lg:grid-cols-2">
             <div>
               <Badge variant="neutral" className="mb-3">{t('landing.ntaShowcaseBadge')}</Badge>
-              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Practise on the screen you will face on exam day</h2>
-              <p className="mt-3 text-navy-300">{t('landing.ntaShowcaseDesc')}</p>
+              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('nta_showcase', 'Practise on the screen you will face on exam day', t('landing.ntaShowcaseDesc')).title}</h2>
+              <p className="mt-3 text-navy-300">{copy('nta_showcase', 'Practise on the screen you will face on exam day', t('landing.ntaShowcaseDesc')).subtitle}</p>
               <ul className="mt-6 space-y-3">
                 {[t('landing.ntaFeature1'), t('landing.ntaFeature2'), t('landing.ntaFeature3'), t('landing.ntaFeature4')].map((feat, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm text-navy-200">
@@ -356,9 +357,9 @@ export function LandingPage() {
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app">
           <div className="mb-8 text-center">
-            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Previous-Year Papers</h2>
+            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('previous_year_papers', 'Previous-Year Papers', `View published papers from the ${pyqLibrary?.archive_start_year ?? new Date().getFullYear() - 41}–${pyqLibrary?.archive_end_year ?? new Date().getFullYear()} archive on the site. Download is available on paid plans.`).title}</h2>
             <p className="mx-auto mt-2 max-w-xl text-navy-400">
-              View published papers from the {pyqLibrary?.archive_start_year ?? new Date().getFullYear() - 41}–{pyqLibrary?.archive_end_year ?? new Date().getFullYear()} archive on the site. Download is available on paid plans.
+              {copy('previous_year_papers', 'Previous-Year Papers', `View published papers from the ${pyqLibrary?.archive_start_year ?? new Date().getFullYear() - 41}–${pyqLibrary?.archive_end_year ?? new Date().getFullYear()} archive on the site. Download is available on paid plans.`).subtitle}
             </p>
           </div>
           {(pyqYears ?? []).length === 0 ? (
@@ -392,8 +393,8 @@ export function LandingPage() {
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app">
           <div className="mb-8 text-center">
-            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Subject &amp; Chapter Practice</h2>
-            <p className="mx-auto mt-2 max-w-xl text-navy-400">Practice by subject, chapter, or topic with real question counts.</p>
+            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('subject_chapter_practice', 'Subject & Chapter Practice', 'Practice by subject, chapter, or topic with real question counts.').title}</h2>
+            <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('subject_chapter_practice', 'Subject & Chapter Practice', 'Practice by subject, chapter, or topic with real question counts.').subtitle}</p>
           </div>
           <div className="grid gap-6 md:grid-cols-3">
             {subjectCards.map((s) => {
@@ -427,8 +428,8 @@ export function LandingPage() {
           <div className="grid items-center gap-8 lg:grid-cols-2">
             <div>
               <Badge variant="warning" className="mb-3"><Zap className="h-3 w-3" /> Daily</Badge>
-              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Daily Practice Problems</h2>
-              <p className="mt-3 text-navy-300">Fresh problems every day across all subjects. Build consistency with timed or untimed practice.</p>
+              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('dpp', 'Daily Practice Problems', 'Fresh problems every day across all subjects. Build consistency with timed or untimed practice.').title}</h2>
+              <p className="mt-3 text-navy-300">{copy('dpp', 'Daily Practice Problems', 'Fresh problems every day across all subjects. Build consistency with timed or untimed practice.').subtitle}</p>
               <ul className="mt-6 space-y-2 text-sm text-navy-200">
                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-400" /> Today's published set ready</li>
                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-400" /> Track your streak and progress</li>
@@ -462,8 +463,8 @@ export function LandingPage() {
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app">
           <div className="mb-8 text-center">
-            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Daily Target Mock</h2>
-            <p className="mx-auto mt-2 max-w-xl text-navy-400">A short, personalized test each day built from your weakest topics.</p>
+            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('daily_target_mock', 'Daily Target Mock', 'A short, personalized test each day built from your weakest topics.').title}</h2>
+            <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('daily_target_mock', 'Daily Target Mock', 'A short, personalized test each day built from your weakest topics.').subtitle}</p>
           </div>
           <Card className="mx-auto max-w-lg border-govt-500/30 bg-gradient-to-br from-govt-500/10 to-transparent">
             <CardContent className="p-6">
@@ -490,8 +491,8 @@ export function LandingPage() {
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app">
           <div className="mb-8 text-center">
-            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Performance Analytics</h2>
-            <p className="mx-auto mt-2 max-w-xl text-navy-400">Scorecard, time analysis, and mistake review — all in one place.</p>
+            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('performance_analytics', 'Performance Analytics', 'Scorecard, time analysis, and mistake review — all in one place.').title}</h2>
+            <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('performance_analytics', 'Performance Analytics', 'Scorecard, time analysis, and mistake review — all in one place.').subtitle}</p>
           </div>
           <div className="grid gap-6 md:grid-cols-3">
             {[
@@ -530,8 +531,8 @@ export function LandingPage() {
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app">
           <div className="mb-8 text-center">
-            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Re-attempt &amp; Mistake Notebook</h2>
-            <p className="mx-auto mt-2 max-w-xl text-navy-400">Four ways to turn mistakes into mastery — without overwriting your original attempt.</p>
+            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('reattempt_mistake', 'Re-attempt & Mistake Notebook', 'Four ways to turn mistakes into mastery — without overwriting your original attempt.').title}</h2>
+            <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('reattempt_mistake', 'Re-attempt & Mistake Notebook', 'Four ways to turn mistakes into mastery — without overwriting your original attempt.').subtitle}</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {reattemptModes.map((m) => {
@@ -560,8 +561,8 @@ export function LandingPage() {
           <div className="grid items-center gap-8 lg:grid-cols-2">
             <div>
               <Badge variant="info" className="mb-3"><Calendar className="h-3 w-3" /> Personalized</Badge>
-              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Personalized Study Plan</h2>
-              <p className="mt-3 text-navy-300">Recommended chapters, daily goals, and next tests — all driven by your real performance data. No fabricated suggestions.</p>
+              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('study_plan', 'Personalized Study Plan', 'Recommended chapters, daily goals, and next tests — all driven by your real performance data. No fabricated suggestions.').title}</h2>
+              <p className="mt-3 text-navy-300">{copy('study_plan', 'Personalized Study Plan', 'Recommended chapters, daily goals, and next tests — all driven by your real performance data. No fabricated suggestions.').subtitle}</p>
               <Link to={session ? '/study-plan' : '/signup'} className="mt-6 inline-block">
                 <Button variant="primary">Get your study plan <ChevronRight className="h-4 w-4" /></Button>
               </Link>
@@ -591,8 +592,8 @@ export function LandingPage() {
       {isSectionEnabled(homeContent, 'mastery_tracking') && (
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app text-center">
-          <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Chapter Mastery Tracking</h2>
-          <p className="mx-auto mt-2 max-w-xl text-navy-400">See your per-chapter progress and belt level for every topic.</p>
+          <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('mastery_tracking', 'Chapter Mastery Tracking', 'See your per-chapter progress and belt level for every topic.').title}</h2>
+          <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('mastery_tracking', 'Chapter Mastery Tracking', 'See your per-chapter progress and belt level for every topic.').subtitle}</p>
           <div className="mx-auto mt-10 max-w-2xl rounded-xl border border-white/10 bg-white/5 p-6 shadow-card">
             <div className="grid grid-cols-3 gap-4 text-left">
               {['Physics', 'Chemistry', 'Maths'].map((subj) => (
@@ -622,8 +623,8 @@ export function LandingPage() {
           <div className="grid items-center gap-8 lg:grid-cols-2">
             <div>
               <Trophy className="h-10 w-10 text-amber-400" />
-              <h2 className="mt-3 text-2xl font-bold text-white govt-heading sm:text-3xl">Student Ranking System</h2>
-              <p className="mt-3 text-navy-300">Compare your scores with other students on test, series, and challenge leaderboards.</p>
+              <h2 className="mt-3 text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('ranking_system', 'Student Ranking System', 'Compare your scores with other students on test, series, and challenge leaderboards.').title}</h2>
+              <p className="mt-3 text-navy-300">{copy('ranking_system', 'Student Ranking System', 'Compare your scores with other students on test, series, and challenge leaderboards.').subtitle}</p>
               <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
                 <p className="text-xs font-medium text-amber-300">Disclaimer: Mock Ninja rankings, not official NTA ranks. Ranks are based on opted-in students only.</p>
               </div>
@@ -666,8 +667,8 @@ export function LandingPage() {
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app">
           <div className="mb-10 text-center">
-            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Why Mock Ninja?</h2>
-            <p className="mx-auto mt-2 max-w-xl text-navy-400">Every feature is backed by a shipped capability — no empty promises.</p>
+            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('why_mock_ninja', 'Why Mock Ninja?', 'Every feature is backed by a shipped capability — no empty promises.').title}</h2>
+            <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('why_mock_ninja', 'Why Mock Ninja?', 'Every feature is backed by a shipped capability — no empty promises.').subtitle}</p>
           </div>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {whyCards.map((p, i) => {
@@ -693,8 +694,8 @@ export function LandingPage() {
       {isSectionEnabled(homeContent, 'belt_system') && (
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app text-center">
-          <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{t('landing.beltTitle')}</h2>
-          <p className="mx-auto mt-2 max-w-xl text-navy-400">{t('landing.beltDesc')}</p>
+          <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('belt_system', t('landing.beltTitle'), t('landing.beltDesc')).title}</h2>
+          <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('belt_system', t('landing.beltTitle'), t('landing.beltDesc')).subtitle}</p>
         </div>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           {belts.map((belt, i) => (
@@ -717,8 +718,8 @@ export function LandingPage() {
         <div className="container-app">
           <div className="mb-10 text-center">
             <p className="text-sm font-semibold uppercase tracking-[.18em] text-violet-300">Simple plans</p>
-            <h2 className="mt-3 text-2xl font-bold text-white govt-heading sm:text-3xl">Choose Your Plan</h2>
-            <p className="mx-auto mt-2 max-w-xl text-navy-400">Simple, transparent pricing. No fake timers or scarcity.</p>
+            <h2 className="mt-3 text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('pricing', 'Choose Your Plan', 'Simple, transparent pricing. No fake timers or scarcity.').title}</h2>
+            <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('pricing', 'Choose Your Plan', 'Simple, transparent pricing. No fake timers or scarcity.').subtitle}</p>
           </div>
           <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2 lg:grid-cols-3">
             {subPlanData.map((plan) => {
@@ -732,6 +733,7 @@ export function LandingPage() {
                     <h3 className="text-xl font-bold text-white">{plan.name}</h3>
                     <p className="mt-1 text-sm text-navy-400">{plan.description}</p>
                     <p className="mt-4 text-3xl font-bold text-white">{isFree ? 'Free' : `₹${plan.price_inr}`}<span className="ml-2 text-base font-normal text-navy-400">{isFree ? 'forever' : plan.billing_period === 'YEARLY' ? '/year' : '/month'}</span></p>
+                    {!isFree && <p className="mt-1 text-xs text-navy-500">GST 18% is added at checkout.</p>}
                     <ul className="mt-4 space-y-2 text-sm">
                       {features.map((feat) => (
                         <li key={feat} className="flex items-center gap-2 text-navy-200">
@@ -760,8 +762,8 @@ export function LandingPage() {
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app">
           <div className="mb-8 text-center">
-            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Study Material &amp; Learning Resources</h2>
-            <p className="mx-auto mt-2 max-w-xl text-navy-400">Chapter notes, formula sheets, and revision material as they are published.</p>
+            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('study_material', 'Study Material & Learning Resources', 'Chapter notes, formula sheets, and revision material as they are published.').title}</h2>
+            <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('study_material', 'Study Material & Learning Resources', 'Chapter notes, formula sheets, and revision material as they are published.').subtitle}</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             {[
@@ -799,8 +801,8 @@ export function LandingPage() {
         <section className="landing-section py-16 sm:py-20">
           <div className="container-app">
             <div className="mb-10 text-center">
-              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{t('landing.testimonialsTitle')}</h2>
-              <p className="mx-auto mt-2 max-w-xl text-navy-400">{t('landing.testimonialsDesc')}</p>
+              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('testimonials', t('landing.testimonialsTitle'), t('landing.testimonialsDesc')).title}</h2>
+              <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('testimonials', t('landing.testimonialsTitle'), t('landing.testimonialsDesc')).subtitle}</p>
             </div>
             <div className="grid gap-6 md:grid-cols-3">
               {testimonials.slice(0, 3).map((tm) => (
@@ -830,8 +832,8 @@ export function LandingPage() {
         <section className="landing-section py-16 sm:py-20">
           <div className="container-app">
             <div className="mb-8 text-center">
-              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{t('faq.title')}</h2>
-              <p className="mx-auto mt-2 max-w-xl text-navy-400">{t('faq.subtitle')}</p>
+              <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('faqs', t('faq.title'), t('faq.subtitle')).title}</h2>
+              <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('faqs', t('faq.title'), t('faq.subtitle')).subtitle}</p>
             </div>
             <div className="mx-auto max-w-2xl space-y-3">
               {landingFaqs.slice(0, 6).map((f) => (
@@ -934,8 +936,8 @@ export function LandingPage() {
       {isSectionEnabled(homeContent, 'final_cta') && (
       <section className="final-cta-section py-16 sm:py-20">
         <div className="container-app text-center">
-          <h2 className="final-cta-title text-2xl font-bold govt-heading sm:text-3xl">{t('landing.cta')}</h2>
-          <p className="final-cta-sub mx-auto mt-3 max-w-lg">{t('landing.heroSubtitle')}</p>
+          <h2 className="final-cta-title text-2xl font-bold govt-heading sm:text-3xl">{copy('final_cta', t('landing.cta'), t('landing.heroSubtitle')).title}</h2>
+          <p className="final-cta-sub mx-auto mt-3 max-w-lg">{copy('final_cta', t('landing.cta'), t('landing.heroSubtitle')).subtitle}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link to="/mock-tests">
               <Button size="lg" className="final-cta-primary">

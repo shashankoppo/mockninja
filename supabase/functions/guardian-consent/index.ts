@@ -7,7 +7,36 @@ const corsHeaders = {
 };
 
 interface ConsentRequest {
-  guardian_email: string;
+  guardian_email?: string;
+  user_id?: string;
+  admin_resend?: boolean;
+  action?: 'request' | 'notify_decision' | 'notify_student';
+  token?: string;
+  approved?: boolean;
+}
+
+async function sendStudentDecisionEmail(serviceClient: ReturnType<typeof createClient>, userId: string, approved: boolean) {
+  const resendApiKey = Deno.env.get('RESEND_API_KEY');
+  const { data: profile } = await serviceClient.from('profiles').select('email, full_name').eq('id', userId).maybeSingle();
+  if (!resendApiKey || !profile?.email) return false;
+  const subject = approved ? 'Your Mock Ninja account was approved' : 'Guardian approval was declined';
+  const body = approved
+    ? 'A parent or guardian approved your Mock Ninja account. You can sign in and continue.'
+    : 'A parent or guardian declined this Mock Ninja account. You can send a new request, or contact support.';
+  const emailResponse = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${resendApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: 'Mock Ninja <noreply@mockninja.in>',
+      to: [profile.email],
+      subject,
+      html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;"><p>Hello ${profile.full_name || 'student'},</p><p>${body}</p></div>`,
+    }),
+  });
+  return emailResponse.ok;
 }
 
 function toHex(buffer: ArrayBuffer) {
@@ -33,6 +62,27 @@ Deno.serve(async (req: Request) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const body: ConsentRequest = await req.json();
+    const serviceClientEarly = createClient(supabaseUrl, serviceRoleKey);
+
+    if (body.action === 'notify_decision' && body.token) {
+      const tokenHash = await sha256Hex(body.token);
+      const { data: tokenRow } = await serviceClientEarly
+        .from('guardian_consent_tokens')
+        .select('user_id, used_at, declined_at')
+        .eq('token_hash', tokenHash)
+        .maybeSingle();
+      if (!tokenRow || (!tokenRow.used_at && !tokenRow.declined_at)) {
+        return new Response(JSON.stringify({ error: 'Consent decision not found' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const emailed = await sendStudentDecisionEmail(serviceClientEarly, tokenRow.user_id, Boolean(tokenRow.used_at));
+      return new Response(JSON.stringify({ success: true, emailed }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
@@ -54,8 +104,22 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const body: ConsentRequest = await req.json();
-    const guardianEmail = body.guardian_email?.trim().toLowerCase();
+    const serviceClient = createClient(supabaseUrl, serviceRoleKey);
+    const { data: caller } = await serviceClient.from('profiles').select('role').eq('id', user.id).maybeSingle();
+
+    if (body.action === 'notify_student' && body.user_id && caller?.role === 'ADMIN') {
+      const emailed = await sendStudentDecisionEmail(serviceClient, body.user_id, body.approved !== false);
+      return new Response(JSON.stringify({ success: true, emailed }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const targetUserId = caller?.role === 'ADMIN' && body.user_id ? body.user_id : user.id;
+    const { data: profile } = await serviceClient
+      .from('profiles')
+      .select('full_name, birth_year, guardian_consent_at, guardian_email')
+      .eq('id', targetUserId)
+      .maybeSingle();
+    const guardianEmail = (body.guardian_email || profile?.guardian_email || '').trim().toLowerCase();
 
     if (!guardianEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) {
       return new Response(JSON.stringify({ error: 'Valid guardian email required' }), {
@@ -63,13 +127,6 @@ Deno.serve(async (req: Request) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-
-    const serviceClient = createClient(supabaseUrl, serviceRoleKey);
-    const { data: profile } = await serviceClient
-      .from('profiles')
-      .select('full_name, birth_year, guardian_consent_at')
-      .eq('id', user.id)
-      .maybeSingle();
 
     if (profile?.guardian_consent_at) {
       return new Response(JSON.stringify({ success: true, pending: false, already_approved: true }), {
@@ -84,12 +141,12 @@ Deno.serve(async (req: Request) => {
     await serviceClient
       .from('guardian_consent_tokens')
       .update({ expires_at: new Date().toISOString() })
-      .eq('user_id', user.id)
+      .eq('user_id', targetUserId)
       .is('used_at', null)
       .is('declined_at', null);
 
     const { error: tokenError } = await serviceClient.from('guardian_consent_tokens').insert({
-      user_id: user.id,
+      user_id: targetUserId,
       token_hash: tokenHash,
       guardian_email: guardianEmail,
       expires_at: expiresAt,
@@ -104,7 +161,7 @@ Deno.serve(async (req: Request) => {
     const { error: updateError } = await serviceClient
       .from('profiles')
       .update({ guardian_email: guardianEmail })
-      .eq('id', user.id);
+      .eq('id', targetUserId);
 
     if (updateError) {
       return new Response(JSON.stringify({ error: 'Failed to record the guardian request' }), {
@@ -114,13 +171,13 @@ Deno.serve(async (req: Request) => {
     }
 
     await serviceClient.from('consent_events').insert({
-      user_id: user.id,
+      user_id: targetUserId,
       type: 'GUARDIAN_REQUESTED',
       meta: { guardian_email: guardianEmail },
     });
 
     await serviceClient.from('notification_log').insert({
-      user_id: user.id,
+      user_id: targetUserId,
       type: 'GUARDIAN_CONSENT',
       title: 'Guardian consent requested',
       body: `Approval was requested from ${guardianEmail}.`,

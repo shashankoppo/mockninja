@@ -29,6 +29,17 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
     return <Navigate to={loginTo} state={{ from: next }} replace />;
   }
 
+  if (profile?.status === 'SUSPENDED' && profile.role !== 'ADMIN') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d0e15] p-6">
+        <ErrorState
+          title="This account is suspended"
+          description="You cannot use the student or admin portal while this account is suspended. Contact support if you think this is a mistake."
+        />
+      </div>
+    );
+  }
+
   if (needsOnboarding && location.pathname !== '/onboarding') {
     return <Navigate to="/onboarding" replace />;
   }

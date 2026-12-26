@@ -16,10 +16,12 @@ export interface ProfileData {
   birth_year: number | null;
   guardian_email: string | null;
   guardian_consent_at: string | null;
+  guardian_declined_at: string | null;
   consent_version: string | null;
   entry_source: string | null;
   referral_code: string | null;
   avatar_url: string | null;
+  status: string | null;
 }
 
 interface AuthContextValue {
@@ -50,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const fetchProfile = async (userId: string) => {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, consent_version, entry_source, referral_code, avatar_url')
+      .select('id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, guardian_declined_at, consent_version, entry_source, referral_code, avatar_url, status')
       .eq('id', userId)
       .maybeSingle();
 
@@ -127,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   };
 
-  const needsOnboarding = !!session?.user && !!profile && !profile.full_name && profile.birth_year === null;
+  const needsOnboarding = !!session?.user && !!profile && profile.role !== 'ADMIN' && profile.birth_year === null;
 
   return (
     <AuthContext.Provider value={{ session, user: session?.user ?? null, profile, loading, needsOnboarding, mfaPending, signOut, refreshProfile, refreshMfaStatus }}>

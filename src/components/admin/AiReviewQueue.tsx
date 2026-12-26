@@ -42,7 +42,7 @@ export function AiReviewQueue() {
         .eq('source', 'AI_GENERATED')
         .eq('review_status', 'REVIEW')
         .order('created_at', { ascending: false })
-        .limit(20);
+        .limit(80);
       if (queryError) throw queryError;
       return (data || []) as unknown as ReviewQuestion[];
     },
@@ -54,8 +54,23 @@ export function AiReviewQueue() {
     queryClient.invalidateQueries({ queryKey: ['admin-ai-ops-stats'] });
   };
 
+  const saveLicence = async (question: ReviewQuestion, licence: string) => {
+    setBusyId(question.id);
+    const { error: licenceError } = await supabase
+      .from('questions')
+      .update({ licence })
+      .eq('id', question.id);
+    setBusyId(null);
+    if (licenceError) {
+      toast.error(licenceError.message);
+      return;
+    }
+    toast.success('Licence updated');
+    refresh();
+  };
+
   const publish = async (question: ReviewQuestion) => {
-    if (question.licence === 'UNKNOWN') {
+    if (!question.licence || question.licence === 'UNKNOWN') {
       toast.error('Set a licence before publishing this question.');
       return;
     }
@@ -140,7 +155,19 @@ export function AiReviewQueue() {
                   <p className="text-xs text-navy-400">{chapterName(question.chapter)} · {question.type} · {question.difficulty}</p>
                   <div className="mt-1 text-sm text-white"><Math>{question.statement_tex}</Math></div>
                 </div>
-                <div className="flex gap-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  <select
+                    value={question.licence || 'UNKNOWN'}
+                    onChange={(e) => void saveLicence(question, e.target.value)}
+                    disabled={busyId === question.id}
+                    className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-xs text-white"
+                    aria-label="Question licence"
+                  >
+                    <option value="UNKNOWN">Unknown</option>
+                    <option value="OWNED">Owned</option>
+                    <option value="LICENSED">Licensed</option>
+                    <option value="PUBLIC_DOMAIN">Public domain</option>
+                  </select>
                   <button type="button" className="rounded-lg p-2 text-navy-300 hover:bg-white/10" onClick={() => setOpenId(open ? null : question.id)} title="Preview">
                     <Eye className="h-4 w-4" />
                   </button>

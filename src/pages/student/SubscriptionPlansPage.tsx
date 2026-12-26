@@ -12,12 +12,14 @@ import { PlanComparisonTable } from '@/components/student/subscription/PlanCompa
 import { PlanFaq } from '@/components/student/subscription/PlanFaq';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { isFreePlan } from '@/lib/plans';
+import { refreshStudentPlan } from '@/lib/plan-refresh';
 
 interface UserSubscription {
   id: string;
   plan_id: string | null;
   status: string;
   expires_at: string | null;
+  cancel_at_period_end?: boolean;
 }
 
 export function SubscriptionPlansPage() {
@@ -49,7 +51,7 @@ export function SubscriptionPlansPage() {
 
   useEffect(() => {
     if (!user) return;
-    void supabase.rpc('student_refresh_plan').then(() => {
+    void refreshStudentPlan().then(() => {
       queryClient.invalidateQueries({ queryKey: ['my-subscription', user.id] });
     });
   }, [user, queryClient]);
@@ -60,7 +62,7 @@ export function SubscriptionPlansPage() {
       if (!user) return null;
       const { data, error } = await supabase
         .from('user_subscriptions')
-        .select('id, plan_id, status, expires_at')
+        .select('id, plan_id, status, expires_at, cancel_at_period_end')
         .eq('user_id', user.id)
         .eq('status', 'ACTIVE')
         .order('created_at', { ascending: false })
@@ -150,23 +152,26 @@ export function SubscriptionPlansPage() {
           No plans are available right now. Please check back soon.
         </div>
       ) : (
-        <section aria-label="Available plans" className="grid items-stretch gap-6 md:grid-cols-3">
-          {planList.map((plan) => (
-            <PlanCard
-              key={plan.id}
-              plan={plan}
-              isCurrent={plan.id === currentPlanId}
-              isLocked={!isFreePlan(plan) && !isPaidCurrent}
-              ctaLabel={getCtaLabel(plan)}
-              isConfirming={confirmPlanId === plan.id}
-              currentPlanName={currentPlan?.name ?? null}
-              isPending={pendingPlanId === plan.id}
-              onSelect={handleSelect}
-              onConfirm={(p) => switchToFreeMutation.mutate(p)}
-              onCancelConfirm={() => setConfirmPlanId(null)}
-            />
-          ))}
-        </section>
+        <>
+          <p className="text-sm text-navy-400">Paid plan prices are shown before GST. GST 18% is added at checkout.</p>
+          <section aria-label="Available plans" className="grid items-stretch gap-6 md:grid-cols-3">
+            {planList.map((plan) => (
+              <PlanCard
+                key={plan.id}
+                plan={plan}
+                isCurrent={plan.id === currentPlanId}
+                isLocked={!isFreePlan(plan) && !isPaidCurrent}
+                ctaLabel={getCtaLabel(plan)}
+                isConfirming={confirmPlanId === plan.id}
+                currentPlanName={currentPlan?.name ?? null}
+                isPending={pendingPlanId === plan.id}
+                onSelect={handleSelect}
+                onConfirm={(p) => switchToFreeMutation.mutate(p)}
+                onCancelConfirm={() => setConfirmPlanId(null)}
+              />
+            ))}
+          </section>
+        </>
       )}
 
       {planList.length > 0 && (
@@ -190,6 +195,7 @@ export function SubscriptionPlansPage() {
                   {currentSub.expires_at
                     ? ` · Valid until ${new Date(currentSub.expires_at).toLocaleDateString()}`
                     : ' · No expiry'}
+                  {currentSub.cancel_at_period_end ? ' · Cancels at period end' : ''}
                 </p>
               </div>
             </div>

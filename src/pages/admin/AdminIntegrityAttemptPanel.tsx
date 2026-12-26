@@ -50,6 +50,9 @@ export function AdminIntegrityAttemptPanel({ attemptId, events, attemptStartedAt
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<'NOTE' | 'INVALIDATED' | 'PENALTY'>('NOTE');
+  const [outcomeNote, setOutcomeNote] = useState('');
+  const [savingOutcome, setSavingOutcome] = useState(false);
 
   const { data: notes = [], isError: notesError } = useQuery({
     queryKey: ['admin-integrity-reviews', attemptId],
@@ -82,6 +85,22 @@ export function AdminIntegrityAttemptPanel({ attemptId, events, attemptStartedAt
     setNote('');
     toast.success('Review note saved');
     queryClient.invalidateQueries({ queryKey: ['admin-integrity-reviews', attemptId] });
+  };
+
+  const handleSetOutcome = async () => {
+    setSavingOutcome(true);
+    setError(null);
+    const { error: rpcError } = await supabase.rpc('admin_set_integrity_outcome', {
+      p_attempt_id: attemptId,
+      p_outcome: outcome,
+      p_note: outcomeNote || null,
+    });
+    setSavingOutcome(false);
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    toast.success(outcome === 'INVALIDATED' ? 'Attempt invalidated and score set to 0' : 'Integrity outcome saved');
   };
 
   return (
@@ -136,6 +155,32 @@ export function AdminIntegrityAttemptPanel({ attemptId, events, attemptStartedAt
             {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             <div className="flex justify-end">
               <Button onClick={handleAddNote} disabled={saving}>{saving ? 'Saving...' : 'Add note'}</Button>
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-lg border border-navy-200 p-4">
+            <h2 className="text-sm font-semibold text-navy-800">Outcome</h2>
+            <p className="text-xs text-navy-500">Record a note, a penalty note, or invalidate the attempt. Invalidating zeros a submitted score.</p>
+            <label className="block space-y-1.5 text-sm font-medium text-navy-700">
+              Outcome
+              <select value={outcome} onChange={(e) => setOutcome(e.target.value as 'NOTE' | 'INVALIDATED' | 'PENALTY')} className={INPUT_CLASS}>
+                <option value="NOTE">Note only</option>
+                <option value="PENALTY">Penalty noted</option>
+                <option value="INVALIDATED">Invalidate attempt</option>
+              </select>
+            </label>
+            <label className="block space-y-1.5 text-sm font-medium text-navy-700">
+              Outcome note
+              <textarea
+                value={outcomeNote}
+                maxLength={1000}
+                rows={2}
+                onChange={(e) => setOutcomeNote(e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </label>
+            <div className="flex justify-end">
+              <Button onClick={() => void handleSetOutcome()} disabled={savingOutcome}>{savingOutcome ? 'Saving...' : 'Save outcome'}</Button>
             </div>
           </div>
 

@@ -37,6 +37,11 @@ export function AdminTestSeriesPage() {
   const [category, setCategory] = useState('full syllabus');
   const [saving, setSaving] = useState(false);
   const [managingSeries, setManagingSeries] = useState<SeriesRow | null>(null);
+  const [editingSeries, setEditingSeries] = useState<SeriesRow | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editCategory, setEditCategory] = useState('full syllabus');
+  const [editSort, setEditSort] = useState(0);
 
   const { data: seriesList = [], isLoading, isError, error, refetch } = useQuery<SeriesRow[]>({
     queryKey: ['admin-test-series'],
@@ -88,6 +93,56 @@ export function AdminTestSeriesPage() {
     queryClient.invalidateQueries({ queryKey: ['admin-test-series'] });
     queryClient.invalidateQueries({ queryKey: ['test-series-list'] });
     if (data) setManagingSeries({ id: data.id, title: title.trim(), description: description.trim() || null, category, status: 'DRAFT', sort_order: seriesList.length });
+  };
+
+  const openEdit = (s: SeriesRow) => {
+    setEditingSeries(s);
+    setEditTitle(s.title);
+    setEditDescription(s.description || '');
+    setEditCategory(s.category);
+    setEditSort(s.sort_order);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingSeries) return;
+    if (!editTitle.trim()) {
+      toast.error('Title is required');
+      return;
+    }
+    setSaving(true);
+    const { error } = await supabase
+      .from('test_series')
+      .update({
+        title: editTitle.trim(),
+        description: editDescription.trim() || null,
+        category: editCategory,
+        sort_order: Number.isFinite(editSort) ? editSort : editingSeries.sort_order,
+      })
+      .eq('id', editingSeries.id);
+    setSaving(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success('Series updated');
+    setEditingSeries(null);
+    queryClient.invalidateQueries({ queryKey: ['admin-test-series'] });
+    queryClient.invalidateQueries({ queryKey: ['test-series-list'] });
+  };
+
+  const handleMoveSeries = async (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= seriesList.length) return;
+    const current = seriesList[index];
+    const swap = seriesList[target];
+    const { error: firstError } = await supabase.from('test_series').update({ sort_order: swap.sort_order }).eq('id', current.id);
+    const { error: secondError } = await supabase.from('test_series').update({ sort_order: current.sort_order }).eq('id', swap.id);
+    if (firstError || secondError) {
+      toast.error(firstError?.message || secondError?.message || 'Could not reorder series');
+      return;
+    }
+    queryClient.invalidateQueries({ queryKey: ['admin-test-series'] });
+    queryClient.invalidateQueries({ queryKey: ['test-series-list'] });
   };
 
   const handleToggleStatus = async (s: SeriesRow) => {
@@ -160,6 +215,39 @@ export function AdminTestSeriesPage() {
           </Card>
         )}
 
+        {editingSeries && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Edit series</CardTitle>
+              <CardDescription>Update the public title, description, category, and display order.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <label className="block space-y-1.5 text-sm font-medium text-navy-300">
+                Title
+                <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className={INPUT_CLASS} />
+              </label>
+              <label className="block space-y-1.5 text-sm font-medium text-navy-300">
+                Description
+                <textarea value={editDescription} onChange={(e) => setEditDescription(e.target.value)} rows={2} className={INPUT_CLASS} />
+              </label>
+              <label className="block space-y-1.5 text-sm font-medium text-navy-300">
+                Category
+                <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className={INPUT_CLASS}>
+                  {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+              <label className="block space-y-1.5 text-sm font-medium text-navy-300">
+                Sort order
+                <input type="number" value={editSort} onChange={(e) => setEditSort(Number(e.target.value))} className={INPUT_CLASS} />
+              </label>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => setEditingSeries(null)}>Cancel</Button>
+                <Button variant="primary" size="sm" onClick={() => void handleSaveEdit()} disabled={saving}>{saving ? 'Saving...' : 'Save series'}</Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {isError ? (
           <ErrorState title="Could not load test series" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
         ) : isLoading ? (
@@ -174,11 +262,18 @@ export function AdminTestSeriesPage() {
           </Card>
         ) : (
           <div className="space-y-3">
-            {seriesList.map((s) => (
+            {seriesList.map((s, index) => (
               <Card key={s.id} className="border-white/10 bg-[#11121c]">
                 <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="flex items-center gap-3">
-                    <GripVertical className="h-5 w-5 text-navy-600" />
+                    <div className="flex flex-col gap-1">
+                      <button type="button" onClick={() => void handleMoveSeries(index, -1)} disabled={index === 0} className="rounded p-1 text-navy-400 hover:bg-white/10 disabled:opacity-30" aria-label="Move series up">
+                        <ChevronUp className="h-4 w-4" />
+                      </button>
+                      <button type="button" onClick={() => void handleMoveSeries(index, 1)} disabled={index === seriesList.length - 1} className="rounded p-1 text-navy-400 hover:bg-white/10 disabled:opacity-30" aria-label="Move series down">
+                        <ChevronDown className="h-4 w-4" />
+                      </button>
+                    </div>
                     <div>
                       <p className="font-semibold text-white">{s.title}</p>
                       {s.description && <p className="text-xs text-navy-400 line-clamp-1">{s.description}</p>}
@@ -189,6 +284,7 @@ export function AdminTestSeriesPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => openEdit(s)}>Edit</Button>
                     <Button variant="outline" size="sm" onClick={() => setManagingSeries(s)}>
                       <FileText className="h-4 w-4" /> Manage mocks
                     </Button>

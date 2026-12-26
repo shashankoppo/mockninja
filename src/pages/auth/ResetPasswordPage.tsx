@@ -19,11 +19,15 @@ export function ResetPasswordPage() {
   const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
-    supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) setSessionReady(true);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' || session) {
         setSessionReady(true);
       }
     });
+    return () => listener.subscription.unsubscribe();
   }, []);
 
   const handleSubmit = async (e: FormEvent) => {

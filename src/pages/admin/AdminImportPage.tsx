@@ -14,6 +14,7 @@ import { QUESTION_CSV_TEMPLATE } from '@/lib/question-csv';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { ErrorState } from '@/components/common/ErrorState';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 
 type Step = 'upload' | 'validate' | 'review' | 'done';
 type ContentType = 'csv' | 'json';
@@ -51,6 +52,7 @@ export function AdminImportPage() {
   const [validationResult, setValidationResult] = useState<ImportResult | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [rollbackId, setRollbackId] = useState<string | null>(null);
 
   const { data: batches, isError: batchesError, error: batchesLoadError, refetch: refetchBatches } = useImportBatches();
 
@@ -77,6 +79,19 @@ export function AdminImportPage() {
       return;
     }
     setStep('validate');
+  };
+
+  const handleRollback = async (batchId: string) => {
+    const { error: rbError } = await supabase.rpc('rollback_import_batch', { p_batch_id: batchId });
+    setRollbackId(null);
+    if (rbError) {
+      toast.error(rbError.message);
+      return;
+    }
+    toast.success('Import batch rolled back');
+    queryClient.invalidateQueries({ queryKey: ['import-batches'] });
+    queryClient.invalidateQueries({ queryKey: ['questions-paged'] });
+    queryClient.invalidateQueries({ queryKey: ['question-counts'] });
   };
 
   const handleValidate = async () => {
@@ -337,9 +352,14 @@ export function AdminImportPage() {
                             {b.rows_ok} ok / {b.rows_failed} failed / {b.rows_total} total
                           </span>
                         </div>
-                        <span className="text-xs text-navy-500">
-                          {new Date(b.created_at).toLocaleString()}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-navy-500">
+                            {new Date(b.created_at).toLocaleString()}
+                          </span>
+                          {b.status !== 'ROLLED_BACK' && (
+                            <Button variant="ghost" size="sm" onClick={() => setRollbackId(b.id)}>Rollback</Button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -535,10 +555,24 @@ export function AdminImportPage() {
               <Button variant="outline" onClick={reset}>
                 Import another file
               </Button>
+              {importResult.batch_id && (
+                <Button variant="outline" onClick={() => setRollbackId(importResult.batch_id || null)}>
+                  Roll back this import
+                </Button>
+              )}
             </div>
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={!!rollbackId}
+        onClose={() => setRollbackId(null)}
+        onConfirm={() => { const batchId = rollbackId; if (batchId) void handleRollback(batchId); }}
+        title="Roll back this import?"
+        message="Questions created by this batch will be removed. This cannot be undone."
+        confirmLabel="Roll back"
+        destructive
+      />
     </AdminLayout>
   );
 }

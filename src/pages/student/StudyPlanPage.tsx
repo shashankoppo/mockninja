@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -14,6 +14,9 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
+import { fetchHasEliteAccess } from '@/lib/plan-access';
+import { refreshStudentPlan } from '@/lib/plan-refresh';
+import { Skeleton as PlanSkeleton } from '@/components/ui/skeleton';
 
 function currentWeekKey() {
   const ist = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -31,6 +34,18 @@ export function StudyPlanPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const { data: hasElite, isLoading: eliteLoading } = useQuery({
+    queryKey: ['elite-access', user?.id],
+    queryFn: () => fetchHasEliteAccess(user!.id),
+    enabled: !!user,
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    void refreshStudentPlan().then(() => {
+      void queryClient.invalidateQueries({ queryKey: ['elite-access', user.id] });
+    });
+  }, [user, queryClient]);
 
   const weekKey = currentWeekKey();
 
@@ -229,6 +244,26 @@ export function StudyPlanPage() {
   const streak = (streakData as { streak: number })?.streak ?? 0;
 
   const selectedDayPlan = weekPlan.find((d) => d.day === selectedDay);
+
+  if (eliteLoading) {
+    return (
+      <StudentLayout>
+        <PlanSkeleton className="h-32 w-full" />
+      </StudentLayout>
+    );
+  }
+
+  if (!hasElite) {
+    return (
+      <StudentLayout>
+        <div className="mx-auto max-w-lg space-y-3 py-16 text-center">
+          <h1 className="text-2xl font-bold text-white">Personalised study plan is an Elite feature</h1>
+          <p className="text-sm text-navy-300">Upgrade to Elite to open the weekly plan. Daily practice and mocks stay available on your current plan.</p>
+          <Link to="/subscription"><Button>View plans</Button></Link>
+        </div>
+      </StudentLayout>
+    );
+  }
 
   if (isLoading) {
     return (

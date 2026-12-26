@@ -449,7 +449,9 @@ export function SettingsPage() {
                 <p className="mt-1 text-sm text-navy-400">
                   {profile.guardian_consent_at
                     ? `Approved${profile.guardian_email ? ` for ${profile.guardian_email}` : ''}.`
-                    : `Pending${profile.guardian_email ? ` for ${profile.guardian_email}` : ''}.`}
+                    : profile.guardian_declined_at
+                      ? `Declined${profile.guardian_email ? ` for ${profile.guardian_email}` : ''}. You can send a new request.`
+                      : `Pending${profile.guardian_email ? ` for ${profile.guardian_email}` : ''}.`}
                 </p>
                 {!profile.guardian_consent_at && (
                   <Button
@@ -649,7 +651,7 @@ export function SettingsPage() {
               <Bell className="h-5 w-5 text-navy-400" />
               Notification Preferences
             </CardTitle>
-            <CardDescription>Choose what updates you want to receive</CardDescription>
+            <CardDescription>These reminder types are not sent yet. Billing, guardian, and support emails still go out when configured.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {prefsLoading ? (
@@ -670,7 +672,7 @@ export function SettingsPage() {
                     </div>
                     <button
                       onClick={() => saveNotif(pref.key, !enabled)}
-                      disabled={isSaving}
+                      disabled
                       className={cn(
                         'relative h-6 w-11 rounded-full transition-colors',
                         enabled ? 'bg-emerald-500' : 'bg-white/10',
@@ -696,8 +698,8 @@ export function SettingsPage() {
                 </div>
               </div>
               <button
-                onClick={() => savePrefs('email_nudges', !prefs?.email_nudges)}
-                disabled={savingPrefs}
+                type="button"
+                disabled
                 className={cn(
                   'relative h-6 w-11 rounded-full transition-colors',
                   prefs?.email_nudges ? 'bg-emerald-500' : 'bg-white/10',
@@ -866,9 +868,16 @@ export function SettingsPage() {
                   {deletionRequest ? (
                     <>
                       <p className="mt-1 text-xs text-navy-300">
-                        Deletion is scheduled for {new Date(deletionRequest.scheduled_for).toLocaleDateString('en-IN')}. You can cancel during the grace period.
+                        Deletion is scheduled for {new Date(deletionRequest.scheduled_for).toLocaleDateString('en-IN')}. You can cancel during the grace period, or finish deletion after that date.
                       </p>
-                      <Button variant="outline" size="sm" className="mt-3" onClick={cancelAccountDeletion}>Cancel deletion</Button>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" onClick={cancelAccountDeletion}>Cancel deletion</Button>
+                        {new Date(deletionRequest.scheduled_for).getTime() <= Date.now() && (
+                          <Button variant="destructive" size="sm" onClick={() => void requestAccountDeletion()} disabled={deletingAccount}>
+                            {deletingAccount ? 'Deleting…' : 'Complete deletion now'}
+                          </Button>
+                        )}
+                      </div>
                     </>
                   ) : (
                     <>

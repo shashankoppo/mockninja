@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { supabase } from '@/lib/supabase';
 import { homePathForRole, useAuth } from '@/lib/auth';
 import { useEmailOtpEnabled } from '@/lib/site-settings';
+import { refreshStudentPlan } from '@/lib/plan-refresh';
 
 async function startTotpChallenge(): Promise<{ factorId: string; challengeId: string } | { error: string }> {
   const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
@@ -102,6 +103,7 @@ export function LoginPage() {
       return;
     }
     await refreshProfile();
+    void refreshStudentPlan();
     const { data: row } = await supabase.from('profiles').select('role').eq('id', (await supabase.auth.getUser()).data.user?.id ?? '').maybeSingle();
     const role = row?.role ?? profile?.role;
     const dest = !from || from === '/' || from === '/dashboard' || (from.startsWith('/admin') && role !== 'ADMIN') ? homePathForRole(role) : from;

@@ -51,7 +51,7 @@ export function AdminDashboardPage() {
         supabase.from('mock_tests').select('*', { count: 'exact', head: true }).eq('status', 'PUBLISHED'),
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'STUDENT'),
         supabase.from('attempts').select('*', { count: 'exact', head: true }),
-        supabase.from('support_inquiries').select('*', { count: 'exact', head: true }).eq('status', 'OPEN'),
+        supabase.from('support_inquiries').select('*', { count: 'exact', head: true }).in('status', ['OPEN', 'IN_PROGRESS']),
         supabase.from('attempts').select('*', { count: 'exact', head: true }).eq('status', 'SUBMITTED').gte('submitted_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
         supabase.from('chapters').select('*', { count: 'exact', head: true }),
       ]);
@@ -99,8 +99,7 @@ export function AdminDashboardPage() {
     setSavingMaintenance(true);
     const { error } = await supabase
       .from('platform_settings')
-      .update({ value: { enabled: !maintenanceMode }, updated_at: new Date().toISOString() })
-      .eq('key', 'maintenance_mode');
+      .upsert({ key: 'maintenance_mode', value: { enabled: !maintenanceMode }, updated_at: new Date().toISOString() });
     setSavingMaintenance(false);
     if (error) {
       toast.error(error.message);
@@ -148,17 +147,26 @@ export function AdminDashboardPage() {
   const { data: workQueue, isError: workQueueFailed, refetch: refetchWorkQueue } = useQuery({
     queryKey: ['admin-work-queue'],
     queryFn: async () => {
-      const [review, drafts, reports, rejected] = await Promise.all([
+      const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const [review, drafts, reports, rejected, refunds, deletions, recon, integrity] = await Promise.all([
         supabase.from('questions').select('*', { count: 'exact', head: true }).eq('review_status', 'REVIEW'),
         supabase.from('mock_tests').select('*', { count: 'exact', head: true }).eq('status', 'DRAFT').eq('visibility', 'PUBLIC'),
         supabase.from('question_reports').select('*', { count: 'exact', head: true }).eq('status', 'OPEN'),
         supabase.from('questions').select('*', { count: 'exact', head: true }).eq('review_status', 'REJECTED'),
+        supabase.from('refund_requests').select('*', { count: 'exact', head: true }).eq('status', 'OPEN'),
+        supabase.from('deletion_requests').select('*', { count: 'exact', head: true }).in('status', ['REQUESTED', 'SCHEDULED']),
+        supabase.from('transactions').select('*', { count: 'exact', head: true }).or(`status.eq.AMOUNT_MISMATCH,and(status.eq.PENDING,created_at.lt.${staleBefore})`),
+        supabase.from('integrity_events').select('attempt_id', { count: 'exact', head: true }),
       ]);
       return {
         review: requireCount(review, 'review questions'),
         drafts: requireCount(drafts, 'draft tests'),
         reports: requireCount(reports, 'open question reports'),
         rejected: requireCount(rejected, 'rejected questions'),
+        refunds: requireCount(refunds, 'refund requests'),
+        deletions: requireCount(deletions, 'deletion requests'),
+        recon: requireCount(recon, 'reconciliation rows'),
+        integrity: requireCount(integrity, 'integrity events'),
       };
     },
   });
@@ -180,6 +188,10 @@ export function AdminDashboardPage() {
     { label: 'Open support tickets', count: stats?.openInquiries ?? 0, to: '/admin/support' },
     { label: 'Open question reports', count: workQueue?.reports ?? 0, to: '/admin/question-reports' },
     { label: 'Rejected questions', count: workQueue?.rejected ?? 0, to: '/admin/questions?status=REJECTED' },
+    { label: 'Open refund requests', count: workQueue?.refunds ?? 0, to: '/admin/transactions' },
+    { label: 'Deletion requests', count: workQueue?.deletions ?? 0, to: '/admin/users/deletions' },
+    { label: 'Payment reconciliation', count: workQueue?.recon ?? 0, to: '/admin/reconciliation' },
+    { label: 'Integrity events', count: workQueue?.integrity ?? 0, to: '/admin/integrity' },
   ];
 
   return (

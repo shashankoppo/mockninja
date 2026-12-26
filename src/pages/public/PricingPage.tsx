@@ -29,7 +29,7 @@ interface SubPlan {
 const FALLBACK_PLANS: SubPlan[] = [
   { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['Daily practice set', '5 question-bank DPPs each month', 'Chapter practice within the monthly DPP allowance', 'Free mock tests', '2 AI DPPs each month'], is_active: true, sort_order: 0, mock_quota: null, ai_dpp_monthly_quota: 2, bank_dpp_monthly_quota: 5 },
   { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['Everything in Free', '30 question-bank DPPs each month', 'Premium mock tests', 'Full performance analytics', 'Rank predictor and revision vault', 'Previous-year paper downloads', '15 AI DPPs each month'], is_active: true, sort_order: 1, mock_quota: null, ai_dpp_monthly_quota: 15, bank_dpp_monthly_quota: 30 },
-  { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', 'Unlimited question-bank DPPs', '40 AI DPPs each month', 'Personalised study plan', 'Priority support', 'Early access to new features'], is_active: true, sort_order: 2, mock_quota: null, ai_dpp_monthly_quota: 40, bank_dpp_monthly_quota: null },
+  { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', 'Unlimited question-bank DPPs', '40 AI DPPs each month', 'Personalised study plan', 'Priority support'], is_active: true, sort_order: 2, mock_quota: null, ai_dpp_monthly_quota: 40, bank_dpp_monthly_quota: null },
 ];
 
 function periodLabel(billing: string): string {
@@ -87,6 +87,7 @@ export function PricingPage() {
                       <>
                         <span className="text-4xl font-bold text-navy-900">₹{plan.price_inr}</span>
                         <span className="ml-2 text-sm text-navy-500">{periodLabel(plan.billing_period)}</span>
+                        <p className="mt-1 text-xs text-navy-500">GST 18% is added at checkout.</p>
                       </>
                     )}
                   </div>

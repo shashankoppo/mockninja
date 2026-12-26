@@ -12,6 +12,7 @@ import { useEmailOtpEnabled } from '@/lib/site-settings';
 interface VerifyEmailLocationState {
   email?: string;
   password?: string;
+  next?: string;
 }
 
 export function VerifyEmailPage() {
@@ -36,14 +37,14 @@ export function VerifyEmailPage() {
   useEffect(() => {
     // If admin has disabled OTP, skip this page entirely.
     if (emailOtpEnabled === false) {
-      navigate('/onboarding', { replace: true });
+      navigate(session ? '/onboarding' : '/login', { replace: true });
       return;
     }
     // If we have no email at all, the user arrived here directly — send them to signup.
     if (!email) {
       navigate('/signup', { replace: true });
     }
-  }, [email, emailOtpEnabled, navigate]);
+  }, [email, emailOtpEnabled, navigate, session]);
 
   if (!email) return null;
 
@@ -61,7 +62,7 @@ export function VerifyEmailPage() {
     const { error: verifyError } = await supabase.auth.verifyOtp({
       email,
       token: trimmed,
-      type: 'email',
+      type: 'signup',
     });
 
     if (verifyError) {
@@ -89,7 +90,9 @@ export function VerifyEmailPage() {
 
     setVerified(true);
     toast.success('Email verified successfully!');
-    setTimeout(() => navigate('/onboarding', { replace: true }), 1500);
+    const next = navState.next && navState.next.startsWith('/') && !navState.next.startsWith('//') ? navState.next : '';
+    const dest = next ? `/onboarding?next=${encodeURIComponent(next)}` : '/onboarding';
+    setTimeout(() => navigate(dest, { replace: true }), 1500);
   };
 
   const handleResend = async () => {

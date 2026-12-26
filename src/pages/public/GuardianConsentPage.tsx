@@ -42,6 +42,7 @@ export function GuardianConsentPage() {
       setActionError(approveError.message);
       return;
     }
+    void supabase.functions.invoke('guardian-consent', { body: { action: 'notify_decision', token } });
     setDone('APPROVED');
     void refetch();
   };
@@ -55,6 +56,7 @@ export function GuardianConsentPage() {
       setActionError(declineError.message);
       return;
     }
+    void supabase.functions.invoke('guardian-consent', { body: { action: 'notify_decision', token } });
     setDone('DECLINED');
     void refetch();
   };

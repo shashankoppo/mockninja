@@ -9,7 +9,7 @@ import { Math as MathTex } from '@/components/Math';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { examGet, examSave, examSubmit, type ExamData } from '@/lib/exam-api';
+import { examBegin, examGet, examSave, examSubmit, type ExamData } from '@/lib/exam-api';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { NumericalKeypad } from '@/components/exam/NumericalKeypad';
@@ -127,6 +127,11 @@ export function ExamPage() {
       const result = await examGet(attemptId);
       if (!mounted) return;
       if ('error' in result) {
+        if (result.expired && attemptId) {
+          await examSubmit(attemptId, []);
+          navigate(`/results/${attemptId}`, { replace: true });
+          return;
+        }
         setError(result.error);
         setLoading(false);
         return;
@@ -152,17 +157,20 @@ export function ExamPage() {
       if (hasSavedPosition) {
         setCurrentIdx(savedIdx);
       }
-      const startedAt = new Date(result.attempt.started_at).getTime();
-      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+      const clockStart = result.attempt.clock_started_at ? new Date(result.attempt.clock_started_at).getTime() : null;
       if (result.attempt.is_untimed) {
         setTimeLeft(-1);
-      } else {
+      } else if (clockStart) {
         const durationMin = result.attempt.duration_min ?? result.mock_test.duration_min;
         const total = durationMin * 60;
+        const elapsed = Math.floor((Date.now() - clockStart) / 1000);
         setTimeLeft(Math.max(0, total - elapsed));
+      } else {
+        const durationMin = result.attempt.duration_min ?? result.mock_test.duration_min;
+        setTimeLeft(durationMin * 60);
       }
       const savedResponseCount = Object.keys(result.responses || {}).length;
-      const isResume = result.attempt.status === 'IN_PROGRESS' && (savedResponseCount > 0 || hasSavedPosition);
+      const isResume = result.attempt.status === 'IN_PROGRESS' && (!!result.attempt.clock_started_at || savedResponseCount > 0 || hasSavedPosition);
       if (isResume) {
         setPreStart(false);
         const now = new Date();
@@ -587,12 +595,26 @@ export function ExamPage() {
         examData={data}
         candidateName={profile?.full_name || profile?.email || 'Student'}
         onStart={() => {
-          const startedAt = new Date();
-          setPreStart(false);
-          questionStartRef.current = startedAt.getTime();
-          setQuestionStartedAt(startedAt);
-          setQuestionElapsed(0);
-          if (isExamMode) requestFullscreen();
+          void (async () => {
+            if (attemptId) {
+              const begun = await examBegin(attemptId);
+              if ('error' in begun) {
+                setError(begun.error);
+                return;
+              }
+              if (!data?.attempt.is_untimed) {
+                const durationMin = data?.attempt.duration_min ?? data?.mock_test.duration_min ?? 0;
+                const elapsed = Math.floor((Date.now() - new Date(begun.clock_started_at).getTime()) / 1000);
+                setTimeLeft(Math.max(0, durationMin * 60 - elapsed));
+              }
+            }
+            const startedAt = new Date();
+            setPreStart(false);
+            questionStartRef.current = startedAt.getTime();
+            setQuestionStartedAt(startedAt);
+            setQuestionElapsed(0);
+            if (isExamMode) requestFullscreen();
+          })();
         }}
       />
     );

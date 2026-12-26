@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -22,6 +23,7 @@ import { ScoreTrendChart, type ScorePoint } from '@/components/student/ScoreTren
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
+import { refreshStudentPlan } from '@/lib/plan-refresh';
 
 interface SubjectMastery {
   subject_id: number;
@@ -58,6 +60,9 @@ export function DashboardPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
+  useEffect(() => {
+    if (user) void refreshStudentPlan();
+  }, [user]);
 
   const { data: attempts, isLoading, isError: attemptsError, error: attemptsLoadError, refetch: refetchAttempts } = useQuery({
     queryKey: ['dashboard-attempts', user?.id],

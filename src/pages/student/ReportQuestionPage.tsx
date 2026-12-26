@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileWarning, Send } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,6 +38,7 @@ export function ReportQuestionPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const context = (location.state as ReportLocationState | null) || {};
   const attemptId = searchParams.get('attemptId');
@@ -97,6 +98,21 @@ export function ReportQuestionPage() {
 
   const selectedLabel = useMemo(() => pickable.find((row) => row.questionId === questionId)?.label, [pickable, questionId]);
 
+  const { data: myReports = [] } = useQuery({
+    queryKey: ['my-question-reports', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('question_reports')
+        .select('id, reason, details, status, admin_note, created_at, question_id')
+        .eq('user_id', user!.id)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
   const backToExam = () => {
     if (attemptId) navigate(`/exam/${attemptId}`);
     else navigate(-1);
@@ -127,6 +143,7 @@ export function ReportQuestionPage() {
     }
     setSubmitted(true);
     toast.success('Thanks. Your report has been sent to the review team.');
+    void queryClient.invalidateQueries({ queryKey: ['my-question-reports', user?.id] });
   };
 
   return (
@@ -221,6 +238,27 @@ export function ReportQuestionPage() {
                   <Send className="h-4 w-4" /> {saving ? 'Sending…' : 'Send report'}
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+        )}
+        {myReports.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg text-white">Your reports</CardTitle>
+              <CardDescription>Status and review notes from the team appear here after a report is checked.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {myReports.map((report) => (
+                <div key={report.id} className="rounded-lg border border-white/10 bg-white/5 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-navy-200">{report.reason.replace('_', ' ')}</p>
+                    <p className="text-xs text-navy-400">{report.status.replace('_', ' ')}</p>
+                  </div>
+                  <p className="mt-1 text-sm text-navy-100">{report.details}</p>
+                  {report.admin_note && <p className="mt-2 text-sm text-emerald-200">Review note: {report.admin_note}</p>}
+                  <p className="mt-1 text-[11px] text-navy-500">{new Date(report.created_at).toLocaleString()}</p>
+                </div>
+              ))}
             </CardContent>
           </Card>
         )}

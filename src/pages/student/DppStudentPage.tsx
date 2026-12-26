@@ -283,6 +283,9 @@ export function DppStudentPage() {
                     ))}
                   </div>
                 )}
+                {hasToday && (
+                  <p className="mt-3 text-xs text-navy-400">Today's set is locked. Difficulty can be chosen again tomorrow.</p>
+                )}
                 {hasToday && todayMockData && (
                   <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-navy-400">
                     <span className="flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 font-medium">

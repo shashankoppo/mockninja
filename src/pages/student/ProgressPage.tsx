@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, TrendingUp, TrendingDown, Minus, Target, BookOpen } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,6 +12,9 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
+import { fetchHasPaidAccess } from '@/lib/revision';
+import { refreshStudentPlan } from '@/lib/plan-refresh';
+import { Link } from 'react-router-dom';
 
 interface MasteryRow {
   chapter_id: number;
@@ -39,6 +43,19 @@ const SUBJECT_COLORS: Record<string, string> = {
 export function ProgressPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: hasPaidAccess, isLoading: paidLoading } = useQuery({
+    queryKey: ['paid-access', user?.id],
+    queryFn: () => fetchHasPaidAccess(user!.id),
+    enabled: !!user,
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    void refreshStudentPlan().then(() => {
+      void queryClient.invalidateQueries({ queryKey: ['paid-access', user.id] });
+    });
+  }, [user, queryClient]);
 
   const { data: mastery, isLoading: masteryLoading, isError: masteryError, error: masteryLoadError, refetch: refetchMastery } = useQuery({
     queryKey: ['mastery', user?.id],
@@ -135,6 +152,26 @@ export function ProgressPage() {
   const ringR = 32;
   const ringCirc = 2 * Math.PI * ringR;
   const ringOffset = ringCirc - (avgMastery / 100) * ringCirc;
+
+  if (paidLoading) {
+    return (
+      <StudentLayout>
+        <Skeleton className="h-32 w-full" />
+      </StudentLayout>
+    );
+  }
+
+  if (!hasPaidAccess) {
+    return (
+      <StudentLayout>
+        <div className="mx-auto max-w-lg space-y-3 py-16 text-center">
+          <h1 className="text-2xl font-bold text-white">Full progress is a paid feature</h1>
+          <p className="text-sm text-navy-300">Upgrade to see mastery, trends, and chapter progress. Free practice results stay available after each test.</p>
+          <Link to="/subscription"><Button>View plans</Button></Link>
+        </div>
+      </StudentLayout>
+    );
+  }
 
   if (masteryLoading) {
     return (

@@ -6,6 +6,7 @@ import {
   RotateCcw, LifeBuoy, Receipt, RefreshCw,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ interface Transaction {
   amount_inr: number;
   original_amount_inr: number;
   discount_inr: number;
+  referral_discount_inr?: number;
   status: string;
   payment_method: string;
   failure_reason: string | null;
@@ -80,7 +82,7 @@ export function PaymentSuccessPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('transactions')
-        .select('id, invoice_number, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, plan_id, created_at')
+        .select('id, invoice_number, amount_inr, original_amount_inr, discount_inr, referral_discount_inr, status, payment_method, failure_reason, plan_id, created_at')
         .eq('id', txnId)
         .maybeSingle();
       if (error) throw error;
@@ -97,7 +99,16 @@ export function PaymentSuccessPage() {
     if (txn?.status === 'PENDING') {
       setPollCount((c) => c + 1);
     }
-  }, [txn?.status]);
+    if (txn?.status === 'SUCCESS') {
+      void refreshStudentPlan().then(() => {
+        void queryClient.invalidateQueries({ queryKey: ['paid-access'] });
+        void queryClient.invalidateQueries({ queryKey: ['my-subscription'] });
+        void queryClient.invalidateQueries({ queryKey: ['account-subscription'] });
+        void queryClient.invalidateQueries({ queryKey: ['ai-dpp-quota'] });
+        void queryClient.invalidateQueries({ queryKey: ['elite-access'] });
+      });
+    }
+  }, [txn?.status, queryClient]);
 
   const { data: plan } = useQuery({
     queryKey: ['txn-plan', txn?.plan_id],
@@ -120,20 +131,39 @@ export function PaymentSuccessPage() {
 
   const downloadInvoice = () => {
     if (!txn) return;
-    const invoiceText = `MOCK NINJA — INVOICE
-========================
-Invoice No: ${txn.invoice_number}
-Date: ${new Date(txn.created_at).toLocaleString()}
+    const gstAmount = Math.round(txn.amount_inr - (txn.amount_inr / 1.18));
+    const baseAmount = txn.amount_inr - gstAmount;
+    const invoiceText = `MOCK NINJA
+Secured by ELSxGlobal · Technical partner of Mock Ninja.
+==========================================
 
-Plan: ${plan?.name || 'Subscription'}
-Original Amount: ₹${txn.original_amount_inr}
-Discount: -₹${txn.discount_inr}
-Total Paid: ₹${txn.amount_inr}
-Payment Method: ${txn.payment_method}
-Status: ${txn.status}
+INVOICE
 
-Thank you for your purchase!
-Secured by ELSxGlobal · Technical partner of Mock Ninja.`;
+Invoice No:  ${txn.invoice_number}
+Date:        ${new Date(txn.created_at).toLocaleDateString('en-IN')}
+Time:        ${new Date(txn.created_at).toLocaleTimeString('en-IN')}
+Status:      ${txn.status}
+
+------------------------------------------
+ITEM:
+  ${plan?.name || 'Subscription'}
+  Plan Price:                    Rs. ${txn.original_amount_inr}
+
+${txn.discount_inr > 0 ? `Promo Discount:                 -Rs. ${txn.discount_inr}
+` : ''}${(txn.referral_discount_inr ?? 0) > 0 ? `Referral Discount:              -Rs. ${txn.referral_discount_inr}
+` : ''}SUBTOTAL:                       Rs. ${baseAmount}
+GST (18%):                       Rs. ${gstAmount}
+------------------------------------------
+TOTAL PAID:                      Rs. ${txn.amount_inr}
+==========================================
+
+Payment Method: ${txn.payment_method || 'N/A'}
+
+This is a computer-generated invoice and does not
+require a physical signature.
+
+Mock Ninja · Secured by ELSxGlobal
+Technical partner of Mock Ninja.`;
     const blob = new Blob([invoiceText], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

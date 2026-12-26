@@ -41,6 +41,12 @@ Deno.serve(async (req: Request) => {
     const mode = body.mode === 'unanswered' ? 'unanswered' : 'wrong';
 
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
+    const { data: gateMessage } = await serviceClient.rpc('student_product_gate', { p_user: user.id });
+    if (typeof gateMessage === 'string' && gateMessage) {
+      return new Response(JSON.stringify({ error: gateMessage }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     let scopedAttempt: AttemptRow | null = null;
     if (attemptId) {

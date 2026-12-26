@@ -203,9 +203,12 @@ export function CustomPracticeHistoryPage() {
                       {status === 'IN_PROGRESS' && attempt ? (
                         <Button size="sm" onClick={() => navigate(`/exam/${attempt.id}`)}>Resume</Button>
                       ) : status === 'SUBMITTED' && attempt ? (
-                        <Button size="sm" variant="secondary" onClick={() => navigate(`/results/${attempt.id}`)}>
-                          View result
-                        </Button>
+                        <>
+                          <Button size="sm" variant="secondary" onClick={() => navigate(`/results/${attempt.id}`)}>
+                            View result
+                          </Button>
+                          <Button size="sm" onClick={() => navigate(`/mocks/${s.mock_test_id}`)}>Retake</Button>
+                        </>
                       ) : (
                         <Button size="sm" onClick={() => navigate(`/mocks/${s.mock_test_id}`)}>Start test</Button>
                       )}

@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileUp, Loader2, Search, Trash2, Upload } from 'lucide-react';
+import { FileUp, Loader2, Search, Trash2, Upload, Eye } from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/common/ErrorState';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import { parsePyqFileName } from '@/lib/pyq-filename';
@@ -14,6 +15,7 @@ import {
   PYQ_EXAMS,
   examLabel,
   formatFileSize,
+  requestPyqAccess,
   safeStorageName,
   sha256File,
   slugifyPaper,
@@ -60,6 +62,7 @@ export function AdminPyqPage() {
   const [drafts, setDrafts] = useState<DraftUpload[]>([]);
   const [uploading, setUploading] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [deletingPaper, setDeletingPaper] = useState<PyqAdminPaper | null>(null);
 
   const { data: papers, isLoading, isError, error, refetch } = useQuery({ queryKey: ['admin-pyq-papers'], queryFn: fetchAdminPapers });
   const { data: coverage, isError: coverageError, error: coverageLoadError, refetch: refetchCoverage } = useQuery({
@@ -223,6 +226,18 @@ export function AdminPyqPage() {
     }
   };
 
+  const previewPaper = async (paper: PyqAdminPaper) => {
+    setSavingId(paper.id);
+    try {
+      const access = await requestPyqAccess(paper.id, 'view');
+      window.open(access.url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not preview this paper.');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   const removePaper = async (paper: PyqAdminPaper) => {
     setSavingId(paper.id);
     const paths = [paper.storage_path, paper.answer_key_path, paper.solution_path].filter(Boolean) as string[];
@@ -344,7 +359,29 @@ export function AdminPyqPage() {
                     </select>
                     <input className={INPUT} type="number" placeholder="Pages" defaultValue={paper.page_count ?? ''} onBlur={(e) => void updatePaper(paper.id, { page_count: e.target.value ? Number(e.target.value) : null })} />
                   </div>
+                  <div className="grid gap-2 md:grid-cols-3 lg:grid-cols-6">
+                    <select className={INPUT} value={paper.exam_code} onChange={(e) => void updatePaper(paper.id, { exam_code: e.target.value })}>
+                      {PYQ_EXAMS.map((exam) => <option key={exam.code} value={exam.code}>{exam.label}</option>)}
+                    </select>
+                    <input className={INPUT} type="number" defaultValue={paper.year} onBlur={(e) => { const year = Number(e.target.value); if (year && year !== paper.year) void updatePaper(paper.id, { year }); }} />
+                    <input className={INPUT} placeholder="Session" defaultValue={paper.session_label ?? ''} onBlur={(e) => { if ((e.target.value || null) !== (paper.session_label ?? null)) void updatePaper(paper.id, { session_label: e.target.value || null }); }} />
+                    <input className={INPUT} placeholder="Shift" defaultValue={paper.shift_label ?? ''} onBlur={(e) => { if ((e.target.value || null) !== (paper.shift_label ?? null)) void updatePaper(paper.id, { shift_label: e.target.value || null }); }} />
+                    <select className={INPUT} value={paper.language} onChange={(e) => void updatePaper(paper.id, { language: e.target.value })}>
+                      <option value="EN">English</option>
+                      <option value="HI">Hindi</option>
+                      <option value="EN_HI">English + Hindi</option>
+                    </select>
+                    <select className={INPUT} value={paper.subject_scope} onChange={(e) => void updatePaper(paper.id, { subject_scope: e.target.value })}>
+                      <option value="FULL">Full paper</option>
+                      <option value="PHYSICS">Physics</option>
+                      <option value="CHEMISTRY">Chemistry</option>
+                      <option value="MATHEMATICS">Mathematics</option>
+                    </select>
+                  </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => void previewPaper(paper)} disabled={savingId === paper.id}>
+                      <Eye className="h-4 w-4" /> Preview
+                    </Button>
                     <label className="cursor-pointer rounded-lg border border-white/10 px-3 py-2 text-xs text-navy-200 hover:bg-white/5">
                       Replace paper
                       <input type="file" accept="application/pdf" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) void replaceFile(paper, file, 'paper'); e.target.value = ''; }} />
@@ -358,7 +395,7 @@ export function AdminPyqPage() {
                       <input type="file" accept="application/pdf" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) void replaceFile(paper, file, 'solution'); e.target.value = ''; }} />
                     </label>
                     {savingId === paper.id && <Loader2 className="h-4 w-4 animate-spin text-navy-300" />}
-                    <Button variant="ghost" size="sm" onClick={() => void removePaper(paper)}><Trash2 className="h-4 w-4" /> Delete</Button>
+                    <Button variant="ghost" size="sm" onClick={() => setDeletingPaper(paper)}><Trash2 className="h-4 w-4" /> Delete</Button>
                   </div>
                 </CardContent>
               </Card>
@@ -366,6 +403,15 @@ export function AdminPyqPage() {
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={!!deletingPaper}
+        onClose={() => setDeletingPaper(null)}
+        onConfirm={() => { const paper = deletingPaper; if (paper) void removePaper(paper); }}
+        title="Delete this paper?"
+        message={deletingPaper ? `“${deletingPaper.title}” and its stored PDFs will be removed from the library.` : ''}
+        confirmLabel="Delete paper"
+        destructive
+      />
     </AdminLayout>
   );
 }

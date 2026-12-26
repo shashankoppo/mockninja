@@ -50,10 +50,11 @@ interface FeaturedMock {
   access: string;
   status: string;
   visibility: string;
+  kind: string;
   meta_json: Record<string, unknown> | null;
 }
 
-type TabKey = 'sections' | 'hero' | 'testimonials' | 'faqs' | 'featured' | 'ads';
+type TabKey = 'sections' | 'copy' | 'hero' | 'testimonials' | 'faqs' | 'featured' | 'ads';
 
 const SECTION_LABELS: Record<string, { label: string; group: string }> = {
   hero: { label: 'Hero Banner', group: 'Top' },
@@ -87,6 +88,7 @@ export function AdminHomepagePage() {
 
   const tabs: { key: TabKey; label: string; icon: typeof LayoutDashboard }[] = [
     { key: 'sections', label: 'Section Visibility', icon: LayoutDashboard },
+    { key: 'copy', label: 'Section Copy', icon: Edit3 },
     { key: 'hero', label: 'Hero & Stats', icon: Flame },
     { key: 'testimonials', label: 'Testimonials', icon: Star },
     { key: 'faqs', label: 'FAQs', icon: HelpCircle },
@@ -123,6 +125,7 @@ export function AdminHomepagePage() {
         </div>
 
         {tab === 'sections' && <SectionsTab />}
+        {tab === 'copy' && <SectionCopyTab />}
         {tab === 'hero' && <HeroTab />}
         {tab === 'testimonials' && <TestimonialsTab />}
         {tab === 'faqs' && <FaqsTab />}
@@ -218,6 +221,101 @@ function SectionsTab() {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/* ──────────────────────── Section Copy Tab ──────────────────────── */
+
+function SectionCopyTab() {
+  const queryClient = useQueryClient();
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, { title: string; subtitle: string }>>({});
+
+  const { data: sections, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['admin-homepage-sections'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('homepage_content')
+        .select('section_key, content_json, updated_at')
+        .order('section_key');
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  const sectionMap = new Map(((sections || []) as HomepageRow[]).map((s) => [s.section_key, s.content_json]));
+  const editableKeys = SECTION_ORDER.filter((key) => key !== 'hero' && key !== 'stats_strip' && key !== 'advertisements');
+
+  const getDraft = (key: string) => {
+    if (drafts[key]) return drafts[key];
+    const content = sectionMap.get(key) || {};
+    return {
+      title: typeof content.title === 'string' ? content.title : '',
+      subtitle: typeof content.subtitle === 'string' ? content.subtitle : '',
+    };
+  };
+
+  const saveCopy = async (key: string) => {
+    setSavingKey(key);
+    const existing = sectionMap.get(key) || {};
+    const draft = getDraft(key);
+    const next = {
+      ...existing,
+      title: draft.title.trim(),
+      subtitle: draft.subtitle.trim(),
+    };
+    const { error } = await supabase
+      .from('homepage_content')
+      .upsert({ section_key: key, content_json: next, status: 'PUBLISHED' }, { onConflict: 'section_key' });
+    setSavingKey(null);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`${SECTION_LABELS[key]?.label || key} copy saved`);
+    queryClient.invalidateQueries({ queryKey: ['admin-homepage-sections'] });
+    queryClient.invalidateQueries({ queryKey: ['home-content'] });
+  };
+
+  if (isError) return <ErrorState title="Could not load section copy" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />;
+  if (isLoading) return <Skeleton className="h-96 w-full" />;
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-navy-600">
+        Edit the title and subtitle shown on the public home page. Leave a field blank to keep the default copy. Hero text is edited on the Hero &amp; Stats tab.
+      </div>
+      {editableKeys.map((key) => {
+        const draft = getDraft(key);
+        return (
+          <Card key={key}>
+            <CardContent className="space-y-3 p-4">
+              <p className="text-sm font-semibold text-navy-900">{SECTION_LABELS[key].label}</p>
+              <Field label="Title">
+                <input
+                  className="w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900"
+                  value={draft.title}
+                  onChange={(e) => setDrafts((current) => ({ ...current, [key]: { ...draft, title: e.target.value } }))}
+                  placeholder="Default title is used when blank"
+                />
+              </Field>
+              <Field label="Subtitle">
+                <textarea
+                  className="w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900"
+                  rows={2}
+                  value={draft.subtitle}
+                  onChange={(e) => setDrafts((current) => ({ ...current, [key]: { ...draft, subtitle: e.target.value } }))}
+                  placeholder="Default subtitle is used when blank"
+                />
+              </Field>
+              <Button variant="primary" size="sm" onClick={() => void saveCopy(key)} disabled={savingKey === key}>
+                <Save className="h-4 w-4" /> {savingKey === key ? 'Saving...' : 'Save copy'}
+              </Button>
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
 }
@@ -691,7 +789,7 @@ function FeaturedTab() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('mock_tests')
-        .select('id, title, category, access, status, visibility, meta_json, created_at')
+        .select('id, title, category, access, status, visibility, kind, meta_json, created_at')
         .order('created_at', { ascending: false });
       if (error) throw error;
       return data || [];
@@ -741,12 +839,12 @@ function FeaturedTab() {
   if (isError) return <ErrorState title="Could not load featured tests" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />;
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
-  const published = ((mocks || []) as FeaturedMock[]).filter((m) => m.status === 'PUBLISHED');
+  const published = ((mocks || []) as FeaturedMock[]).filter((m) => m.status === 'PUBLISHED' && m.kind === 'STANDARD');
 
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-navy-600">
-        Feature tests to show them in the "Popular Mock Tests" section on the home page. Toggle visibility to control which tests appear publicly.
+        Only published standard public mocks can be featured on the home page. Daily, AI, and other non-standard tests stay out of this list.
       </div>
       <div className="space-y-2">
         {published.map((mock) => {
@@ -793,7 +891,7 @@ function FeaturedTab() {
           );
         })}
         {published.length === 0 && (
-          <p className="py-8 text-center text-sm text-navy-400">No published mock tests yet.</p>
+          <p className="py-8 text-center text-sm text-navy-400">No published standard mock tests yet.</p>
         )}
       </div>
     </div>

@@ -107,7 +107,7 @@ export function AdminQuestionsPage() {
     licence?: string; source?: string; chapterId?: number;
   }>({
     status: REVIEW_STATUSES.has(initialStatus) ? initialStatus : undefined,
-    source: initialSource === 'AI_GENERATED' ? initialSource : undefined,
+    source: initialSource === 'AI_GENERATED' || initialSource === 'IMPORTED' || initialSource === 'HUMAN' ? initialSource : undefined,
   });
   const [sortBy, setSortBy] = useState<SortColumn>('created_at');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -336,6 +336,19 @@ export function AdminQuestionsPage() {
     }
     paged.refetch();
     toast.success('Question published');
+  };
+
+  const handleUnpublish = async (q: QuestionWithChapter) => {
+    const { error: unpublishError } = await supabase
+      .from('questions')
+      .update({ review_status: 'REVIEW', reviewed_by: user?.id })
+      .eq('id', q.id);
+    if (unpublishError) {
+      setError(unpublishError.message);
+      return;
+    }
+    paged.refetch();
+    toast.success('Question unpublished');
   };
 
   const handleReject = async (q: QuestionWithChapter) => {
@@ -605,6 +618,8 @@ export function AdminQuestionsPage() {
           >
             <option value="">All sources</option>
             <option value="AI_GENERATED">AI generated</option>
+            <option value="IMPORTED">Imported</option>
+            <option value="HUMAN">Human written</option>
           </select>
           <select
             value={filters.licence ?? ''}
@@ -849,6 +864,15 @@ export function AdminQuestionsPage() {
                                 <Check className="h-4 w-4" />
                               </button>
                             )}
+                            {q.review_status === 'PUBLISHED' && (
+                              <button
+                                onClick={() => handleUnpublish(q)}
+                                className="rounded-lg p-2 text-amber-300 hover:bg-amber-500/10"
+                                title="Unpublish"
+                              >
+                                <Ban className="h-4 w-4" />
+                              </button>
+                            )}
                             {q.review_status !== 'REJECTED' && q.review_status !== 'PUBLISHED' && (
                               <button
                                 onClick={() => handleReject(q)}
@@ -991,6 +1015,15 @@ export function AdminQuestionsPage() {
                             title="Publish"
                           >
                             <Check className="h-4 w-4" />
+                          </button>
+                        )}
+                        {q.review_status === 'PUBLISHED' && (
+                          <button
+                            onClick={() => handleUnpublish(q)}
+                            className="rounded-lg p-2 text-amber-300 hover:bg-amber-500/10"
+                            title="Unpublish"
+                          >
+                            <Ban className="h-4 w-4" />
                           </button>
                         )}
                         {q.review_status !== 'REJECTED' && q.review_status !== 'PUBLISHED' && (

@@ -33,6 +33,7 @@ export interface ExamData {
     status: string;
     mock_test_id: string;
     started_at: string;
+    clock_started_at?: string | null;
     submitted_at: string | null;
     score: number | null;
     duration_min: number | null;
@@ -63,11 +64,24 @@ export interface ExamData {
   responses: Record<string, { answer: unknown; time_spent_sec: number; flagged: boolean }>;
 }
 
-export async function examGet(attemptId: string): Promise<ExamData | { error: string }> {
+export async function examGet(attemptId: string): Promise<ExamData | { error: string; expired?: boolean; attempt_id?: string }> {
   const res = await fetch(
     `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/exam?action=get&attempt_id=${attemptId}`,
     { headers: await functionHeaders() },
   );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    return { error: err.error || `Request failed (${res.status})`, expired: Boolean(err.expired), attempt_id: err.attempt_id };
+  }
+  return res.json();
+}
+
+export async function examBegin(attemptId: string): Promise<{ clock_started_at: string } | { error: string }> {
+  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/exam?action=begin`, {
+    method: 'POST',
+    headers: await functionHeaders(true),
+    body: JSON.stringify({ attempt_id: attemptId }),
+  });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     return { error: err.error || `Request failed (${res.status})` };

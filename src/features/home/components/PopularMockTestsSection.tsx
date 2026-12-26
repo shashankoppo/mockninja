@@ -3,7 +3,8 @@ import { Clock, FileText, ChevronRight, Play, Info, Flame } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { useFeaturedTests } from '@/features/home/services/queries';
+import { useFeaturedTests, useHomepageContent } from '@/features/home/services/queries';
+import { sectionCopy } from '@/features/home/services/home-service';
 import { SectionError, SectionSkeleton } from './States';
 import { trackEvent } from '@/features/home/services/analytics';
 import type { FeaturedTest } from '@/features/home/services/types';
@@ -11,6 +12,8 @@ import { cn } from '@/lib/utils';
 
 export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: string | null }) {
   const { data, isLoading, isError, refetch } = useFeaturedTests(12);
+  const { data: homeContent } = useHomepageContent();
+  const heading = sectionCopy(homeContent, 'popular_mock_tests', 'Popular Mock Tests', 'Most attempted full-length and subject tests — pick one and start in seconds.');
 
   const header = (
     <div className="mb-8 flex items-end justify-between">
@@ -19,8 +22,8 @@ export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: st
           <Flame className="h-3.5 w-3.5" />
           Trending now
         </div>
-        <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">Popular Mock Tests</h2>
-        <p className="mt-2 text-navy-400">Most attempted full-length and subject tests — pick one and start in seconds.</p>
+        <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{heading.title}</h2>
+        <p className="mt-2 text-navy-400">{heading.subtitle}</p>
       </div>
       <Link to="/mock-tests" className="hidden shrink-0 sm:block">
         <Button variant="ghost" className="text-govt-300 hover:text-govt-200">

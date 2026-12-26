@@ -113,6 +113,7 @@ export function PlanCard({
             </>
           )}
         </div>
+        {!isFree && <p className="mt-1 text-xs text-navy-400">GST 18% is added at checkout.</p>}
 
         {typeof plan.mock_quota === 'number' && (
           <p className="mt-4 text-sm font-semibold text-white">{plan.mock_quota} mock tests included</p>

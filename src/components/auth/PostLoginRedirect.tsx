@@ -8,7 +8,13 @@ export function PostLoginRedirect() {
   const { session, profile, loading, mfaPending } = useAuth();
 
   useEffect(() => {
-    if (loading || !session || mfaPending) return;
+    if (loading || !session) return;
+    if (mfaPending) {
+      const next = takePostLoginPath();
+      const loginTo = next ? `/login?next=${encodeURIComponent(next)}` : '/login';
+      navigate(loginTo, { replace: true });
+      return;
+    }
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get('next') || '';
     const next = takePostLoginPath() || (fromUrl.startsWith('/') && !fromUrl.startsWith('//') ? fromUrl : '');

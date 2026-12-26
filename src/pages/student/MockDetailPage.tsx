@@ -44,6 +44,22 @@ export function MockDetailPage() {
     queryFn: () => fetchHasPaidAccess(user!.id),
     enabled: !!user,
   });
+  const { data: inProgressAttempt } = useQuery({
+    queryKey: ['in-progress-attempt', user?.id, id],
+    queryFn: async () => {
+      if (!user || !id) return null;
+      const { data, error } = await supabase
+        .from('attempts')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('mock_test_id', id)
+        .eq('status', 'IN_PROGRESS')
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user && !!id,
+  });
 
   const { data: leaderboard, isLoading: lbLoading } = useQuery<MockLeaderboardRow[]>({
     queryKey: ['mock-leaderboard', id],
@@ -339,7 +355,7 @@ export function MockDetailPage() {
             {/* Start button */}
             <Button variant="primary" size="lg" fullWidth loading={starting} onClick={handleStart}>
               <Play className="h-5 w-5" />
-              {mock.access === 'PREMIUM' && !hasPaidAccess ? 'Unlock with a paid plan' : t('mocks.startMock')}
+              {mock.access === 'PREMIUM' && !hasPaidAccess ? 'Unlock with a paid plan' : inProgressAttempt ? 'Resume test' : t('mocks.startMock')}
             </Button>
           </CardContent>
         </Card>

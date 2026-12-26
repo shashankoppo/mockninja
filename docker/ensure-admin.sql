@@ -25,18 +25,32 @@ SET search_path = public
 AS $$
 DECLARE
   assigned_role text := 'STUDENT';
+  v_code text;
+  v_referrer uuid;
+  v_free uuid;
 BEGIN
   PERFORM pg_advisory_xact_lock(814201);
   IF lower(COALESCE(NEW.email, '')) IN (SELECT lower(email) FROM public.platform_owners)
      OR NOT EXISTS (SELECT 1 FROM public.profiles WHERE role = 'ADMIN') THEN
     assigned_role := 'ADMIN';
   END IF;
-  INSERT INTO public.profiles (id, email, full_name, role)
+
+  v_code := upper(NULLIF(trim(COALESCE(NEW.raw_user_meta_data->>'referral_code', '')), ''));
+  IF v_code IS NOT NULL THEN
+    SELECT user_id INTO v_referrer FROM public.referral_codes WHERE code = v_code LIMIT 1;
+    IF v_referrer = NEW.id THEN
+      v_referrer := NULL;
+    END IF;
+  END IF;
+
+  INSERT INTO public.profiles (id, email, full_name, role, referred_by, referral_code_used)
   VALUES (
     NEW.id,
     NEW.email,
     COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.email),
-    assigned_role
+    assigned_role,
+    v_referrer,
+    v_code
   )
   ON CONFLICT (id) DO UPDATE
   SET email = EXCLUDED.email,
@@ -44,7 +58,18 @@ BEGIN
         WHEN public.profiles.role = 'ADMIN' THEN 'ADMIN'
         WHEN lower(COALESCE(EXCLUDED.email, '')) IN (SELECT lower(email) FROM public.platform_owners) THEN 'ADMIN'
         ELSE public.profiles.role
-      END;
+      END,
+      referred_by = COALESCE(public.profiles.referred_by, EXCLUDED.referred_by),
+      referral_code_used = COALESCE(public.profiles.referral_code_used, EXCLUDED.referral_code_used);
+
+  SELECT id INTO v_free FROM public.subscription_plans WHERE slug = 'free' LIMIT 1;
+  IF v_free IS NOT NULL AND assigned_role <> 'ADMIN' AND NOT EXISTS (
+    SELECT 1 FROM public.user_subscriptions WHERE user_id = NEW.id AND status = 'ACTIVE'
+  ) THEN
+    INSERT INTO public.user_subscriptions (user_id, plan_id, status, started_at)
+    VALUES (NEW.id, v_free, 'ACTIVE', now());
+  END IF;
+
   RETURN NEW;
 END;
 $$;
@@ -80,6 +105,15 @@ BEGIN
   END IF;
   IF NEW.guardian_consent_at IS DISTINCT FROM OLD.guardian_consent_at THEN
     RAISE EXCEPTION 'Students cannot set their own guardian consent';
+  END IF;
+  IF NEW.guardian_declined_at IS DISTINCT FROM OLD.guardian_declined_at THEN
+    RAISE EXCEPTION 'Students cannot set their own guardian decision';
+  END IF;
+  IF NEW.email IS DISTINCT FROM OLD.email THEN
+    RAISE EXCEPTION 'Students cannot change their email from this form';
+  END IF;
+  IF OLD.birth_year IS NOT NULL AND NEW.birth_year IS DISTINCT FROM OLD.birth_year THEN
+    RAISE EXCEPTION 'Birth year cannot be changed after onboarding. Contact support if it is wrong.';
   END IF;
 
   RETURN NEW;

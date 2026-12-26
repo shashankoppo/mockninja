@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { MessageSquareText, RefreshCw, Star } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
@@ -103,7 +104,11 @@ export function AdminTestFeedbackPage() {
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300"><MessageSquareText className="h-5 w-5" /></div>
                       <div><div className="flex flex-wrap items-center gap-3"><Stars rating={item.rating} /><Badge variant={item.rating >= 4 ? 'success' : item.rating <= 2 ? 'error' : 'warning'}>{item.rating}/5</Badge></div><p className="mt-1 text-xs text-navy-500">{item.mock_test?.title || 'Mock test'} · {new Date(item.created_at).toLocaleString()}</p></div>
                     </div>
-                    <span className="font-mono text-[10px] text-navy-500">Student {item.user_id.slice(0, 8)}…</span>
+                    <div className="flex flex-col items-end gap-1 text-right">
+                      <span className="font-mono text-[10px] text-navy-500">Student {item.user_id.slice(0, 8)}…</span>
+                      <Link to="/admin/mocks" className="text-[10px] text-govt-300 underline">Open mock</Link>
+                      <Link to={`/admin/attempts/${item.attempt_id}`} className="text-[10px] text-govt-300 underline">Review attempt</Link>
+                    </div>
                   </div>
                   {item.review && <div><p className="text-xs font-semibold uppercase tracking-wider text-navy-400">Review</p><p className="mt-1 text-sm leading-6 text-navy-100">{item.review}</p></div>}
                   {item.feedback && <div className="rounded-lg border border-white/10 bg-white/5 p-3"><p className="text-xs font-semibold uppercase tracking-wider text-navy-400">Additional feedback</p><p className="mt-1 text-sm leading-6 text-navy-100">{item.feedback}</p></div>}

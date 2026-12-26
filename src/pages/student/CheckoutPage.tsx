@@ -14,6 +14,7 @@ import { toast } from '@/lib/toast';
 import { displayPlanFeatures } from '@/lib/plan-features';
 import { isFreePlan } from '@/lib/plans';
 import { useAuth } from '@/lib/auth';
+import { refreshStudentPlan } from '@/lib/plan-refresh';
 
 interface Plan {
   id: string;
@@ -90,7 +91,7 @@ export function CheckoutPage() {
     queryKey: ['checkout-current-plan', user?.id],
     queryFn: async () => {
       if (!user) return null;
-      await supabase.rpc('student_refresh_plan');
+      await refreshStudentPlan();
       const { data, error } = await supabase
         .from('user_subscriptions')
         .select('expires_at, plan:plan_id(name, slug, price_inr)')
@@ -114,7 +115,7 @@ export function CheckoutPage() {
 
   useEffect(() => {
     if (!user) return;
-    void supabase.rpc('student_refresh_plan');
+    void refreshStudentPlan();
   }, [user]);
 
   const { data: gatewayConfigured, isError: gatewayError } = useQuery({
@@ -228,7 +229,7 @@ export function CheckoutPage() {
   };
 
   const handlePayment = async () => {
-    if (!plan || isFreePlan(plan) || totalAmount <= 0) return;
+    if (!plan || isFreePlan(plan)) return;
     if (downgradeBlocked) {
       toast.error(`You are on ${currentPlan?.name}. A lower plan can start after the current paid period ends.`);
       return;
@@ -281,6 +282,10 @@ export function CheckoutPage() {
       }
 
       const order = await orderResponse.json();
+      if (order.activated) {
+        window.location.href = `/payment/success?txn=${order.txnId}`;
+        return;
+      }
 
       const rzp = new window.Razorpay({
         key: order.razorpayKeyId,
@@ -326,7 +331,16 @@ export function CheckoutPage() {
         modal: {
           ondismiss: () => {
             setPaying(false);
-            toast.info('Payment cancelled. No charges were made.');
+            void fetch(apiUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${accessToken}`,
+                apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+              },
+              body: JSON.stringify({ action: 'cancel', txn_id: order.txnId }),
+            });
+            toast.info('Checkout closed. This unpaid order was cancelled. No charges were made.');
           },
         },
       });
@@ -590,7 +604,7 @@ export function CheckoutPage() {
                   </div>
                 </div>
 
-                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={totalAmount <= 0 || paymentsOffline || gatewayError || downgradeBlocked}>
+                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={paymentsOffline && totalAmount > 0 || gatewayError && totalAmount > 0 || downgradeBlocked}>
                   <Lock className="h-4 w-4" />
                   {gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payment gateway key is not configured' : downgradeBlocked ? 'Available after current plan ends' : paying ? 'Processing...' : renewingSame ? `Renew for ₹${totalAmount}` : `Pay ₹${totalAmount}`}
                 </Button>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { GradCapAvatar } from '@/components/common/GradCapAvatar';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
+import { refreshStudentPlan } from '@/lib/plan-refresh';
 
 export function AccountPage() {
   const { t } = useTranslation();
@@ -63,10 +64,16 @@ export function AccountPage() {
     enabled: !!user,
   });
 
+  useEffect(() => {
+    if (!user) return;
+    void refreshStudentPlan();
+  }, [user]);
+
   const { data: currentSub } = useQuery({
     queryKey: ['account-subscription', user?.id],
     queryFn: async () => {
       if (!user) return null;
+      await refreshStudentPlan();
       const { data, error } = await supabase
         .from('user_subscriptions')
         .select('id, status, expires_at, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota, price_inr)')
@@ -126,7 +133,10 @@ export function AccountPage() {
       | { name?: string; slug?: string; mock_quota?: number | null; ai_dpp_monthly_quota?: number | null; price_inr?: number }[]
       | null
       | undefined;
-    return Array.isArray(raw) ? raw[0] : raw;
+    const plan = Array.isArray(raw) ? raw[0] : raw;
+    const expired = Boolean(currentSub?.expires_at && new Date(currentSub.expires_at).getTime() <= Date.now());
+    if (expired) return { name: 'Free Plan', slug: 'free', price_inr: 0, mock_quota: null, ai_dpp_monthly_quota: 2 };
+    return plan;
   })();
 
   const totalAttempts = (attempts || []).length;
@@ -265,7 +275,7 @@ export function AccountPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm text-navy-200">
-                  Share your referral code with friends. You earn credits when they sign up.
+                  Share your referral code. Friends get 20% off their first paid checkout. This is a discount, not wallet credits.
                 </p>
                 <div className="mt-2 flex items-center gap-2">
                   <code className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm font-mono font-medium text-white">

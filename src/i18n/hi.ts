@@ -455,7 +455,7 @@ export default {
   'settings.dailyMockSize': 'डेली मॉक आकार',
   'settings.questions': 'प्रश्न',
   'settings.emailNudges': 'ईमेल रिमाइंडर',
-  'settings.emailNudgesDesc': '2+ दिन निष्क्रिय रहने पर अभ्यास करने का अनुस्मारक पाएं।',
+  'settings.emailNudgesDesc': 'निष्क्रियता वाले रिमाइंडर ईमेल अभी नहीं भेजे जाते। बिलिंग, अभिभावक और सहायता ईमेल उपलब्ध होने पर भेजे जाते हैं।',
   'settings.language': 'भाषा',
   'settings.languageDesc': 'अपनी इंटरफ़ेस भाषा चुनें।',
   'settings.publicProfile': 'सार्वजनिक प्रोफ़ाइल और गोपनीयता',

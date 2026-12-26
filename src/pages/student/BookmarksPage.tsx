@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bookmark, Trash2, Search, ChevronRight, SlidersHorizontal, BookOpen, CheckCircle2, Target } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
@@ -265,6 +266,11 @@ export function BookmarksPage() {
                           </div>
                         )}
                         <p className="text-xs text-navy-400">Bookmarked on {new Date(b.created_at).toLocaleDateString()}</p>
+                        {q.chapter?.id && (
+                          <Link to={`/chapters/${q.chapter.id}/practice`}>
+                            <Button size="sm">Practise this chapter</Button>
+                          </Link>
+                        )}
                       </div>
                     )}
                   </CardContent>

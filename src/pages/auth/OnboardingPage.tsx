@@ -61,7 +61,11 @@ export function OnboardingPage() {
     if (referralCode.trim()) updates.referral_code_used = referralCode.trim();
 
     if (Object.keys(updates).length > 0 && user) {
-      await supabase.from('profiles').update(updates).eq('id', user.id);
+      const { error: updateError } = await supabase.from('profiles').update(updates).eq('id', user.id);
+      if (updateError) {
+        setError(updateError.message);
+        return;
+      }
     }
     await refreshProfile();
     setFinished(true);

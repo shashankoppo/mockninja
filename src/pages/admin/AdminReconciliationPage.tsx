@@ -50,9 +50,10 @@ export function AdminReconciliationPage() {
         .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, created_at, plan:plan_id(name), user:user_id(email, full_name)')
         .order('created_at', { ascending: false })
         .limit(200);
-      if (filter === 'STALE_PENDING') q = q.eq('status', 'PENDING');
-      else if (filter === 'FAILED') q = q.eq('status', 'FAILED');
-      else if (filter === 'DISCREPANCIES') q = q.or('status.eq.PENDING,failure_reason.neq.null');
+      if (filter === 'STALE_PENDING') {
+        q = q.eq('status', 'PENDING').lt('created_at', new Date(Date.now() - 10 * 60 * 1000).toISOString());
+      } else if (filter === 'FAILED') q = q.eq('status', 'FAILED');
+      else if (filter === 'DISCREPANCIES') q = q.or('status.eq.AMOUNT_MISMATCH,and(status.eq.PENDING,failure_reason.eq.Amount mismatch)');
       const { data, error } = await q;
       if (error) throw error;
       return (data || []).map((row) => ({

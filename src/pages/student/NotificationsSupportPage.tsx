@@ -24,6 +24,8 @@ interface SupportInquiry {
   resolved_at: string | null;
   public_reply: string | null;
   replied_at: string | null;
+  follow_up: string | null;
+  follow_up_at: string | null;
 }
 
 interface NotificationLog {
@@ -74,7 +76,7 @@ export function NotificationsSupportPage() {
       if (!user) return [];
       const { data, error } = await supabase
         .from('support_inquiries')
-        .select('id, subject, status, message, created_at, updated_at, resolved_at, public_reply, replied_at')
+        .select('id, subject, status, message, created_at, updated_at, resolved_at, public_reply, replied_at, follow_up, follow_up_at')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
@@ -102,7 +104,9 @@ export function NotificationsSupportPage() {
   const createTicketMutation = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error('Please sign in');
+      const inquiryId = crypto.randomUUID();
       const { error } = await supabase.from('support_inquiries').insert({
+        id: inquiryId,
         name: user.email?.split('@')[0] || 'Student',
         email: user.email || '',
         subject: ticketSubject.trim(),
@@ -110,6 +114,24 @@ export function NotificationsSupportPage() {
         user_id: user.id,
       });
       if (error) throw error;
+      try {
+        await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/support-notify`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+          },
+          body: JSON.stringify({
+            inquiry_id: inquiryId,
+            name: user.email?.split('@')[0] || 'Student',
+            email: user.email || '',
+            subject: ticketSubject.trim(),
+            message: ticketMessage.trim(),
+          }),
+        });
+      } catch {
+        // Ticket is saved even if notification email fails.
+      }
     },
     onSuccess: () => {
       toast.success('Your ticket has been submitted. We aim to resolve it within 2 days.');
@@ -272,11 +294,41 @@ export function NotificationsSupportPage() {
                             <p className="mt-1 whitespace-pre-wrap text-sm text-navy-200">{inq.public_reply}</p>
                           </div>
                         )}
+                        {inq.follow_up && (
+                          <div className="mt-3 rounded-lg border border-white/10 bg-white/5 p-3">
+                            <p className="text-xs font-semibold text-navy-300">Your follow-up</p>
+                            <p className="mt-1 whitespace-pre-wrap text-sm text-navy-200">{inq.follow_up}</p>
+                          </div>
+                        )}
                         {inq.resolved_at && (
                           <p className="mt-2 text-xs text-emerald-400">
                             Resolved on {new Date(inq.resolved_at).toLocaleDateString()}
                           </p>
                         )}
+                        <form
+                          className="mt-3 flex gap-2"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const form = event.currentTarget;
+                            const input = form.elements.namedItem('followup') as HTMLInputElement;
+                            const text = input.value.trim();
+                            if (text.length < 5) {
+                              toast.error('Write a follow-up of at least 5 characters.');
+                              return;
+                            }
+                            void supabase.rpc('student_ticket_follow_up', { p_inquiry_id: inq.id, p_message: text }).then(({ error }) => {
+                              if (error) toast.error(error.message);
+                              else {
+                                input.value = '';
+                                toast.success('Follow-up sent.');
+                                void queryClient.invalidateQueries({ queryKey: ['my-support-inquiries'] });
+                              }
+                            });
+                          }}
+                        >
+                          <input name="followup" className="flex-1 rounded-lg border border-white/15 bg-white/[.04] px-3 py-2 text-sm text-white" placeholder="Send a follow-up" />
+                          <Button type="submit" size="sm">Send</Button>
+                        </form>
                       </div>
                     </div>
                   </div>

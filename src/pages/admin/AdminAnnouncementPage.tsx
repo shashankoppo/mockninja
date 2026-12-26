@@ -133,8 +133,7 @@ function AnnouncementForm({ initial }: { initial: AnnouncementBarSettings }) {
     };
     const { error } = await supabase
       .from('platform_settings')
-      .update({ value: payload, updated_at: new Date().toISOString(), updated_by: user?.id })
-      .eq('key', 'announcement_bar');
+      .upsert({ key: 'announcement_bar', value: payload, updated_at: new Date().toISOString(), updated_by: user?.id });
     setSaving(false);
     if (error) {
       toast.error(error.message);

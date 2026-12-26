@@ -18,12 +18,12 @@ interface SubscriptionRow {
   status: string;
   started_at: string;
   expires_at: string | null;
-  plan: { name: string; price_inr: number } | null;
+  plan: { name: string; price_inr: number; billing_period?: string | null } | null;
   profile: { email: string; full_name: string | null } | null;
 }
 
 interface RawSubscriptionRow extends Omit<SubscriptionRow, 'plan' | 'profile'> {
-  plan: { name: string; price_inr: number } | { name: string; price_inr: number }[] | null;
+  plan: { name: string; price_inr: number; billing_period?: string | null } | { name: string; price_inr: number; billing_period?: string | null }[] | null;
 }
 
 interface ProfileRow {
@@ -74,15 +74,16 @@ export function AdminUserSubscriptionsPage() {
   const [grantPlanId, setGrantPlanId] = useState('');
   const [granting, setGranting] = useState(false);
   const [extendingId, setExtendingId] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
 
   const { data: rows, isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin-user-subscriptions', statusFilter],
+    queryKey: ['admin-user-subscriptions', statusFilter, page],
     queryFn: async (): Promise<SubscriptionRow[]> => {
       let query = supabase
         .from('user_subscriptions')
-        .select('id, user_id, status, started_at, expires_at, plan:plan_id(name, price_inr)')
+        .select('id, user_id, status, started_at, expires_at, plan:plan_id(name, price_inr, billing_period)')
         .order('started_at', { ascending: false })
-        .limit(200);
+        .range(page * 50, page * 50 + 49);
       if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
       const { data, error } = await query;
       if (error) throw error;
@@ -167,7 +168,12 @@ export function AdminUserSubscriptionsPage() {
       return;
     }
     const plan = plans.find((item) => item.id === grantPlanId);
-    await supabase.from('user_subscriptions').update({ status: 'EXPIRED' }).eq('user_id', profile.id).eq('status', 'ACTIVE');
+    const { error: expireError } = await supabase.from('user_subscriptions').update({ status: 'EXPIRED' }).eq('user_id', profile.id).eq('status', 'ACTIVE');
+    if (expireError) {
+      setGranting(false);
+      toast.error(expireError.message);
+      return;
+    }
     const { error } = await supabase.from('user_subscriptions').insert({
       user_id: profile.id,
       plan_id: grantPlanId,
@@ -187,19 +193,26 @@ export function AdminUserSubscriptionsPage() {
 
   const extendSubscription = async (row: SubscriptionRow) => {
     setExtendingId(row.id);
+    const period = row.plan?.billing_period;
+    if (period === 'LIFETIME' || period === 'ONE_TIME' || !row.expires_at) {
+      setExtendingId(null);
+      toast.error('Lifetime plans stay undated and cannot be extended.');
+      return;
+    }
     const base = row.expires_at && new Date(row.expires_at).getTime() > Date.now()
       ? new Date(row.expires_at).getTime()
       : Date.now();
+    const extra = period === 'YEARLY' ? 365 : period === 'QUARTERLY' ? 90 : 30;
     const { error } = await supabase
       .from('user_subscriptions')
-      .update({ status: 'ACTIVE', expires_at: new Date(base + 30 * DAY_MS).toISOString() })
+      .update({ status: 'ACTIVE', expires_at: new Date(base + extra * DAY_MS).toISOString() })
       .eq('id', row.id);
     setExtendingId(null);
     if (error) {
       toast.error(error.message);
       return;
     }
-    toast.success('Subscription extended by 30 days.');
+    toast.success(`Subscription extended by ${extra} days.`);
     await queryClient.invalidateQueries({ queryKey: ['admin-user-subscriptions'] });
   };
 
@@ -221,7 +234,7 @@ export function AdminUserSubscriptionsPage() {
       toast.error('This subscription was already changed. Refresh the list and check again.');
       return;
     }
-    toast.success('Paid subscription cancelled.');
+    toast.success('Subscription cancelled.');
     await queryClient.invalidateQueries({ queryKey: ['admin-user-subscriptions'] });
   };
 
@@ -238,7 +251,7 @@ export function AdminUserSubscriptionsPage() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-govt-300">Admin</p>
           <h1 className="mt-1 text-2xl font-bold govt-heading">User subscriptions</h1>
-          <p className="mt-1 text-sm text-navy-300">Grant a plan, extend expiry, or cancel paid access when needed.</p>
+          <p className="mt-1 text-sm text-navy-300">Grant a plan, extend expiry, or cancel an active grant when needed.</p>
         </div>
 
         <Card>
@@ -293,7 +306,7 @@ export function AdminUserSubscriptionsPage() {
                     type="button"
                     role="tab"
                     aria-selected={statusFilter === filter.value}
-                    onClick={() => setStatusFilter(filter.value)}
+                    onClick={() => { setStatusFilter(filter.value); setPage(0); }}
                     className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       statusFilter === filter.value
                         ? 'border-govt-500 bg-govt-500 text-white'
@@ -352,7 +365,7 @@ export function AdminUserSubscriptionsPage() {
                   </thead>
                   <tbody>
                     {filtered.map((row) => {
-                      const paid = isPaidActive(row);
+                      const paid = row.status === 'ACTIVE';
                       const confirming = confirmingId === row.id;
                       const busy = cancellingId === row.id;
                       return (
@@ -376,12 +389,12 @@ export function AdminUserSubscriptionsPage() {
                             <div className="flex flex-wrap justify-end gap-2">
                             {row.status === 'ACTIVE' && (
                               <Button variant="outline" size="sm" disabled={extendingId === row.id} onClick={() => void extendSubscription(row)}>
-                                {extendingId === row.id ? 'Extending...' : 'Extend 30 days'}
+                                {extendingId === row.id ? 'Extending...' : 'Extend'}
                               </Button>
                             )}
                             {paid && !confirming && (
                               <Button variant="outline" size="sm" onClick={() => setConfirmingId(row.id)}>
-                                <XCircle className="h-4 w-4" /> Cancel plan
+                                <XCircle className="h-4 w-4" /> Cancel grant
                               </Button>
                             )}
                             {paid && confirming && (
@@ -403,6 +416,11 @@ export function AdminUserSubscriptionsPage() {
                 </table>
               </div>
             )}
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {page + 1}</span>
+              <Button variant="outline" size="sm" disabled={(rows || []).length < 50} onClick={() => setPage((p) => p + 1)}>Next</Button>
+            </div>
           </CardContent>
         </Card>
       </div>

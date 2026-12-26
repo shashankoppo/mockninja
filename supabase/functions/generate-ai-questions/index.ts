@@ -258,6 +258,10 @@ Deno.serve(async (req: Request) => {
     const isAdmin = profile?.role === "ADMIN";
     const isStudent = profile?.role === "STUDENT";
     if (!isAdmin && !isStudent) return json({ error: "Sign in required" }, 403);
+    if (isStudent) {
+      const { data: gateMessage } = await admin.rpc("student_product_gate", { p_user: userId });
+      if (typeof gateMessage === "string" && gateMessage) return json({ error: gateMessage }, 403);
+    }
 
     const { data: policyRow, error: policyError } = await admin
       .from("platform_settings")

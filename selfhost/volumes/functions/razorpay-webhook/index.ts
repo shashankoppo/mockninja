@@ -130,7 +130,8 @@ Deno.serve(async (req: Request) => {
             .from("user_subscriptions")
             .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
             .eq("user_id", refundTxn.user_id)
-            .eq("status", "ACTIVE");
+            .eq("status", "ACTIVE")
+            .eq("razorpay_payment_id", refundPaymentId);
           await notifyBilling(
             supabase,
             refundTxn.user_id,
@@ -169,7 +170,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (event === "payment.captured" || (event === "payment.authorized" && paymentStatus === "captured")) {
+    if (event === "payment.captured" && paymentStatus === "captured") {
       if (txn.status === "SUCCESS") {
         return new Response(JSON.stringify({ received: true, message: "Already processed" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -183,7 +184,34 @@ Deno.serve(async (req: Request) => {
           transactionAmountInr: txn.amount_inr,
           transactionId: txn.id,
         });
-        return new Response(JSON.stringify({ received: true, message: "Amount mismatch ignored" }), {
+        await supabase.from("transactions").update({
+          status: "AMOUNT_MISMATCH",
+          razorpay_payment_id: razorpayPaymentId,
+          discrepancy_note: `Gateway captured ${paidAmountPaise} paise; order expected ${txn.amount_inr * 100} paise.`,
+          failure_reason: "Amount mismatch",
+        }).eq("id", txn.id);
+        await notifyBilling(
+          supabase,
+          txn.user_id,
+          "AMOUNT_MISMATCH",
+          "Payment amount mismatch",
+          `A payment was captured for invoice-linked order ${txn.id}, but the amount did not match. Staff must reconcile this before a plan is activated.`,
+        );
+        const staffEmail = Deno.env.get("STAFF_SUPPORT_EMAIL") || "support@mockninja.in";
+        const resendApiKey = Deno.env.get("RESEND_API_KEY");
+        if (resendApiKey) {
+          await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              from: "Mock Ninja <noreply@mockninja.in>",
+              to: [staffEmail],
+              subject: "Payment amount mismatch",
+              html: `<p>Transaction ${txn.id} captured a different amount than the order. Status is AMOUNT_MISMATCH.</p>`,
+            }),
+          });
+        }
+        return new Response(JSON.stringify({ received: true, message: "Amount mismatch recorded" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }

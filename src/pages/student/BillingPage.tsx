@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
 import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
+import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { ErrorState } from '@/components/common/ErrorState';
 
 interface Transaction {
@@ -21,6 +22,7 @@ interface Transaction {
   amount_inr: number;
   original_amount_inr: number;
   discount_inr: number;
+  referral_discount_inr?: number;
   status: string;
   payment_method: string | null;
   created_at: string;
@@ -58,7 +60,7 @@ export function BillingPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('transactions')
-        .select('id, invoice_number, amount_inr, original_amount_inr, discount_inr, status, payment_method, created_at, plan_id, plan:plan_id(name)')
+        .select('id, invoice_number, amount_inr, original_amount_inr, discount_inr, referral_discount_inr, status, payment_method, created_at, plan_id, plan:plan_id(name)')
         .eq('user_id', user!.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
@@ -86,7 +88,7 @@ export function BillingPage() {
 
   useEffect(() => {
     if (!user) return;
-    void supabase.rpc('student_refresh_plan').then(() => {
+    void refreshStudentPlan().then(() => {
       queryClient.invalidateQueries({ queryKey: ['my-subscription-billing', user.id] });
     });
   }, [user, queryClient]);
@@ -96,7 +98,7 @@ export function BillingPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('user_subscriptions')
-        .select('id, plan_id, status, expires_at, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota)')
+        .select('id, plan_id, status, expires_at, cancel_at_period_end, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota)')
         .eq('user_id', user!.id)
         .eq('status', 'ACTIVE')
         .order('created_at', { ascending: false })
@@ -169,8 +171,8 @@ ITEM:
   ${planName}
   Plan Price:                    Rs. ${txn.original_amount_inr}
 
-${txn.discount_inr > 0 ? `DISCOUNTS:
-  Promo/Referral Discount:       -Rs. ${txn.discount_inr}
+${txn.discount_inr > 0 ? `Promo Discount:                 -Rs. ${txn.discount_inr}
+` : ''}${(txn.referral_discount_inr ?? 0) > 0 ? `Referral Discount:              -Rs. ${txn.referral_discount_inr}
 ` : ''}SUBTOTAL:                       Rs. ${baseAmount}
 GST (18%):                       Rs. ${gstAmount}
 ------------------------------------------
@@ -259,7 +261,7 @@ Technical partner of Mock Ninja.`;
                     {billingPlan?.name || 'Active Plan'}
                   </p>
                   <p className="text-xs text-navy-400">
-                    Status: Active{currentSub.expires_at ? ` · Expires ${new Date(currentSub.expires_at).toLocaleDateString()}` : ''}
+                    Status: Active{currentSub.expires_at ? ` · Expires ${new Date(currentSub.expires_at).toLocaleDateString()}` : ''}{(currentSub as { cancel_at_period_end?: boolean }).cancel_at_period_end ? ' · Cancels at period end' : ''}
                   </p>
                   {typeof billingPlan?.mock_quota === 'number' && (
                     <p className="text-xs text-navy-300">{billingPlan.mock_quota} mock tests included</p>

@@ -88,13 +88,16 @@ export function SignupPage() {
 
     // If admin has enabled email OTP, redirect to the verification page.
     // Otherwise, go straight to onboarding.
+    const nextQuery = returnTo ? `?next=${encodeURIComponent(returnTo)}` : '';
     if (emailOtpEnabled) {
-      navigate('/verify-email', {
+      navigate(`/verify-email${nextQuery}`, {
         replace: true,
-        state: { email: normalizedEmail, password },
+        state: { email: normalizedEmail, password, next: returnTo || undefined },
       });
+    } else if (signUpResult.session) {
+      navigate(`/onboarding${nextQuery}`, { replace: true });
     } else {
-      navigate('/onboarding', { replace: true });
+      navigate(`/login${nextQuery}`, { replace: true });
     }
   };
 

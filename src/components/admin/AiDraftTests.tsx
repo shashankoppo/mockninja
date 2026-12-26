@@ -32,7 +32,7 @@ export function AiDraftTests() {
         .eq('kind', 'AI_STUDIO')
         .eq('visibility', 'PUBLIC')
         .order('created_at', { ascending: false })
-        .limit(12);
+        .limit(50);
       if (queryError) throw queryError;
       return (data ?? []).map((row) => ({
         id: row.id as string,

@@ -113,6 +113,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
+    const { data: gateMessage } = await serviceClient.rpc('student_product_gate', { p_user: user.id });
+    if (typeof gateMessage === 'string' && gateMessage) {
+      return new Response(JSON.stringify({ error: gateMessage }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     const { data: profile } = await serviceClient
       .from('profiles')

@@ -59,6 +59,7 @@ export function AdminExamSettingsPage() {
         mcq: { correct: Number(scheme.mcq?.correct ?? 4), wrong: Number(scheme.mcq?.wrong ?? -1) },
         numerical: { correct: Number(scheme.numerical?.correct ?? 4), wrong: Number(scheme.numerical?.wrong ?? 0) },
       },
+      proctoring_profile: (mock.proctoring_profile as string) || null,
     }).eq('id', mock.id as string);
     if (settingsError) {
       setSavingId(null);
@@ -115,6 +116,7 @@ export function AdminExamSettingsPage() {
                     <label className="text-xs text-navy-500">Total marks<input type="number" min="0" value={mock.total_marks as number} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, total_marks: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900" /></label>
                     <label className="text-xs text-navy-500">Access<select value={mock.access as string} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, access: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900"><option value="FREE">Free</option><option value="PREMIUM">Premium</option></select></label>
                     <label className="text-xs text-navy-500">Status<select value={mock.status as string} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, status: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900"><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
+                    <label className="text-xs text-navy-500">Proctoring<input value={(mock.proctoring_profile as string) || ''} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, proctoring_profile: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900" placeholder="standard" /></label>
                   </div>
                   {(() => {
                     const scheme = (mock.marking_scheme ?? {}) as { mcq?: { correct?: number; wrong?: number }; numerical?: { correct?: number; wrong?: number } };
@@ -210,6 +212,7 @@ export function AdminAttemptsPage() {
                     <th className="px-4 py-3">Started</th>
                     <th className="px-4 py-3">Score</th>
                     <th className="px-4 py-3">Timer</th>
+                    <th className="px-4 py-3">Open</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-navy-100">
@@ -223,6 +226,13 @@ export function AdminAttemptsPage() {
                         <td className="px-4 py-3 text-xs text-navy-500">{new Date(attempt.started_at as string).toLocaleString()}</td>
                         <td className="px-4 py-3 font-semibold text-navy-800">{attempt.score !== null ? Math.round(Number(attempt.score)) : '—'}{mock?.total_marks ? ` / ${mock.total_marks}` : ''}</td>
                         <td className="px-4 py-3 text-xs">{attempt.is_untimed ? <span className="text-emerald-600">Untimed</span> : <span className="text-navy-500">{attempt.duration_min ? `${attempt.duration_min} min` : '—'}</span>}</td>
+                        <td className="px-4 py-3 text-right">
+                          {attempt.status === 'SUBMITTED' ? (
+                            <Link to={`/admin/attempts/${attempt.id as string}`} className="text-xs font-semibold text-govt-700 underline">Review</Link>
+                          ) : (
+                            <span className="text-xs text-navy-400">In progress</span>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}
@@ -250,14 +260,23 @@ export function AdminUsersPage() {
   const [removing, setRemoving] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState('');
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
 
   const { data: users, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-users'],
+    queryKey: ['admin-users', page, search, statusFilter],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from('profiles')
-        .select('id, email, full_name, role, status, referral_code, created_at, last_active_at, entry_source, birth_year, guardian_consent_at, suspended_at')
-        .order('created_at', { ascending: false });
+        .select('id, email, full_name, role, status, referral_code, created_at, last_active_at, entry_source, birth_year, guardian_email, guardian_consent_at, guardian_declined_at, suspended_at')
+        .order('created_at', { ascending: false })
+        .range(page * 50, page * 50 + 49);
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`);
+      if (statusFilter === 'ACTIVE' || statusFilter === 'SUSPENDED') query = query.eq('status', statusFilter);
+      if (statusFilter === 'PENDING_GUARDIAN') {
+        query = query.is('guardian_consent_at', null).gt('birth_year', new Date().getFullYear() - 18);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       return data || [];
     },
@@ -317,15 +336,7 @@ export function AdminUsersPage() {
     return new Date().getFullYear() - birthYear < 18;
   };
 
-  const filtered = (users || []).filter((u: Record<string, unknown>) => {
-    if (statusFilter === 'PENDING_GUARDIAN') {
-      if (!isMinor(u) || u.guardian_consent_at) return false;
-    } else if (statusFilter !== 'ALL' && u.status !== statusFilter) return false;
-    if (!search) return true;
-    const name = (u.full_name as string) || '';
-    const email = (u.email as string) || '';
-    return name.toLowerCase().includes(search.toLowerCase()) || email.toLowerCase().includes(search.toLowerCase());
-  });
+  const filtered = users || [];
 
   const roleColors: Record<string, string> = {
     ADMIN: 'bg-red-100 text-red-700',
@@ -353,13 +364,13 @@ export function AdminUsersPage() {
               type="text"
               placeholder="Search by name or email…"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(0); }}
               className="w-full rounded-lg border border-navy-300 bg-white py-2.5 pl-10 pr-3 text-sm text-navy-900 placeholder:text-navy-400 focus:border-govt-500 focus:outline-none focus:ring-1 focus:ring-govt-500"
             />
           </div>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }}
             className="rounded-lg border border-navy-300 bg-white px-3 py-2.5 text-sm text-navy-900"
           >
             <option value="ALL">All statuses</option>
@@ -415,6 +426,52 @@ export function AdminUsersPage() {
                         >
                           {u.status === 'SUSPENDED' ? 'Unsuspend' : 'Suspend'}
                         </button>
+                        {isMinor(u) && !u.guardian_consent_at && (
+                          <>
+                            <button
+                              onClick={async () => {
+                                setSavingId(u.id as string);
+                                const { data, error } = await supabase.functions.invoke('guardian-consent', {
+                                  body: { user_id: u.id, guardian_email: u.guardian_email, admin_resend: true },
+                                });
+                                setSavingId(null);
+                                if (error || data?.error) toast.error(data?.error || error?.message || 'Could not resend consent email');
+                                else toast.success(data?.emailed ? 'Consent email resent' : 'Consent request saved. Email was not sent.');
+                              }}
+                              className="flex h-8 items-center rounded-lg border border-navy-300 px-2 text-xs"
+                            >
+                              Resend consent
+                            </button>
+                            <button
+                              onClick={async () => {
+                                const { error } = await supabase.rpc('admin_override_guardian_consent', { p_user_id: u.id, p_approve: true, p_note: 'Staff override' });
+                                if (error) toast.error(error.message);
+                                else {
+                                  toast.success('Guardian approval recorded');
+                                  void supabase.functions.invoke('guardian-consent', { body: { action: 'notify_student', user_id: u.id, approved: true } });
+                                  queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+                                }
+                              }}
+                              className="flex h-8 items-center rounded-lg border border-emerald-200 px-2 text-xs text-emerald-700"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              onClick={async () => {
+                                const { error } = await supabase.rpc('admin_override_guardian_consent', { p_user_id: u.id, p_approve: false, p_note: 'Staff override' });
+                                if (error) toast.error(error.message);
+                                else {
+                                  toast.success('Guardian decline recorded');
+                                  void supabase.functions.invoke('guardian-consent', { body: { action: 'notify_student', user_id: u.id, approved: false } });
+                                  queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+                                }
+                              }}
+                              className="flex h-8 items-center rounded-lg border border-red-200 px-2 text-xs text-red-700"
+                            >
+                              Decline
+                            </button>
+                          </>
+                        )}
                         <button
                           onClick={() => { setRemovingUser(u); setConfirmEmail(''); }}
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 transition-colors hover:bg-red-50"
@@ -437,6 +494,11 @@ export function AdminUsersPage() {
               </Card>
             ))}
             {filtered.length === 0 && <p className="py-8 text-center text-sm text-navy-400">No users found.</p>}
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
+              <span className="text-xs text-navy-500">Page {page + 1}</span>
+              <Button variant="outline" size="sm" disabled={(users || []).length < 50} onClick={() => setPage((p) => p + 1)}>Next</Button>
+            </div>
           </div>
         )}
 
@@ -643,7 +705,7 @@ export function AdminDeletionRequestsPage() {
                     const profile = req.profiles as Record<string, unknown> | null;
                     return (
                       <tr key={req.id as string}>
-                        <td className="px-4 py-3 font-medium text-navy-800">{profile?.full_name as string || 'Unknown'}</td>
+                        <td className="px-4 py-3 font-medium text-navy-800">{profile?.full_name as string || (req.user_id ? 'Unknown' : 'Deleted account')}</td>
                         <td className="px-4 py-3 text-navy-600">{req.requested_by_role as string}</td>
                         <td className="px-4 py-3 text-navy-600">{req.source as string}</td>
                         <td className="px-4 py-3"><span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', statusColors[req.status as string] || statusColors.REQUESTED)}>{req.status as string}</span></td>
@@ -746,7 +808,7 @@ export function AdminRankingsPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('attempts')
-        .select('id, score, user_id, mock_test:mock_test_id(title, total_marks), profiles:user_id(full_name)')
+        .select('id, score, user_id, mock_test:mock_test_id(title, total_marks), public_profiles:user_id(handle, opt_in_leaderboard, hidden_by_admin)')
         .eq('status', 'SUBMITTED')
         .order('score', { ascending: false })
         .limit(20);
@@ -773,16 +835,19 @@ export function AdminRankingsPage() {
                 <tr><th className="px-4 py-3">Rank</th><th className="px-4 py-3">Student</th><th className="px-4 py-3">Mock</th><th className="px-4 py-3">Score</th></tr>
               </thead>
               <tbody className="divide-y divide-navy-100">
-                {(topAttempts || []).map((att: Record<string, unknown>, idx: number) => {
+                {(topAttempts || []).filter((att: Record<string, unknown>) => {
+                  const profile = att.public_profiles as Record<string, unknown> | null;
+                  return Boolean(profile?.opt_in_leaderboard) && !profile?.hidden_by_admin;
+                }).map((att: Record<string, unknown>, idx: number) => {
                   const mock = att.mock_test as Record<string, unknown> | null;
-                  const profile = att.profiles as Record<string, unknown> | null;
+                  const profile = att.public_profiles as Record<string, unknown> | null;
                   const score = Number(att.score) || 0;
                   const total = Number(mock?.total_marks) || 0;
                   const pct = total > 0 ? Math.round((score / total) * 100) : 0;
                   return (
                     <tr key={att.id as string}>
                       <td className="px-4 py-3"><span className={cn('flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold', idx < 3 ? 'bg-amber-100 text-amber-700' : 'bg-navy-100 text-navy-500')}>{idx + 1}</span></td>
-                      <td className="px-4 py-3 font-medium text-navy-800">{profile?.full_name as string || 'Unknown'}</td>
+                      <td className="px-4 py-3 font-medium text-navy-800">{profile?.handle as string || 'Hidden'}</td>
                       <td className="px-4 py-3 text-navy-600">{mock?.title as string || '—'}</td>
                       <td className="px-4 py-3"><span className="font-bold text-navy-900">{score}</span><span className="text-navy-400">/{total} ({pct}%)</span></td>
                     </tr>
@@ -1090,9 +1155,10 @@ export function AdminSupportPage() {
     queryFn: async () => {
       let query = supabase
         .from('support_inquiries')
-        .select('id, name, email, subject, message, status, internal_notes, public_reply, replied_at, handled_by, created_at, updated_at, resolved_at')
+        .select('id, name, email, subject, message, status, internal_notes, public_reply, replied_at, handled_by, created_at, updated_at, resolved_at, user_id, follow_up, follow_up_at, priority')
+        .order('priority', { ascending: false })
         .order('created_at', { ascending: false })
-        .limit(100);
+        .limit(300);
       if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
       const { data, error } = await query;
       if (error) throw error;
@@ -1122,6 +1188,11 @@ export function AdminSupportPage() {
     if (error) {
       toast.error(error.message);
     } else {
+      if (patch.public_reply) {
+        void supabase.functions.invoke('support-notify', {
+          body: { action: 'reply', inquiry_id: id, reply: patch.public_reply },
+        });
+      }
       toast.success('Inquiry updated');
       queryClient.invalidateQueries({ queryKey: ['admin-support-inquiries'] });
     }
@@ -1192,8 +1263,8 @@ export function AdminSupportPage() {
                     {(inquiries || []).map((inq) => (
                       <tr key={inq.id} className="hover:bg-navy-50">
                         <td className="px-4 py-3">
-                          <p className="font-medium text-navy-900">{inq.name}</p>
-                          <p className="text-xs text-navy-500">{inq.email}</p>
+                          <p className="font-medium text-navy-900">{inq.name}{inq.priority ? ' · Priority' : ''}</p>
+                          <p className="text-xs text-navy-500">{inq.email}{inq.user_id ? '' : ' · Contact form'}</p>
                         </td>
                         <td className="px-4 py-3 text-navy-700">{inq.subject}</td>
                         <td className="px-4 py-3">
@@ -1233,6 +1304,12 @@ export function AdminSupportPage() {
                 <p className="mb-3 text-sm text-navy-800">{selected.subject}</p>
                 <p className="text-xs font-medium text-navy-500">Message</p>
                 <p className="mb-3 whitespace-pre-wrap text-sm text-navy-800">{selected.message}</p>
+                {selected.follow_up && (
+                  <>
+                    <p className="text-xs font-medium text-navy-500">Student follow-up</p>
+                    <p className="mb-3 whitespace-pre-wrap text-sm text-navy-800">{selected.follow_up as string}</p>
+                  </>
+                )}
                 <p className="text-xs font-medium text-navy-500">Reply to student</p>
                 <textarea
                   value={selected.public_reply || ''}
@@ -1271,6 +1348,14 @@ export function AdminSupportPage() {
                     disabled={savingId === selected.id || !(selected.public_reply || '').trim()}
                   >
                     Send reply
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => updateInquiry(selected.id, { public_reply: selected.public_reply || '', status: 'RESOLVED' })}
+                    disabled={savingId === selected.id || !(selected.public_reply || '').trim()}
+                  >
+                    Reply and resolve
                   </Button>
                 </div>
               </div>
@@ -1369,8 +1454,7 @@ export function AdminSettingsPage() {
     setSavingKey(key);
     const { error } = await supabase
       .from('platform_settings')
-      .update({ value: { enabled }, updated_at: new Date().toISOString(), updated_by: user?.id })
-      .eq('key', key);
+      .upsert({ key, value: { enabled }, updated_at: new Date().toISOString(), updated_by: user?.id });
     setSavingKey(null);
     if (error) {
       toast.error(error.message);
@@ -1387,8 +1471,7 @@ export function AdminSettingsPage() {
     setSavingText(key);
     const { error } = await supabase
       .from('platform_settings')
-      .update({ value: { value: val }, updated_at: new Date().toISOString(), updated_by: user?.id })
-      .eq('key', key);
+      .upsert({ key, value: { value: val }, updated_at: new Date().toISOString(), updated_by: user?.id });
     setSavingText(null);
     if (error) {
       toast.error(error.message);
@@ -1397,6 +1480,7 @@ export function AdminSettingsPage() {
       setTextEdits((prev) => { const next = { ...prev }; delete next[key]; return next; });
       queryClient.invalidateQueries({ queryKey: ['platform-settings'] });
       queryClient.invalidateQueries({ queryKey: ['site-settings'] });
+      queryClient.invalidateQueries({ queryKey: ['support-email'] });
     }
   };
 
@@ -1741,11 +1825,13 @@ export function AdminSiteSettingsPage() {
       // Publish: copy draft values to published keys
       const { error: publishError } = await supabase.from('platform_settings').upsert([
         { key: 'SITE_GLOBAL_PUBLISHED', value: { ...global, contact_desks: contactDesks, social_links: socialLinks } },
+        { key: 'support_email', value: { value: global.support_email } },
       ], { onConflict: 'key' });
       if (publishError) throw publishError;
       toast.success('Site settings published');
       queryClient.invalidateQueries({ queryKey: ['site-settings-draft'] });
       queryClient.invalidateQueries({ queryKey: ['public-settings'] });
+      queryClient.invalidateQueries({ queryKey: ['support-email'] });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to publish');
     } finally {

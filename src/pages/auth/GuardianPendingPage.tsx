@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Mail, ShieldCheck } from 'lucide-react';
+import { Mail, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { supabase } from '@/lib/supabase';
@@ -73,6 +73,12 @@ export function GuardianPendingPage() {
               <p className="text-sm text-navy-300">You can use Mock Ninja after a parent or guardian approves this account.</p>
             </div>
           </div>
+          {profile?.guardian_declined_at && (
+            <div className="flex items-start gap-2 rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>A parent or guardian declined this account. You can send a new request, or contact support.</span>
+            </div>
+          )}
           <form onSubmit={(event) => void resend(event)} className="space-y-3">
             <label className="block text-sm text-navy-300">
               Guardian email

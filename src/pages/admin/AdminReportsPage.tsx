@@ -30,7 +30,7 @@ export function AdminReportsPage() {
     queryKey: ['admin-reports'],
     queryFn: async () => {
       const [attempts, students, questions, publishedQ] = await Promise.all([
-        supabase.from('attempts').select('id, score, submitted_at, mock_test_id, user_id', { count: 'exact' }).eq('status', 'SUBMITTED').order('submitted_at', { ascending: false }).limit(50),
+        supabase.from('attempts').select('id, score, submitted_at, mock_test_id, user_id', { count: 'exact' }).eq('status', 'SUBMITTED').order('submitted_at', { ascending: false }),
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'STUDENT'),
         supabase.from('questions').select('*', { count: 'exact', head: true }),
         supabase.from('questions').select('*', { count: 'exact', head: true }).eq('review_status', 'PUBLISHED'),

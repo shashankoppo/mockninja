@@ -1,12 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
+import { toast } from '@/lib/toast';
 
 interface JobRow {
   id: string;
+  chapter_id: number | null;
   question_type: 'MCQ' | 'NUMERICAL';
   difficulty: string;
   requested_count: number;
@@ -18,7 +22,7 @@ interface JobRow {
   cost_paise: number;
   error_message: string | null;
   created_at: string;
-  chapter: { name: string } | null;
+  chapter: { name: string } | { name: string }[] | null;
 }
 
 const STATUS_LABELS: Record<JobRow['status'], string> = {
@@ -39,13 +43,20 @@ function formatRupees(paise: number) {
   return `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
+function chapterName(chapter: JobRow['chapter']) {
+  if (!chapter) return 'Unknown chapter';
+  return Array.isArray(chapter) ? chapter[0]?.name || 'Unknown chapter' : chapter.name;
+}
+
 export function AiJobsTable() {
+  const queryClient = useQueryClient();
+  const [retryingId, setRetryingId] = useState<string | null>(null);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-ai-jobs'],
     queryFn: async () => {
       const { data: rows, error } = await supabase
         .from('ai_generation_jobs')
-        .select('id, question_type, difficulty, requested_count, provider, model, status, created_count, skipped_count, cost_paise, error_message, created_at, chapter:chapter_id(name)')
+        .select('id, chapter_id, question_type, difficulty, requested_count, provider, model, status, created_count, skipped_count, cost_paise, error_message, created_at, chapter:chapter_id(name)')
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -53,6 +64,42 @@ export function AiJobsTable() {
     },
     refetchInterval: (query) => (query.state.data ?? []).some((job) => job.status === 'RUNNING' || job.status === 'QUEUED') ? 8_000 : false,
   });
+
+  const retryJob = async (job: JobRow) => {
+    if (!job.chapter_id) {
+      toast.error('This job has no chapter, so it cannot be retried from here.');
+      return;
+    }
+    setRetryingId(job.id);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('Sign in required');
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-ai-questions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+        },
+        body: JSON.stringify({
+          chapter_id: job.chapter_id,
+          type: job.question_type,
+          difficulty: job.difficulty,
+          count: job.requested_count,
+        }),
+      });
+      const payload = await res.json().catch(() => ({})) as { error?: string };
+      if (!res.ok) throw new Error(payload.error || 'Retry failed');
+      toast.success('Generation retried');
+      await queryClient.invalidateQueries({ queryKey: ['admin-ai-jobs'] });
+      await queryClient.invalidateQueries({ queryKey: ['admin-ai-review-queue'] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Retry failed');
+    } finally {
+      setRetryingId(null);
+    }
+  };
 
   return (
     <Card>
@@ -81,7 +128,8 @@ export function AiJobsTable() {
                 <th className="py-2 pr-4 text-right font-medium">Saved</th>
                 <th className="py-2 pr-4 text-right font-medium">Skipped</th>
                 <th className="py-2 pr-4 font-medium">Model</th>
-                <th className="py-2 text-right font-medium">Cost</th>
+                <th className="py-2 pr-4 text-right font-medium">Cost</th>
+                <th className="py-2 text-right font-medium">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -89,7 +137,7 @@ export function AiJobsTable() {
                 <tr key={job.id} className="border-t border-navy-100 align-top text-navy-800">
                   <td className="py-2 pr-4">{new Date(job.created_at).toLocaleString('en-IN')}</td>
                   <td className="py-2 pr-4">
-                    {job.chapter?.name ?? 'Unknown chapter'}
+                    {chapterName(job.chapter)}
                     <span className="block text-xs text-navy-500">
                       {job.question_type === 'MCQ' ? 'Single choice' : 'Numerical'} · {job.difficulty.toLowerCase()} · {job.requested_count} requested
                     </span>
@@ -103,7 +151,14 @@ export function AiJobsTable() {
                   <td className="py-2 pr-4 text-right tabular-nums">{job.created_count}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{job.skipped_count}</td>
                   <td className="py-2 pr-4">{job.provider} · {job.model}</td>
-                  <td className="py-2 text-right tabular-nums">{formatRupees(job.cost_paise)}</td>
+                  <td className="py-2 pr-4 text-right tabular-nums">{formatRupees(job.cost_paise)}</td>
+                  <td className="py-2 text-right">
+                    {job.status === 'FAILED' && (
+                      <Button variant="outline" size="sm" disabled={retryingId === job.id} onClick={() => void retryJob(job)}>
+                        {retryingId === job.id ? 'Retrying...' : 'Retry'}
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

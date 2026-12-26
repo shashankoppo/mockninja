@@ -88,6 +88,8 @@ export function AdminMocksPage() {
   const [showPrivate, setShowPrivate] = useState(false);
   const [mockSearch, setMockSearch] = useState('');
   const [linkedPreview, setLinkedPreview] = useState<{ id: string; position: number; statement_tex: string; review_status: string }[]>([]);
+  const [pickerPage, setPickerPage] = useState(0);
+  const [csvStart, setCsvStart] = useState(1);
 
   const { data: mocks, isLoading, isError, error: loadError, refetch } = useMockTests();
   const { data: chapters } = useChapters();
@@ -274,6 +276,9 @@ export function AdminMocksPage() {
     }));
 
     setLinkedIds(existingIds);
+    setPickerPage(0);
+    const { data: nextPos } = await supabase.rpc('next_mock_question_position', { p_mock_id: mockId });
+    setCsvStart(typeof nextPos === 'number' ? nextPos : existingIds.size + 1);
     setShowQuestions(true);
   };
 
@@ -298,7 +303,8 @@ export function AdminMocksPage() {
       setLinkedPreview((current) => current.filter((item) => item.id !== q.id).map((item, index) => ({ ...item, position: index + 1 })));
       refetch();
     } else {
-      const position = linkedIds.size + 1;
+      const { data: nextPos } = await supabase.rpc('next_mock_question_position', { p_mock_id: activeMockId });
+      const position = typeof nextPos === 'number' ? nextPos : linkedIds.size + 1;
       const { error: insError } = await supabase
         .from('mock_test_questions')
         .insert({ mock_test_id: activeMockId, question_id: q.id, position, section: 'A' });
@@ -682,13 +688,13 @@ export function AdminMocksPage() {
                     type="text"
                     placeholder={t('admin.searchQuestions')}
                     value={questionSearch}
-                    onChange={(e) => setQuestionSearch(e.target.value)}
+                    onChange={(e) => { setQuestionSearch(e.target.value); setPickerPage(0); }}
                     className="w-full rounded-lg border border-white/10 bg-white/5 py-2 pl-10 pr-3 text-sm text-white placeholder:text-navy-500 focus:border-govt-500 focus:outline-none"
                   />
                 </div>
                 <select
                   value={questionChapter}
-                  onChange={(e) => setQuestionChapter(e.target.value)}
+                  onChange={(e) => { setQuestionChapter(e.target.value); setPickerPage(0); }}
                   className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-govt-500 focus:outline-none"
                 >
                   <option value="">{t('admin.allChapters')}</option>
@@ -706,7 +712,7 @@ export function AdminMocksPage() {
               <div className="border-b border-white/10 p-4">
                 <MockQuestionCsvImport
                   mockId={activeMockId}
-                  startPosition={linkedIds.size + 1}
+                  startPosition={csvStart}
                   onImported={() => openQuestionPicker(activeMockId)}
                 />
               </div>
@@ -715,11 +721,51 @@ export function AdminMocksPage() {
             {linkedPreview.length > 0 && (
               <div className="max-h-40 space-y-2 overflow-y-auto border-b border-white/10 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-navy-400">On this test</p>
-                {linkedPreview.map((item) => (
+                {linkedPreview.map((item, index) => (
                   <div key={item.id} className="flex items-center gap-3 text-sm text-navy-200">
                     <span className="w-6 shrink-0 text-xs text-navy-400">{item.position}</span>
                     <span className="min-w-0 flex-1 truncate">{item.statement_tex.replace(/\$/g, '')}</span>
                     <span className="shrink-0 text-xs text-navy-400">{item.review_status}</span>
+                    <button
+                      type="button"
+                      disabled={index === 0 || !activeMockId}
+                      className="text-xs text-navy-300 disabled:opacity-30"
+                      onClick={async () => {
+                        if (!activeMockId) return;
+                        const next = [...linkedPreview];
+                        const swap = next[index - 1];
+                        next[index - 1] = next[index];
+                        next[index] = swap;
+                        const { error: reorderError } = await supabase.rpc('admin_reorder_mock_questions', {
+                          p_mock_id: activeMockId,
+                          p_question_ids: next.map((row) => row.id),
+                        });
+                        if (reorderError) { setError(reorderError.message); return; }
+                        setLinkedPreview(next.map((row, i) => ({ ...row, position: i + 1 })));
+                      }}
+                    >
+                      Up
+                    </button>
+                    <button
+                      type="button"
+                      disabled={index === linkedPreview.length - 1 || !activeMockId}
+                      className="text-xs text-navy-300 disabled:opacity-30"
+                      onClick={async () => {
+                        if (!activeMockId) return;
+                        const next = [...linkedPreview];
+                        const swap = next[index + 1];
+                        next[index + 1] = next[index];
+                        next[index] = swap;
+                        const { error: reorderError } = await supabase.rpc('admin_reorder_mock_questions', {
+                          p_mock_id: activeMockId,
+                          p_question_ids: next.map((row) => row.id),
+                        });
+                        if (reorderError) { setError(reorderError.message); return; }
+                        setLinkedPreview(next.map((row, i) => ({ ...row, position: i + 1 })));
+                      }}
+                    >
+                      Down
+                    </button>
                   </div>
                 ))}
               </div>
@@ -732,10 +778,15 @@ export function AdminMocksPage() {
                 <p className="py-8 text-center text-sm text-navy-400">{t('admin.noPublishedQuestions')}</p>
               ) : (
                 <div className="space-y-2">
-                  {filteredPickerQuestions.length > 50 && (
-                    <p className="text-xs text-navy-400">Showing the first 50 matches. Search or pick a chapter to narrow the bank.</p>
-                  )}
-                  {filteredPickerQuestions.slice(0, 50).map((q) => {
+                  <div className="flex items-center justify-between text-xs text-navy-400">
+                    <span>{filteredPickerQuestions.length} matches</span>
+                    <div className="flex gap-2">
+                      <button type="button" disabled={pickerPage === 0} onClick={() => setPickerPage((p) => globalThis.Math.max(0, p - 1))}>Previous</button>
+                      <span>Page {pickerPage + 1}</span>
+                      <button type="button" disabled={(pickerPage + 1) * 20 >= filteredPickerQuestions.length} onClick={() => setPickerPage((p) => p + 1)}>Next</button>
+                    </div>
+                  </div>
+                  {filteredPickerQuestions.slice(pickerPage * 20, pickerPage * 20 + 20).map((q) => {
                     const isLinked = linkedIds.has(q.id);
                     return (
                       <div

@@ -2,12 +2,15 @@ import { Link } from 'react-router-dom';
 import { Clock, FileText, ChevronRight, Play, Sparkles, Gift, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { useFreeTests } from '@/features/home/services/queries';
+import { useFreeTests, useHomepageContent } from '@/features/home/services/queries';
+import { sectionCopy } from '@/features/home/services/home-service';
 import { SectionError, SectionSkeleton } from './States';
 import { trackEvent } from '@/features/home/services/analytics';
 
 export function FreeOnMockNinjaSection() {
   const { data, isLoading, isError, refetch } = useFreeTests(6);
+  const { data: homeContent } = useHomepageContent();
+  const heading = sectionCopy(homeContent, 'free_on_mock_ninja', 'Free on Mock Ninja', 'Start practicing with these free mock tests — full scoring, detailed solutions, and performance analytics included.');
 
   if (isLoading) return <SectionSkeleton count={3} />;
   if (isError) return <SectionError onRetry={() => refetch()} />;
@@ -23,9 +26,9 @@ export function FreeOnMockNinjaSection() {
             100% Free — No credit card needed
           </div>
           <h2 className="free-mock-title text-2xl font-bold govt-heading sm:text-3xl">
-            <span className="free-mock-gradient-text">Free on Mock Ninja</span>
+            <span className="free-mock-gradient-text">{heading.title}</span>
           </h2>
-          <p className="free-mock-sub mx-auto mt-2 max-w-xl text-sm">Start practicing with these free mock tests — full scoring, detailed solutions, and performance analytics included.</p>
+          <p className="free-mock-sub mx-auto mt-2 max-w-xl text-sm">{heading.subtitle}</p>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

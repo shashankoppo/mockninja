@@ -78,6 +78,7 @@ const AdminImportPage = lazy(() => import('@/pages/admin/AdminImportPage').then(
 const AdminProctoringPage = lazy(() => import('@/pages/admin/AdminProctoringPage').then((m) => ({ default: m.AdminProctoringPage })));
 const AdminExamSettingsPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminExamSettingsPage })));
 const AdminAttemptsPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminAttemptsPage })));
+const AdminAttemptReviewPage = lazy(() => import('@/pages/admin/AdminAttemptReviewPage').then((m) => ({ default: m.AdminAttemptReviewPage })));
 const AdminRankingsPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminRankingsPage })));
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminUsersPage })));
 const AdminDeletionRequestsPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminDeletionRequestsPage })));
@@ -129,7 +130,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/login', element: withPublicOnly(<LoginPage />) },
   { path: '/signup', element: withPublicOnly(<SignupPage />) },
   { path: '/forgot-password', element: withPublicOnly(<ForgotPasswordPage />) },
-  { path: '/reset-password', element: withPublicOnly(<ResetPasswordPage />) },
+  { path: '/reset-password', element: withSuspense(<ResetPasswordPage />) },
   { path: '/verify-email', element: withSuspense(<VerifyEmailPage />) },
   { path: '/onboarding', element: withAuth(<OnboardingPage />) },
   { path: '/guardian-pending', element: withAuth(<GuardianPendingPage />) },
@@ -205,6 +206,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/admin/pyq', element: withAdmin(<AdminPyqPage />) },
   { path: '/admin/exam-settings', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminExamSettingsPage /></Suspense>) },
   { path: '/admin/attempts', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminAttemptsPage /></Suspense>) },
+  { path: '/admin/attempts/:attemptId', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminAttemptReviewPage /></Suspense>) },
   { path: '/admin/rankings', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminRankingsPage /></Suspense>) },
   { path: '/admin/proctoring', element: withAdmin(<AdminProctoringPage />) },
   { path: '/admin/integrity', element: withAdmin(<AdminIntegrityPage />) },

@@ -26,7 +26,14 @@ type QuestionReport = {
   admin_note: string | null;
   created_at: string;
   resolved_at: string | null;
+  user: { full_name: string | null; email: string | null } | { full_name: string | null; email: string | null }[] | null;
+  mock_test: { title: string } | { title: string }[] | null;
 };
+
+function firstRel<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? value[0] ?? null : value;
+}
 
 const statusOptions: ReportStatus[] = ['ALL', 'OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'];
 
@@ -48,13 +55,18 @@ export function AdminQuestionReportsPage() {
     queryFn: async () => {
       let query = supabase
         .from('question_reports')
-        .select('id, user_id, question_id, attempt_id, mock_test_id, reason, details, status, admin_note, created_at, resolved_at')
+        .select('id, user_id, question_id, attempt_id, mock_test_id, reason, details, status, admin_note, created_at, resolved_at, mock_test:mock_test_id(title)')
         .order('created_at', { ascending: false })
         .limit(100);
       if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
       const { data, error } = await query;
       if (error) throw error;
-      return (data || []) as QuestionReport[];
+      const rows = (data || []) as unknown as QuestionReport[];
+      const userIds = [...new Set(rows.map((row) => row.user_id))];
+      if (userIds.length === 0) return rows;
+      const { data: profiles } = await supabase.from('profiles').select('id, full_name, email').in('id', userIds);
+      const byId = new Map((profiles || []).map((row) => [row.id, { full_name: row.full_name, email: row.email }]));
+      return rows.map((row) => ({ ...row, user: byId.get(row.user_id) ?? null }));
     },
   });
 
@@ -118,10 +130,16 @@ export function AdminQuestionReportsPage() {
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300"><ClipboardCheck className="h-5 w-5" /></div>
                         <div>
                           <div className="flex flex-wrap items-center gap-2"><Badge variant={statusVariant[report.status]}>{report.status.replace('_', ' ')}</Badge><span className="text-xs font-semibold text-navy-300">{report.reason.replace('_', ' ')}</span></div>
-                          <p className="mt-1 text-xs text-navy-500">Submitted {new Date(report.created_at).toLocaleString()} · Student {report.user_id.slice(0, 8)}…</p>
+                          <p className="mt-1 text-xs text-navy-500">
+                            Submitted {new Date(report.created_at).toLocaleString()} · {firstRel(report.user)?.full_name || firstRel(report.user)?.email || `Student ${report.user_id.slice(0, 8)}…`}
+                          </p>
                         </div>
                       </div>
-                      <Link to={`/admin/questions?id=${report.question_id}`} className="font-mono text-[10px] text-govt-300 underline">Open question {report.question_id.slice(0, 8)}…</Link>
+                      <div className="flex flex-col items-end gap-1 text-right">
+                        <Link to={`/admin/questions?id=${report.question_id}`} className="font-mono text-[10px] text-govt-300 underline">Open question {report.question_id.slice(0, 8)}…</Link>
+                        {report.mock_test_id && <Link to="/admin/mocks" className="text-[10px] text-govt-300 underline">{firstRel(report.mock_test)?.title || 'Open mock'}</Link>}
+                        {report.attempt_id && <Link to={`/admin/attempts/${report.attempt_id}`} className="text-[10px] text-govt-300 underline">Review attempt</Link>}
+                      </div>
                     </div>
                     <div className="rounded-lg border border-white/10 bg-white/5 p-3 text-sm leading-6 text-navy-100">{report.details}</div>
                     <div className="grid gap-3 md:grid-cols-[180px_1fr_auto] md:items-end">
