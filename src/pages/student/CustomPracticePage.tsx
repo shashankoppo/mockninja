@@ -25,6 +25,7 @@ const COUNT_OPTIONS = [5, 10, 15, 20, 25, 30];
 const MAX_CHAPTERS = 30;
 
 type DppQuota = { quota: number; used: number; remaining: number; plan_name: string };
+type BankQuota = { quota: number | null; used: number; remaining: number | null; unlimited: boolean; plan_name: string };
 
 export function CustomPracticePage() {
   const navigate = useNavigate();
@@ -54,6 +55,16 @@ export function CustomPracticePage() {
     },
     enabled: !!user,
   });
+  const { data: bankQuota, isError: bankQuotaUnavailable } = useQuery({
+    queryKey: ['bank-dpp-quota', user?.id],
+    queryFn: async () => {
+      const { data, error: quotaError } = await supabase.rpc('student_bank_dpp_quota');
+      if (quotaError) throw quotaError;
+      return data as BankQuota;
+    },
+    enabled: !!user,
+  });
+  const bankExhausted = Boolean(bankQuota && !bankQuota.unlimited && (bankQuota.remaining ?? 0) <= 0);
   const [selected, setSelected] = useState<number[]>([]);
   const [difficulty, setDifficulty] = useState<Difficulty>('ANY');
   const [count, setCount] = useState(10);
@@ -123,6 +134,10 @@ export function CustomPracticePage() {
       setError('Select at least one chapter.');
       return;
     }
+    if (bankExhausted) {
+      setError('Your plan has no question-bank DPPs left this month.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     const { data, error: rpcError } = await supabase.rpc('build_custom_practice_test', {
@@ -140,6 +155,7 @@ export function CustomPracticePage() {
       setError('We could not build this practice test. Please try different settings.');
       return;
     }
+    await queryClient.invalidateQueries({ queryKey: ['bank-dpp-quota', user?.id] });
     navigate(`/mocks/${data}`);
   };
 
@@ -219,7 +235,7 @@ export function CustomPracticePage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-white">Create your DPP</h1>
-            <p className="text-sm text-navy-400">Question-bank DPPs are unlimited on every plan. AI sets are optional fresh questions and use your monthly AI allowance.</p>
+            <p className="text-sm text-navy-400">Daily practice stays available on every plan. Custom question-bank DPPs and AI sets use the monthly allowance on your plan.</p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => navigate('/dpp/custom/history')}>
             Your DPPs
@@ -240,9 +256,21 @@ export function CustomPracticePage() {
         {builder === 'bank' ? (
           <Card className="border-white/10 bg-[#11121c]">
             <CardContent className="space-y-2 p-5 text-sm text-navy-300">
-              <p className="font-semibold text-white">Question bank — unlimited on Free, Pro, and Elite</p>
-              <p>These are published practice questions. Use this when you want exam-faithful drills you can repeat until the method feels automatic.</p>
-              <p>Paid plans add premium mocks, deeper analytics, revision vault, previous-year downloads, and a higher AI allowance. Bank DPPs stay unlimited either way.</p>
+              <p className="font-semibold text-white">Question bank — counted against your monthly DPP allowance</p>
+              <p>These are published practice questions. Free includes 5 of these sets each month. Pro includes 30. Elite is unlimited.</p>
+              <p>
+                {bankQuota
+                  ? bankQuota.unlimited
+                    ? `${bankQuota.plan_name}: unlimited question-bank DPPs this month.`
+                    : `${bankQuota.plan_name}: ${bankQuota.used} used, ${bankQuota.remaining} of ${bankQuota.quota} question-bank DPPs left this month.`
+                  : bankQuotaUnavailable
+                    ? 'Question-bank DPP allowances apply after the latest database update is live.'
+                    : 'Checking your plan allowance…'}
+              </p>
+              <p>The daily practice set does not use this allowance. Paid plans also keep premium mocks, analytics, revision vault, and previous-year downloads.</p>
+              {bankExhausted && (
+                <Link to="/subscription" className="inline-flex font-semibold text-govt-300 underline">Upgrade for more question-bank DPPs</Link>
+              )}
             </CardContent>
           </Card>
         ) : (
@@ -252,7 +280,7 @@ export function CustomPracticePage() {
               <p>Use AI after a bank drill when you want new wording on the same chapters. The set stays private and does not enter the public question bank.</p>
               <p>
                 {quota
-                  ? `${quota.plan_name}: ${quota.remaining} of ${quota.quota} AI DPPs left this month.`
+                  ? `${quota.plan_name}: ${quota.used} used, ${quota.remaining} of ${quota.quota} AI DPPs left this month.`
                   : quotaUnavailable
                     ? 'AI DPP allowances are not available until the latest database update is applied.'
                     : 'Checking your plan allowance…'}
@@ -263,7 +291,7 @@ export function CustomPracticePage() {
                   : 'AI DPPs are turned off by the admin.'}
               </p>
               {(quota?.remaining ?? 1) <= 0 && (
-                <Link to="/subscription" className="inline-flex font-semibold text-govt-300 underline">Upgrade for more AI DPPs, or keep practising with the unlimited question bank</Link>
+                <Link to="/subscription" className="inline-flex font-semibold text-govt-300 underline">Upgrade for more AI DPPs</Link>
               )}
             </CardContent>
           </Card>
@@ -439,7 +467,7 @@ export function CustomPracticePage() {
               <Button
                 onClick={builder === 'ai' ? handleAiBuild : handleBuild}
                 loading={submitting}
-                disabled={selected.length === 0 || submitting || (builder === 'ai' && (!aiLimits.enabled || Boolean(quota && quota.remaining <= 0)))}
+                disabled={selected.length === 0 || submitting || (builder === 'ai' ? (!aiLimits.enabled || Boolean(quota && quota.remaining <= 0)) : bankExhausted)}
               >
                 <Sparkles className="mr-2 h-4 w-4" />
                 {submitting ? 'Building DPP' : builder === 'ai' ? 'Generate and start AI DPP' : 'Build and start DPP'}

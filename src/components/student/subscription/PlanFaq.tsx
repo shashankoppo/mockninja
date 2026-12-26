@@ -15,8 +15,8 @@ const faqItems: { question: string; answer: ReactNode }[] = [
     answer: 'No. Card details are not stored for automatic charges. Renew from Billing or Plans before the expiry date to keep paid privileges.',
   },
   {
-    question: 'Are question-bank DPPs limited on Free?',
-    answer: 'No. Every plan can create unlimited question-bank DPPs. AI-generated DPPs use the monthly allowance shown on each plan.',
+    question: 'Are DPPs limited on Free?',
+    answer: 'Yes. Free includes the daily practice set, 5 question-bank DPPs each month, and 2 AI DPPs each month. Pro raises those allowances, and Elite includes unlimited question-bank DPPs.',
   },
   {
     question: 'Can I request a refund?',

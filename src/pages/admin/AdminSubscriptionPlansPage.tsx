@@ -28,6 +28,7 @@ interface PlanRow {
   pricing_model: PricingModel;
   mock_quota: number | null;
   ai_dpp_monthly_quota: number;
+  bank_dpp_monthly_quota: number | null;
 }
 
 const PLANS_KEY = ['admin-subscription-plans'];
@@ -78,15 +79,15 @@ export function AdminSubscriptionPlansPage() {
   const { data: plans, isLoading, isError, error, refetch } = useQuery({
     queryKey: PLANS_KEY,
     queryFn: async () => {
-      const columns = 'id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota';
+      const columns = 'id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota, bank_dpp_monthly_quota';
       const first = await supabase.from('subscription_plans').select(columns).order('sort_order', { ascending: true });
       if (!first.error) return (first.data || []) as PlanRow[];
       const fallback = await supabase
         .from('subscription_plans')
-        .select('id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota')
+        .select('id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota')
         .order('sort_order', { ascending: true });
       if (fallback.error) throw fallback.error;
-      return (fallback.data || []).map((row) => ({ ...row, ai_dpp_monthly_quota: 0 })) as PlanRow[];
+      return (fallback.data || []).map((row) => ({ ...row, bank_dpp_monthly_quota: null })) as PlanRow[];
     },
   });
 
@@ -206,6 +207,7 @@ export function AdminSubscriptionPlansPage() {
                       {plan.mock_quota !== null && (
                         <p className="mt-1 text-xs font-medium text-navy-700">{plan.mock_quota} mock tests included</p>
                       )}
+                      <p className="mt-1 text-xs font-medium text-navy-700">{plan.bank_dpp_monthly_quota == null ? 'Unlimited' : plan.bank_dpp_monthly_quota} bank DPPs / month</p>
                       <p className="mt-1 text-xs font-medium text-navy-700">{plan.ai_dpp_monthly_quota} AI DPPs / month</p>
                       <p className="mt-1 text-xs text-navy-500">{plan.description || 'No description'}</p>
                       <ul className="mt-3 space-y-1">
@@ -277,6 +279,7 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
     pricing_model: plan?.pricing_model || 'TIERS',
     mock_quota: plan?.mock_quota === null || plan?.mock_quota === undefined ? '' : String(plan.mock_quota),
     ai_dpp_monthly_quota: String(plan?.ai_dpp_monthly_quota ?? 0),
+    bank_dpp_monthly_quota: plan?.bank_dpp_monthly_quota == null ? '' : String(plan.bank_dpp_monthly_quota),
     features_json: (plan?.features_json || []).join('\n'),
     is_active: plan?.is_active ?? true,
     sort_order: plan?.sort_order ?? 0,
@@ -290,6 +293,8 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
     const quota = form.mock_quota.trim();
     const quotaNumber = quota === '' ? null : Number(quota);
     const aiQuota = Number(form.ai_dpp_monthly_quota);
+    const bankQuotaText = form.bank_dpp_monthly_quota.trim();
+    const bankQuota = bankQuotaText === '' ? null : Number(bankQuotaText);
     if (!name) {
       toast.error('Plan name is required');
       return;
@@ -310,6 +315,10 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
       toast.error('AI DPP allowance must be a whole number of 0 or more');
       return;
     }
+    if (bankQuota !== null && (!Number.isInteger(bankQuota) || bankQuota < 0)) {
+      toast.error('Bank DPP allowance must be blank for unlimited, or a whole number of 0 or more');
+      return;
+    }
     setSaving(true);
     const payload = {
       name,
@@ -320,6 +329,7 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
       pricing_model: form.pricing_model,
       mock_quota: quotaNumber,
       ai_dpp_monthly_quota: aiQuota,
+      bank_dpp_monthly_quota: bankQuota,
       features_json: form.features_json.split('\n').map((s) => s.trim()).filter(Boolean),
       is_active: form.is_active,
       sort_order: Number(form.sort_order),
@@ -383,6 +393,9 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanRow | null; onClose:
             </label>
             <label className="text-xs text-white/70">AI DPPs / month
               <input type="number" min={0} value={form.ai_dpp_monthly_quota} onChange={(e) => setForm({ ...form, ai_dpp_monthly_quota: e.target.value })} className={inputClass} />
+            </label>
+            <label className="text-xs text-white/70">Bank DPPs / month
+              <input type="number" min={0} value={form.bank_dpp_monthly_quota} placeholder="Unlimited" onChange={(e) => setForm({ ...form, bank_dpp_monthly_quota: e.target.value })} className={inputClass} />
             </label>
             <label className="text-xs text-white/70">Sort order
               <input type="number" min={0} value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} className={inputClass} />

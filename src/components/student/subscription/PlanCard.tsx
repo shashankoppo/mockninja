@@ -2,7 +2,7 @@ import { Check, Crown, CreditCard, Lock, Sparkles, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { displayPlanFeatures } from '@/lib/plan-features';
+import { bankDppAllowanceLabel, displayPlanFeatures } from '@/lib/plan-features';
 import { isFreePlan } from '@/lib/plans';
 
 export interface Plan {
@@ -18,6 +18,7 @@ export interface Plan {
   pricing_model?: 'TIERS' | 'BUNDLES';
   mock_quota?: number | null;
   ai_dpp_monthly_quota?: number | null;
+  bank_dpp_monthly_quota?: number | null;
 }
 
 const planIcons: Record<string, typeof Crown> = {
@@ -116,7 +117,7 @@ export function PlanCard({
         {typeof plan.mock_quota === 'number' && (
           <p className="mt-4 text-sm font-semibold text-white">{plan.mock_quota} mock tests included</p>
         )}
-        <p className="mt-4 text-sm font-semibold text-white">Unlimited question-bank DPPs</p>
+        <p className="mt-4 text-sm font-semibold text-white">{bankDppAllowanceLabel(plan.bank_dpp_monthly_quota ?? (isFree ? 5 : plan.slug === 'pro' ? 30 : plan.slug === 'elite' ? null : 20))}</p>
         {typeof plan.ai_dpp_monthly_quota === 'number' && (
           <p className="mt-1 text-sm font-semibold text-white">{plan.ai_dpp_monthly_quota} AI-generated DPPs each month</p>
         )}

@@ -264,7 +264,7 @@ Technical partner of Mock Ninja.`;
                   {typeof billingPlan?.mock_quota === 'number' && (
                     <p className="text-xs text-navy-300">{billingPlan.mock_quota} mock tests included</p>
                   )}
-                  <p className="text-xs text-navy-300">Question-bank DPPs: unlimited</p>
+                  <p className="text-xs text-navy-300">Question-bank DPPs follow your plan allowance</p>
                   {typeof aiQuota?.remaining === 'number' && (
                     <p className="text-xs text-navy-300">
                       AI DPPs left this month: <span className="font-semibold text-white">{aiQuota.remaining}</span>
@@ -291,7 +291,7 @@ Technical partner of Mock Ninja.`;
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm text-navy-400">You are on the Free plan.</p>
-                  <p className="mt-1 text-xs text-navy-300">Question-bank DPPs: unlimited</p>
+                  <p className="mt-1 text-xs text-navy-300">Free includes 5 question-bank DPPs each month</p>
                   {typeof aiQuota?.remaining === 'number' && (
                     <p className="mt-1 text-xs text-navy-300">
                       AI DPPs left this month: <span className="font-semibold text-white">{aiQuota.remaining}</span>

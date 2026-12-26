@@ -34,12 +34,12 @@ export function SubscriptionPlansPage() {
   } = useQuery({
     queryKey: ['subscription-plans'],
     queryFn: async () => {
-      const columns = 'id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota';
+      const columns = 'id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota, bank_dpp_monthly_quota';
       const first = await supabase.from('subscription_plans').select(columns).eq('is_active', true).order('sort_order');
       if (!first.error) return (first.data || []) as Plan[];
       const fallback = await supabase
         .from('subscription_plans')
-        .select('id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota')
+        .select('id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota')
         .eq('is_active', true)
         .order('sort_order');
       if (fallback.error) throw fallback.error;
@@ -126,7 +126,7 @@ export function SubscriptionPlansPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-govt-300">Plans</p>
         <h1 className="mt-2 text-3xl font-bold text-white sm:text-4xl">Choose your prep plan</h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-navy-300">
-          Question-bank DPPs stay unlimited on every plan. Paid plans add premium mocks, analytics, downloads, and a higher AI allowance. Payments are one-time for each period.
+          Free includes 5 question-bank DPPs and 2 AI DPPs each month. Paid plans raise those allowances and unlock premium mocks, analytics, and downloads. Payments are one-time for each period.
         </p>
       </header>
 

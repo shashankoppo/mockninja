@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/lib/auth';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent } from '@/components/ui/card';
@@ -24,6 +25,8 @@ const COUNT_OPTIONS = [5, 10, 15, 20, 25, 30];
 export function ChapterPracticePage() {
   const { chapterId } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
   const id = Number(chapterId);
   const [difficulty, setDifficulty] = useState<Difficulty>('ANY');
   const [count, setCount] = useState(10);
@@ -51,8 +54,23 @@ export function ChapterPracticePage() {
     },
   });
 
+  const { data: bankQuota } = useQuery({
+    queryKey: ['bank-dpp-quota', user?.id],
+    queryFn: async () => {
+      const { data, error: quotaError } = await supabase.rpc('student_bank_dpp_quota');
+      if (quotaError) throw quotaError;
+      return data as { quota: number | null; used: number; remaining: number | null; unlimited: boolean; plan_name: string };
+    },
+    enabled: !!user,
+  });
+  const bankExhausted = Boolean(bankQuota && !bankQuota.unlimited && (bankQuota.remaining ?? 0) <= 0);
+
   const start = async () => {
     if (!chapter) return;
+    if (bankExhausted) {
+      setError('Your plan has no question-bank DPPs left this month. Daily practice is still available.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     const { data, error: rpcError } = await supabase.rpc('build_custom_practice_test', {
@@ -66,6 +84,7 @@ export function ChapterPracticePage() {
       setError(rpcError?.message || 'We could not start this chapter practice. Try fewer questions.');
       return;
     }
+    await queryClient.invalidateQueries({ queryKey: ['bank-dpp-quota', user?.id] });
     navigate(`/mocks/${data}`);
   };
 
@@ -89,7 +108,14 @@ export function ChapterPracticePage() {
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-govt-300">{chapter.subject} · Class {chapter.class_level}</p>
                   <h1 className="text-2xl font-bold text-white">{chapter.name}</h1>
-                  <p className="mt-1 text-sm text-navy-300">Build a private practice paper from this chapter, then start the exam.</p>
+                  <p className="mt-1 text-sm text-navy-300">Build a private practice paper from this chapter, then start the exam. This uses your monthly question-bank DPP allowance.</p>
+                  {bankQuota && (
+                    <p className="mt-1 text-sm text-navy-400">
+                      {bankQuota.unlimited
+                        ? `${bankQuota.plan_name}: unlimited question-bank DPPs this month.`
+                        : `${bankQuota.plan_name}: ${bankQuota.remaining} of ${bankQuota.quota} question-bank DPPs left this month.`}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -132,8 +158,8 @@ export function ChapterPracticePage() {
               </div>
 
               {error && <p className="text-sm text-red-300">{error}</p>}
-              <Button variant="primary" fullWidth loading={submitting} onClick={() => void start()}>
-                Start chapter practice
+              <Button variant="primary" fullWidth loading={submitting} disabled={bankExhausted} onClick={() => void start()}>
+                {bankExhausted ? 'Monthly DPP allowance used' : 'Start chapter practice'}
               </Button>
             </CardContent>
           </Card>

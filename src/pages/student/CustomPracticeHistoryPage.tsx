@@ -7,7 +7,17 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/lib/auth';
 import { firstRelation } from '@/lib/nested';
+
+type AttemptRow = {
+  id: string;
+  status: string;
+  score: number | null;
+  started_at: string | null;
+  submitted_at: string | null;
+  mock_test_id: string;
+};
 
 type CustomSetRow = {
   id: string;
@@ -16,8 +26,8 @@ type CustomSetRow = {
   difficulty: string;
   question_count: number;
   created_at: string;
-  mock_test: { title: string; total_marks: number } | { title: string; total_marks: number }[] | null;
-  attempts: { id: string; status: string; score: number | null; started_at: string | null; submitted_at: string | null }[];
+  mock_test: { title: string; total_marks: number; kind?: string | null } | { title: string; total_marks: number; kind?: string | null }[] | null;
+  attempts: AttemptRow[];
 };
 
 const DIFFICULTY_LABEL: Record<string, string> = {
@@ -29,20 +39,63 @@ const DIFFICULTY_LABEL: Record<string, string> = {
 
 export function CustomPracticeHistoryPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const { data: sets, isLoading, isError, refetch } = useQuery({
-    queryKey: ['custom-practice-history'],
+    queryKey: ['custom-practice-history', user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      if (!user) return [];
+      const setsRes = await supabase
         .from('custom_practice_sets')
-        .select(
-          'id, mock_test_id, chapter_ids, difficulty, question_count, created_at, mock_test:mock_test_id(title, total_marks), attempts(id, status, score, started_at, submitted_at)',
-        )
+        .select('id, mock_test_id, chapter_ids, difficulty, question_count, created_at, mock_test:mock_test_id(title, total_marks, kind)')
+        .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(50);
-      if (error) throw error;
-      return (data || []) as unknown as CustomSetRow[];
+
+      let rows: Omit<CustomSetRow, 'attempts'>[] = [];
+      if (!setsRes.error) {
+        rows = (setsRes.data || []) as unknown as Omit<CustomSetRow, 'attempts'>[];
+      } else {
+        const mocksRes = await supabase
+          .from('mock_tests')
+          .select('id, title, total_marks, kind, created_at, meta_json')
+          .eq('owner_user_id', user.id)
+          .in('kind', ['CUSTOM_TOPICS', 'AI_STUDIO'])
+          .order('created_at', { ascending: false })
+          .limit(50);
+        if (mocksRes.error) throw mocksRes.error;
+        rows = (mocksRes.data || []).map((mock) => {
+          const meta = (mock.meta_json || {}) as { chapter_ids?: number[]; difficulty?: string; delivered?: number; requested?: number };
+          return {
+            id: mock.id,
+            mock_test_id: mock.id,
+            chapter_ids: Array.isArray(meta.chapter_ids) ? meta.chapter_ids : [],
+            difficulty: meta.difficulty || 'ANY',
+            question_count: meta.delivered || meta.requested || 0,
+            created_at: mock.created_at,
+            mock_test: { title: mock.title, total_marks: mock.total_marks, kind: mock.kind },
+          };
+        });
+      }
+
+      const mockIds = rows.map((row) => row.mock_test_id);
+      let attempts: AttemptRow[] = [];
+      if (mockIds.length > 0) {
+        const attemptsRes = await supabase
+          .from('attempts')
+          .select('id, status, score, started_at, submitted_at, mock_test_id')
+          .eq('user_id', user.id)
+          .in('mock_test_id', mockIds);
+        if (attemptsRes.error) throw attemptsRes.error;
+        attempts = (attemptsRes.data || []) as AttemptRow[];
+      }
+
+      return rows.map((row) => ({
+        ...row,
+        attempts: attempts.filter((attempt) => attempt.mock_test_id === row.mock_test_id),
+      })) as CustomSetRow[];
     },
+    enabled: !!user,
   });
 
   return (
@@ -60,7 +113,7 @@ export function CustomPracticeHistoryPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-white">Your DPPs</h1>
-            <p className="text-sm text-navy-400">Every set you built from published questions, with your latest attempt.</p>
+            <p className="text-sm text-navy-400">Question-bank sets and AI sets you built, with your latest attempt.</p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => refetch()}>
             <RefreshCw className="mr-2 h-4 w-4" />
@@ -123,6 +176,8 @@ export function CustomPracticeHistoryPage() {
                           {mock?.title ?? 'Custom practice test'}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-navy-400">
+                          <span>{mock?.kind === 'AI_STUDIO' ? 'AI set' : 'Question bank'}</span>
+                          <span aria-hidden>·</span>
                           <span>{s.question_count} questions</span>
                           <span aria-hidden>·</span>
                           <span>{DIFFICULTY_LABEL[s.difficulty] ?? s.difficulty}</span>
@@ -148,7 +203,7 @@ export function CustomPracticeHistoryPage() {
                       {status === 'IN_PROGRESS' && attempt ? (
                         <Button size="sm" onClick={() => navigate(`/exam/${attempt.id}`)}>Resume</Button>
                       ) : status === 'SUBMITTED' && attempt ? (
-                        <Button size="sm" variant="outline" onClick={() => navigate(`/results/${attempt.id}`)}>
+                        <Button size="sm" variant="secondary" onClick={() => navigate(`/results/${attempt.id}`)}>
                           View result
                         </Button>
                       ) : (

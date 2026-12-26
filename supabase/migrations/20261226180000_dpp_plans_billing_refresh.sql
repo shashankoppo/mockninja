@@ -1,5 +1,5 @@
--- Daily DPP always refreshes, bank DPPs stay unlimited, paid plans
--- keep privileges until expiry, and billing notifications cover failures.
+-- Daily DPP always refreshes, paid plans keep privileges until expiry,
+-- and billing notifications cover failures. Bank DPP caps are applied later.
 
 ALTER TABLE public.user_subscriptions
   ADD COLUMN IF NOT EXISTS cancel_at_period_end boolean NOT NULL DEFAULT false;
@@ -29,16 +29,16 @@ ALTER TABLE public.notification_log
   ));
 
 UPDATE public.subscription_plans
-SET features_json = '["Unlimited question-bank DPPs","Daily practice set","Chapter-wise practice","Free mock tests","2 AI DPPs each month"]'::jsonb,
-    description = 'Unlimited question-bank DPPs, daily practice, and free mocks.'
+SET features_json = '["Daily practice set","5 question-bank DPPs each month","Chapter practice within the monthly DPP allowance","Free mock tests","2 AI DPPs each month"]'::jsonb,
+    description = 'Daily practice, 5 question-bank DPPs each month, and free mocks.'
 WHERE slug = 'free' OR price_inr = 0;
 
 UPDATE public.subscription_plans
-SET features_json = '["Everything in Free","Premium mock tests","Full performance analytics","Rank predictor and revision vault","Previous-year paper downloads","15 AI DPPs each month"]'::jsonb
+SET features_json = '["Everything in Free","30 question-bank DPPs each month","Premium mock tests","Full performance analytics","Rank predictor and revision vault","Previous-year paper downloads","15 AI DPPs each month"]'::jsonb
 WHERE slug = 'pro';
 
 UPDATE public.subscription_plans
-SET features_json = '["Everything in Pro","40 AI DPPs each month","Personalised study plan","Priority support","Early access to new features"]'::jsonb
+SET features_json = '["Everything in Pro","Unlimited question-bank DPPs","40 AI DPPs each month","Personalised study plan","Priority support","Early access to new features"]'::jsonb
 WHERE slug = 'elite';
 
 CREATE OR REPLACE FUNCTION public.build_daily_target_mock(

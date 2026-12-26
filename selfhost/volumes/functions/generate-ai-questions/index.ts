@@ -177,13 +177,19 @@ async function studentDppAllowance(admin: ReturnType<typeof createClient>, userI
   const start = new Date();
   start.setUTCDate(1);
   start.setUTCHours(0, 0, 0, 0);
-  const { count } = await admin
+  const { count: ledgerCount } = await admin
     .from("ai_usage_ledger")
     .select("id", { count: "exact", head: true })
     .eq("created_by", userId)
     .eq("purpose", "STUDENT_DPP")
     .gte("created_at", start.toISOString());
-  const used = count ?? 0;
+  const { count: setCount } = await admin
+    .from("mock_tests")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_user_id", userId)
+    .eq("kind", "AI_STUDIO")
+    .gte("created_at", start.toISOString());
+  const used = Math.max(ledgerCount ?? 0, setCount ?? 0);
   return { quota, used, remaining: Math.max(0, quota - used), plan_name: planName };
 }
 
@@ -197,6 +203,7 @@ Deno.serve(async (req: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const admin = createClient(supabaseUrl, serviceKey);
   let jobId: string | null = null;
+  let reservedLedgerId: string | null = null;
 
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
@@ -374,6 +381,36 @@ Deno.serve(async (req: Request) => {
     const job = jobResult.data;
     jobId = job.id;
 
+    if (isStudent) {
+      const reserved = await admin.rpc("reserve_student_ai_dpp", { p_user: userId });
+      if (reserved.error || typeof reserved.data !== "string") {
+        const allowance = await studentDppAllowance(admin, userId);
+        if (allowance.remaining <= 0) {
+          await admin.from("ai_generation_jobs").update({
+            status: "FAILED",
+            error_message: reserved.error?.message || "AI DPP allowance used",
+            finished_at: new Date().toISOString(),
+          }).eq("id", jobId);
+          return json({ error: reserved.error?.message || `You have used ${allowance.used} of ${allowance.quota} AI DPPs this month.` }, 403);
+        }
+        const fallback = await admin.from("ai_usage_ledger").insert({
+          purpose: "STUDENT_DPP",
+          created_by: userId,
+        }).select("id").single();
+        if (fallback.error || !fallback.data?.id) {
+          await admin.from("ai_generation_jobs").update({
+            status: "FAILED",
+            error_message: "AI DPP usage could not be recorded",
+            finished_at: new Date().toISOString(),
+          }).eq("id", jobId);
+          return json({ error: "AI DPP usage could not be recorded, so this set was not created." }, 500);
+        }
+        reservedLedgerId = fallback.data.id;
+      } else {
+        reservedLedgerId = reserved.data;
+      }
+    }
+
     const perChapter = Math.max(1, Math.ceil(count / chapters.length));
     let tokensIn = 0;
     let tokensOut = 0;
@@ -494,9 +531,21 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (!isStudent || created > 0) {
+    if (isStudent && reservedLedgerId) {
+      if (created > 0) {
+        const { error: ledgerError } = await admin.from("ai_usage_ledger").update({
+          tokens_in: tokensIn,
+          tokens_out: tokensOut,
+          cost_paise: cost,
+        }).eq("id", reservedLedgerId);
+        if (ledgerError) console.error("AI usage was not updated", ledgerError.message);
+      } else {
+        await admin.from("ai_usage_ledger").delete().eq("id", reservedLedgerId);
+        reservedLedgerId = null;
+      }
+    } else if (!isStudent) {
       const { error: ledgerError } = await admin.from("ai_usage_ledger").insert({
-        purpose: isStudent ? "STUDENT_DPP" : "STUDIO",
+        purpose: "STUDIO",
         tokens_in: tokensIn,
         tokens_out: tokensOut,
         cost_paise: cost,
@@ -527,6 +576,10 @@ Deno.serve(async (req: Request) => {
     if (finishError) throw finishError;
 
     if (finalStatus === "FAILED") {
+      if (reservedLedgerId) {
+        await admin.from("ai_usage_ledger").delete().eq("id", reservedLedgerId);
+        reservedLedgerId = null;
+      }
       return json({ job_id: jobId, status: "FAILED", error: `${errorMessage}. Try again.` }, 502);
     }
 
@@ -556,6 +609,9 @@ Deno.serve(async (req: Request) => {
           finished_at: new Date().toISOString(),
         })
         .eq("id", jobId);
+    }
+    if (reservedLedgerId) {
+      await admin.from("ai_usage_ledger").delete().eq("id", reservedLedgerId);
     }
     const detail = err instanceof Error ? err.message.slice(0, 220) : "Unknown error";
     return json({ job_id: jobId, status: "FAILED", error: `Question generation failed. ${detail}` }, 500);
