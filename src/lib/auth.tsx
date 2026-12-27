@@ -42,7 +42,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const PROFILE_SELECT_PREFERRED =
   'id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, guardian_declined_at, consent_version, entry_source, referral_code, avatar_url, status';
 const PROFILE_SELECT_WITH_STATUS =
-  'id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, consent_version, entry_source, referral_code, avatar_url, status';
+  'id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, guardian_declined_at, consent_version, entry_source, referral_code, avatar_url, status';
 const PROFILE_SELECT_LEGACY =
   'id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, consent_version, entry_source, referral_code, avatar_url';
 

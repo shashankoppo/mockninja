@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { hidePersonalCatalog } from '@/lib/public-catalog';
+import { relationCount } from '@/lib/nested';
 import { cn } from '@/lib/utils';
 
 type FilterType = 'all' | 'full syllabus' | 'subject test' | 'chapter test';
@@ -53,7 +54,7 @@ export function MockTestsPage() {
       if (error) throw error;
       return hidePersonalCatalog((data ?? []).map((mock) => ({
         ...mock,
-        question_count: (mock.mock_test_questions as unknown as [{ count: number }])?.[0]?.count ?? 0,
+        question_count: relationCount(mock.mock_test_questions as { count: number }[] | { count: number } | null),
       }))) as unknown as PublicMock[];
     },
   });

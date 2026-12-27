@@ -105,13 +105,26 @@ export function NotificationsSupportPage() {
     queryKey: ['my-notifications', user?.id],
     queryFn: async () => {
       if (!user) return [];
+      const prefs = await supabase
+        .from('profiles')
+        .select('notif_mock_reminders, notif_streak_alerts, notif_weekly_report, notif_leaderboard_updates, notif_new_tests')
+        .eq('id', user.id)
+        .maybeSingle();
+      const allowed = (type: string) => {
+        if (type === 'DAILY_PRACTICE') return prefs.data?.notif_mock_reminders !== false;
+        if (type === 'INACTIVE_2D' || type === 'INACTIVE_3D') return prefs.data?.notif_streak_alerts !== false;
+        if (type.startsWith('PLAN_')) return prefs.data?.notif_weekly_report !== false;
+        if (type.startsWith('LEADERBOARD')) return prefs.data?.notif_leaderboard_updates !== false;
+        if (type === 'NEW_TEST' || type === 'NEW_MOCK') return prefs.data?.notif_new_tests !== false;
+        return true;
+      };
       const preferred = await supabase
         .from('notification_log')
         .select('id, type, sent_at, read_at, title, body, message')
         .eq('user_id', user.id)
         .order('sent_at', { ascending: false })
         .limit(50);
-      if (!preferred.error) return (preferred.data || []) as NotificationLog[];
+      if (!preferred.error) return ((preferred.data || []) as NotificationLog[]).filter((row) => allowed(row.type));
       if (!isMissingSchemaError(preferred.error)) throw preferred.error;
       const fallback = await supabase
         .from('notification_log')
@@ -125,7 +138,7 @@ export function NotificationsSupportPage() {
         read_at: null,
         title: null,
         body: row.message,
-      }));
+      })).filter((row) => allowed(row.type));
     },
     enabled: !!user,
   });

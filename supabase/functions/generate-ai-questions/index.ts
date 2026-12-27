@@ -16,12 +16,7 @@ import {
   type ProviderSettings,
 } from "./providers.ts";
 import { buildPrompt, isValidQuestion, itemType, normalizeQuestion, type GeneratedQuestion } from "./prompt.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
+import { corsHeadersFor } from "../_shared/cors.ts";
 
 function isMissingRpc(error: { message?: string; code?: string } | null) {
   const message = error?.message || "";
@@ -50,12 +45,6 @@ async function resolveStudentGate(
   }
   return { message: null };
 }
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
 
 const DEFAULT_SETTINGS: ProviderSettings = {
   provider: "litellm",
@@ -222,6 +211,13 @@ async function studentDppAllowance(admin: ReturnType<typeof createClient>, userI
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
@@ -417,31 +413,14 @@ Deno.serve(async (req: Request) => {
     if (isStudent) {
       const reserved = await admin.rpc("reserve_student_ai_dpp", { p_user: userId });
       if (reserved.error || typeof reserved.data !== "string") {
-        const allowance = await studentDppAllowance(admin, userId);
-        if (allowance.remaining <= 0) {
-          await admin.from("ai_generation_jobs").update({
-            status: "FAILED",
-            error_message: reserved.error?.message || "AI DPP allowance used",
-            finished_at: new Date().toISOString(),
-          }).eq("id", jobId);
-          return json({ error: reserved.error?.message || `You have used ${allowance.used} of ${allowance.quota} AI DPPs this month.` }, 403);
-        }
-        const fallback = await admin.from("ai_usage_ledger").insert({
-          purpose: "STUDENT_DPP",
-          created_by: userId,
-        }).select("id").single();
-        if (fallback.error || !fallback.data?.id) {
-          await admin.from("ai_generation_jobs").update({
-            status: "FAILED",
-            error_message: "AI DPP usage could not be recorded",
-            finished_at: new Date().toISOString(),
-          }).eq("id", jobId);
-          return json({ error: "AI DPP usage could not be recorded, so this set was not created." }, 500);
-        }
-        reservedLedgerId = fallback.data.id;
-      } else {
-        reservedLedgerId = reserved.data;
+        await admin.from("ai_generation_jobs").update({
+          status: "FAILED",
+          error_message: reserved.error?.message || "AI DPP allowance could not be reserved",
+          finished_at: new Date().toISOString(),
+        }).eq("id", jobId);
+        return json({ error: reserved.error?.message || "AI DPP usage could not be reserved, so this set was not created." }, 403);
       }
+      reservedLedgerId = reserved.data;
     }
 
     const perChapter = Math.max(1, Math.ceil(count / chapters.length));

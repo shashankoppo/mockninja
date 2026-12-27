@@ -1,12 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { corsHeadersFor } from "../_shared/cors.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { deliverMail, dispatchPendingMail, escapeHtml, renderProductEmail, siteUrl, staffSupportEmail } from "../_shared/mail.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
 
 function periodMs(period: string): number | null {
   if (period === "YEARLY") return 365 * 24 * 60 * 60 * 1000;
@@ -70,6 +65,7 @@ async function loadRazorpay(admin: ReturnType<typeof createClient>) {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req, "GET, POST, PUT, DELETE, OPTIONS");
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }

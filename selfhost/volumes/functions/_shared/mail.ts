@@ -115,16 +115,18 @@ export async function enqueueMail(admin: SupabaseClient, message: MailMessage): 
   return { queued: false, fallback: false, error: error.message };
 }
 
-export async function dispatchPendingMail(admin: SupabaseClient, limit = 25): Promise<DispatchResult> {
+export async function dispatchPendingMail(admin: SupabaseClient, limit = 25, userId?: string): Promise<DispatchResult> {
   const result: DispatchResult = { sent: 0, failed: 0, skipped: 0, pending: 0 };
   const nowIso = new Date().toISOString();
-  const { data, error } = await admin
+  let query = admin
     .from("mail_outbox")
     .select("id, to_email, subject, html, from_kind, attempts, status")
     .in("status", ["pending", "failed"])
     .lte("next_attempt_at", nowIso)
     .order("created_at", { ascending: true })
     .limit(limit);
+  if (userId) query = query.eq("user_id", userId);
+  const { data, error } = await query;
 
   if (error) {
     if (isMissingSchema(error)) return result;
@@ -167,7 +169,9 @@ export async function dispatchPendingMail(admin: SupabaseClient, limit = 25): Pr
     else result.failed += 1;
   }
 
-  const { count } = await admin.from("mail_outbox").select("id", { count: "exact", head: true }).in("status", ["pending", "failed", "sending"]);
+  let pendingQuery = admin.from("mail_outbox").select("id", { count: "exact", head: true }).in("status", ["pending", "failed", "sending"]);
+  if (userId) pendingQuery = pendingQuery.eq("user_id", userId);
+  const { count } = await pendingQuery;
   result.pending = count ?? 0;
   return result;
 }
@@ -193,7 +197,6 @@ export async function allowMailRate(admin: SupabaseClient, bucket: string, key: 
     p_window_seconds: windowSeconds,
   });
   if (error) {
-    if (isMissingSchema(error)) return true;
     console.error("mail_rate_allow failed:", error.message);
     return false;
   }

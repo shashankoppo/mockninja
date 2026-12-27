@@ -155,25 +155,14 @@ export function OnboardingPage() {
     setError(null);
     setLoading(true);
 
-    const { error: updateError } = await supabase
-      .from('profiles')
-      .update({ guardian_email: guardianEmail.trim() })
-      .eq('id', user!.id);
-
-    if (updateError) {
-      setError(updateError.message);
-      setLoading(false);
-      return;
-    }
-
-    const { error: fnError } = await supabase.functions.invoke('guardian-consent', {
+    const { data, error: fnError } = await supabase.functions.invoke('guardian-consent', {
       body: { guardian_email: guardianEmail.trim() },
     });
 
     setLoading(false);
 
-    if (fnError) {
-      setError(fnError.message);
+    if (fnError || data?.error) {
+      setError(data?.error || fnError?.message || 'Could not send the guardian request.');
       return;
     }
 

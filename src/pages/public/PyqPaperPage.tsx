@@ -23,7 +23,7 @@ import {
 
 export function PyqPaperPage() {
   const { paperId } = useParams();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const queryClient = useQueryClient();
   const [asset, setAsset] = useState<PyqAsset>('paper');
   const [downloading, setDownloading] = useState(false);
@@ -34,11 +34,12 @@ export function PyqPaperPage() {
     enabled: Boolean(paperId),
   });
 
-  const { data: hasPaid } = useQuery({
+  const { data: hasPaid, isLoading: paidLoading, isError: paidError } = useQuery({
     queryKey: ['pyq-paid-access', user?.id],
     queryFn: () => fetchHasPaidAccess(user!.id),
     enabled: Boolean(user?.id),
   });
+  const canViewKeys = Boolean(profile?.role === 'ADMIN' || hasPaid);
 
   const { data: view, isLoading: viewLoading, error: viewError, refetch } = useQuery({
     queryKey: ['pyq-view', paperId, asset],
@@ -61,7 +62,7 @@ export function PyqPaperPage() {
     };
   }, [paperId, queryClient]);
 
-  const canDownload = Boolean(hasPaid || view?.can_download);
+  const canDownload = Boolean(canViewKeys || view?.can_download);
 
   const handleDownload = async (nextAsset: PyqAsset = 'paper') => {
     if (!paperId) return;
@@ -134,10 +135,42 @@ export function PyqPaperPage() {
                 <div className="mt-3 grid gap-2">
                   <Button variant={asset === 'paper' ? 'primary' : 'outline'} onClick={() => setAsset('paper')}>Question paper</Button>
                   {paper.has_answer_key && (
-                    <Button variant={asset === 'answer_key' ? 'primary' : 'outline'} onClick={() => setAsset('answer_key')}>Answer key</Button>
+                    <Button
+                      variant={asset === 'answer_key' ? 'primary' : 'outline'}
+                      onClick={() => {
+                        if (paidLoading) return;
+                        if (paidError) {
+                          toast.error('Could not confirm plan access. Try again.');
+                          return;
+                        }
+                        if (!canViewKeys) {
+                          toast.error('Answer keys are available on paid plans.');
+                          return;
+                        }
+                        setAsset('answer_key');
+                      }}
+                    >
+                      {!canViewKeys && <Lock className="h-4 w-4" />} Answer key
+                    </Button>
                   )}
                   {paper.has_solution && (
-                    <Button variant={asset === 'solution' ? 'primary' : 'outline'} onClick={() => setAsset('solution')}>Solution</Button>
+                    <Button
+                      variant={asset === 'solution' ? 'primary' : 'outline'}
+                      onClick={() => {
+                        if (paidLoading) return;
+                        if (paidError) {
+                          toast.error('Could not confirm plan access. Try again.');
+                          return;
+                        }
+                        if (!canViewKeys) {
+                          toast.error('Solutions are available on paid plans.');
+                          return;
+                        }
+                        setAsset('solution');
+                      }}
+                    >
+                      {!canViewKeys && <Lock className="h-4 w-4" />} Solution
+                    </Button>
                   )}
                 </div>
               </div>
@@ -145,7 +178,7 @@ export function PyqPaperPage() {
               <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
                 <p className="text-sm font-semibold text-white">Download</p>
                 <p className="mt-2 text-sm text-navy-300">
-                  Anyone can view published papers here. File download is reserved for paid plans.
+                  Anyone can view published question papers here. Answer keys, solutions, and downloads are reserved for paid plans.
                 </p>
                 {canDownload ? (
                   <Button className="mt-4" fullWidth loading={downloading} onClick={() => void handleDownload(asset)}>

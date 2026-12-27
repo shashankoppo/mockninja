@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { hidePersonalCatalog } from '@/lib/public-catalog';
+import { relationCount } from '@/lib/nested';
 import { sanitizeFaqItems, sanitizePublicClaim } from '@/lib/honest-copy';
 import type {
   PlatformStats,
@@ -59,7 +60,7 @@ export async function fetchFreeTests(limit = 6): Promise<FeaturedTest[]> {
     access: m.access,
     mode: m.mode,
     kind: m.kind,
-    question_count: (m.mock_test_questions as unknown as [{ count: number }])?.[0]?.count ?? 0,
+    question_count: relationCount(m.mock_test_questions as { count: number }[] | { count: number } | null),
     is_featured: false,
     featured_order: 0,
   })) as FeaturedTest[]);

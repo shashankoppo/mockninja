@@ -1,10 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
+import { corsHeadersFor } from "../_shared/cors.ts";
 
 interface ParsedRow {
   chapter_id: number;
@@ -158,6 +153,7 @@ function jsonToRow(obj: Record<string, unknown>): Record<string, string> {
 }
 
 Deno.serve(async (req) => {
+  const corsHeaders = corsHeadersFor(req, "GET, POST, PUT, DELETE, OPTIONS");
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }

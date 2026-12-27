@@ -1,11 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
+import { corsHeadersFor } from "../_shared/cors.ts";
 import { allowMailRate, deliverMail, dispatchPendingMail, escapeHtml, renderProductEmail, siteUrl } from '../_shared/mail.ts';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
-};
 
 interface ConsentRequest {
   guardian_email?: string;
@@ -65,6 +60,7 @@ function randomToken() {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req, "GET, POST, PUT, DELETE, OPTIONS");
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
@@ -132,7 +128,7 @@ Deno.serve(async (req: Request) => {
     const targetUserId = caller?.role === 'ADMIN' && body.user_id ? body.user_id : user.id;
     const { data: profile } = await serviceClient
       .from('profiles')
-      .select('full_name, birth_year, guardian_consent_at, guardian_email')
+      .select('email, full_name, birth_year, guardian_consent_at, guardian_email')
       .eq('id', targetUserId)
       .maybeSingle();
     const guardianEmail = (body.guardian_email || profile?.guardian_email || '').trim().toLowerCase();
@@ -153,6 +149,13 @@ Deno.serve(async (req: Request) => {
 
     if (!guardianEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) {
       return new Response(JSON.stringify({ error: 'Valid guardian email required' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const studentEmail = (profile?.email || user.email || '').trim().toLowerCase();
+    if (studentEmail && guardianEmail === studentEmail) {
+      return new Response(JSON.stringify({ error: 'Use a parent or guardian email, not the student account email.' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -190,7 +193,7 @@ Deno.serve(async (req: Request) => {
 
     const { error: updateError } = await serviceClient
       .from('profiles')
-      .update({ guardian_email: guardianEmail })
+      .update({ guardian_email: guardianEmail, guardian_declined_at: null })
       .eq('id', targetUserId);
 
     if (updateError) {

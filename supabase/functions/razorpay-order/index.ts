@@ -1,12 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { corsHeadersFor } from "../_shared/cors.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { deliverMail, dispatchPendingMail, escapeHtml, isMissingSchema, renderProductEmail, siteUrl } from "../_shared/mail.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
 
 function isMissingRpc(error: { message?: string; code?: string } | null) {
   const message = error?.message || "";
@@ -198,6 +193,7 @@ async function activatePaidPlan(
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req, "GET, POST, PUT, DELETE, OPTIONS");
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
@@ -272,9 +268,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body?.action === "plan_emails") {
-      const { error: sweepError } = await adminClient.rpc("sweep_mail_events");
-      if (sweepError && !isMissingSchema(sweepError)) console.error("Plan mail sweep failed:", sweepError.message);
-      const dispatch = await dispatchPendingMail(adminClient, 25);
+      const dispatch = await dispatchPendingMail(adminClient, 25, user.id);
       return new Response(JSON.stringify({ emailed: true, dispatch }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

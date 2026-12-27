@@ -1,11 +1,6 @@
 // Mistake Re-attempt Edge Function: build a private mock from the student's wrong or unanswered questions
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
-};
+import { corsHeadersFor } from "../_shared/cors.ts";
 
 function isMissingRpc(error: { message?: string; code?: string } | null) {
   const message = error?.message || '';
@@ -38,6 +33,7 @@ async function resolveStudentGate(
 type AttemptRow = { id: string; status: string; user_id: string; mock_test_id: string };
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req, "GET, POST, PUT, DELETE, OPTIONS");
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 200, headers: corsHeaders });
   }

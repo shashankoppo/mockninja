@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
 import { fetchHasEliteAccess } from '@/lib/plan-access';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
+import { toast } from '@/lib/toast';
 import { Skeleton as PlanSkeleton } from '@/components/ui/skeleton';
 
 function currentWeekKey() {
@@ -34,7 +35,7 @@ export function StudyPlanPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const { data: hasElite, isLoading: eliteLoading } = useQuery({
+  const { data: hasElite, isLoading: eliteLoading, isError: eliteError, refetch: refetchElite } = useQuery({
     queryKey: ['elite-access', user?.id],
     queryFn: () => fetchHasEliteAccess(user!.id),
     enabled: !!user,
@@ -75,12 +76,20 @@ export function StudyPlanPage() {
         .eq('user_id', user.id)
         .eq('week_key', weekKey)
         .eq('day_name', day);
-      if (!error) void queryClient.invalidateQueries({ queryKey: ['study-plan-completions', user.id, weekKey] });
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ['study-plan-completions', user.id, weekKey] });
     } else {
       const { error } = await supabase
         .from('study_plan_completions')
         .insert({ user_id: user.id, week_key: weekKey, day_name: day });
-      if (!error) void queryClient.invalidateQueries({ queryKey: ['study-plan-completions', user.id, weekKey] });
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ['study-plan-completions', user.id, weekKey] });
     }
   };
 
@@ -115,13 +124,14 @@ export function StudyPlanPage() {
     queryKey: ['attempts-plan', user?.id],
     queryFn: async () => {
       if (!user) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('attempts')
         .select('id, score, submitted_at, mock_test_id, mock_test:mock_test_id(title, total_marks)')
         .eq('user_id', user.id)
         .eq('status', 'SUBMITTED')
         .order('submitted_at', { ascending: false })
         .limit(10);
+      if (error) throw error;
       return data || [];
     },
     enabled: !!user,
@@ -219,7 +229,7 @@ export function StudyPlanPage() {
     : 0;
 
   const completedCount = completedDays.size;
-  const { data: weeklyGoal = 5 } = useQuery({
+  const { data: weeklyGoal = 5, isError: weeklyGoalError, error: weeklyGoalLoadError, refetch: refetchWeeklyGoal } = useQuery({
     queryKey: ['weekly-goal', user?.id],
     enabled: !!user,
     queryFn: async () => {
@@ -228,7 +238,7 @@ export function StudyPlanPage() {
         .select('weekly_goal')
         .eq('id', user!.id)
         .maybeSingle();
-      if (goalError) return 5;
+      if (goalError) throw goalError;
       const value = Number(data?.weekly_goal);
       return Number.isFinite(value) && value >= 1 && value <= 7 ? value : 5;
     },
@@ -238,7 +248,10 @@ export function StudyPlanPage() {
   const saveWeeklyGoal = async (next: number) => {
     if (!user) return;
     const { error: goalError } = await supabase.from('profiles').update({ weekly_goal: next }).eq('id', user.id);
-    if (goalError) return;
+    if (goalError) {
+      toast.error(goalError.message);
+      return;
+    }
     void queryClient.invalidateQueries({ queryKey: ['weekly-goal', user.id] });
   };
   const streak = (streakData as { streak: number })?.streak ?? 0;
@@ -249,6 +262,14 @@ export function StudyPlanPage() {
     return (
       <StudentLayout>
         <PlanSkeleton className="h-32 w-full" />
+      </StudentLayout>
+    );
+  }
+
+  if (eliteError) {
+    return (
+      <StudentLayout>
+        <ErrorState title="Could not confirm Elite access" action={<Button variant="secondary" onClick={() => { void refetchElite(); }}>Try again</Button>} />
       </StudentLayout>
     );
   }
@@ -334,6 +355,9 @@ export function StudyPlanPage() {
         </div>
 
         {/* Weekly goal tracker */}
+        {weeklyGoalError ? (
+          <ErrorState title="Could not load weekly goal" description={weeklyGoalLoadError instanceof Error ? weeklyGoalLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchWeeklyGoal(); }}>Try again</Button>} />
+        ) : (
         <Card className="border-white/10 bg-[#11121c]">
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -369,6 +393,7 @@ export function StudyPlanPage() {
             </div>
           </CardContent>
         </Card>
+        )}
 
         {/* Weekly schedule */}
         <Card className="border-white/10 bg-[#11121c]">

@@ -107,8 +107,7 @@ function NotificationDropdown({ onClose }: { onClose: () => void }) {
         .from('user_daily_mocks')
         .select('mock_test_id, for_date')
         .eq('user_id', user.id)
-        .order('for_date', { ascending: false })
-        .limit(1)
+        .eq('for_date', new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()))
         .maybeSingle();
       if (error) throw error;
       return data as { mock_test_id: string; for_date: string } | null;

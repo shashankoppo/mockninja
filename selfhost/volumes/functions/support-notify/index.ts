@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
+import { corsHeadersFor } from "../_shared/cors.ts";
 import {
   allowMailRate,
   deliverMail,
@@ -7,12 +8,6 @@ import {
   renderProductEmail,
   staffSupportEmail,
 } from '../_shared/mail.ts';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
-};
 
 interface InquiryPayload {
   inquiry_id: string;
@@ -31,6 +26,7 @@ function clamp(value: unknown, max: number): string {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req, "GET, POST, PUT, DELETE, OPTIONS");
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 200, headers: corsHeaders });
   }

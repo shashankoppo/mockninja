@@ -44,7 +44,7 @@ export function ProgressPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const { data: hasPaidAccess, isLoading: paidLoading } = useQuery({
+  const { data: hasPaidAccess, isLoading: paidLoading, isError: paidError, refetch: refetchPaid } = useQuery({
     queryKey: ['paid-access', user?.id],
     queryFn: () => fetchHasPaidAccess(user!.id),
     enabled: !!user,
@@ -157,6 +157,14 @@ export function ProgressPage() {
     return (
       <StudentLayout>
         <Skeleton className="h-32 w-full" />
+      </StudentLayout>
+    );
+  }
+
+  if (paidError) {
+    return (
+      <StudentLayout>
+        <ErrorState title="Could not confirm plan access" action={<Button variant="secondary" onClick={() => { void refetchPaid(); }}>Try again</Button>} />
       </StudentLayout>
     );
   }

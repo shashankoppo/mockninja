@@ -15,6 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { dailyMockGenerate, type DailyMockDifficulty } from '@/lib/exam-api';
 import { cn } from '@/lib/utils';
+import { ErrorState } from '@/components/common/ErrorState';
 
 interface MockTestInfo {
   id: string;
@@ -77,19 +78,22 @@ export function DppStudentPage() {
     enabled: !!user,
   });
 
-  const { data: history, isLoading: historyLoading } = useQuery<DailyMockRow[]>({
+  const { data: history, isLoading: historyLoading, isError: historyError, error: historyLoadError, refetch: refetchHistory } = useQuery<DailyMockRow[]>({
     queryKey: ['dpp-history', user?.id],
     queryFn: async () => {
       if (!user) return [];
-      const { data } = await supabase
+      const since = shiftIstDate(istDateKey(), -30);
+      const { data, error: loadError } = await supabase
         .from('user_daily_mocks')
         .select(`
           mock_test_id, for_date,
           mock_test:mock_test_id(id, title, duration_min, total_marks)
         `)
         .eq('user_id', user.id)
+        .gte('for_date', since)
         .order('for_date', { ascending: false })
-        .limit(14);
+        .limit(40);
+      if (loadError) throw loadError;
       return (data || []) as DailyMockRow[];
     },
     enabled: !!user,
@@ -99,12 +103,13 @@ export function DppStudentPage() {
     queryKey: ['dpp-streak', user?.id],
     queryFn: async () => {
       if (!user) return 0;
-      const { data } = await supabase
+      const { data, error: streakError } = await supabase
         .from('user_daily_mocks')
         .select('for_date')
         .eq('user_id', user.id)
         .order('for_date', { ascending: false })
         .limit(60);
+      if (streakError) throw streakError;
       if (!data || data.length === 0) return 0;
       const dates = new Set(data.map((row) => row.for_date));
       const todayKey = istDateKey();
@@ -126,11 +131,12 @@ export function DppStudentPage() {
     queryFn: async () => {
       if (!user) return 0;
       const weekAgo = shiftIstDate(istDateKey(), -7);
-      const { count } = await supabase
+      const { count, error: countError } = await supabase
         .from('user_daily_mocks')
         .select('*', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .gte('for_date', weekAgo);
+      if (countError) throw countError;
       return count ?? 0;
     },
     enabled: !!user,
@@ -382,7 +388,9 @@ export function DppStudentPage() {
             </div>
           )}
 
-          {historyLoading ? (
+          {historyError ? (
+            <ErrorState title="Could not load previous sets" description={historyLoadError instanceof Error ? historyLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchHistory(); }}>Try again</Button>} />
+          ) : historyLoading ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
             </div>

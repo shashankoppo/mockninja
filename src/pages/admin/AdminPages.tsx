@@ -26,7 +26,7 @@ import { PaymentGatewayCard } from '@/components/admin/PaymentGatewayCard';
 import { ErrorState } from '@/components/common/ErrorState';
 import { publishMockTest } from '@/lib/admin-mock-publish';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
-import { firstRelation } from '@/lib/nested';
+import { firstRelation, relationCount } from '@/lib/nested';
 
 /* ──────────────────────────── Exam Settings ──────────────────────────── */
 
@@ -163,9 +163,31 @@ export function AdminAttemptsPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const { data: attempts, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-attempts', page],
+    queryKey: ['admin-attempts', page, search, statusFilter],
     queryFn: async () => {
-      const { data, error } = await supabase.from('attempts').select('id, user_id, mock_test_id, status, started_at, submitted_at, score, is_untimed, duration_min, mock_test:mock_test_id(title, total_marks)').order('started_at', { ascending: false }).range(page * 50, page * 50 + 49);
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
+      let userIdsFilter: string[] | null = null;
+      let mockIdsFilter: string[] | null = null;
+      if (term) {
+        const [{ data: matchedUsers, error: userError }, { data: matchedMocks, error: mockError }] = await Promise.all([
+          supabase.from('profiles').select('id').or(`full_name.ilike.%${term}%,email.ilike.%${term}%`).limit(80),
+          supabase.from('mock_tests').select('id').ilike('title', `%${term}%`).limit(80),
+        ]);
+        if (userError) throw userError;
+        if (mockError) throw mockError;
+        userIdsFilter = (matchedUsers || []).map((row) => row.id as string);
+        mockIdsFilter = (matchedMocks || []).map((row) => row.id as string);
+        if (userIdsFilter.length === 0 && mockIdsFilter.length === 0) return [];
+      }
+      let query = supabase.from('attempts').select('id, user_id, mock_test_id, status, started_at, submitted_at, score, is_untimed, duration_min, mock_test:mock_test_id(title, total_marks)').order('started_at', { ascending: false }).range(page * 50, page * 50 + 49);
+      if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
+      if (term && userIdsFilter && mockIdsFilter) {
+        const clauses: string[] = [];
+        if (userIdsFilter.length > 0) clauses.push(`user_id.in.(${userIdsFilter.join(',')})`);
+        if (mockIdsFilter.length > 0) clauses.push(`mock_test_id.in.(${mockIdsFilter.join(',')})`);
+        if (clauses.length > 0) query = query.or(clauses.join(','));
+      }
+      const { data, error } = await query;
       if (error) throw error;
       const rows = data || [];
       const userIds = [...new Set(rows.map((row) => row.user_id as string))];
@@ -175,16 +197,14 @@ export function AdminAttemptsPage() {
         if (profileError) throw profileError;
         for (const profile of profiles || []) names.set(profile.id, profile.full_name || profile.email || profile.id.slice(0, 8));
       }
-      return rows.map((row) => ({ ...row, student_name: names.get(row.user_id as string) || (row.user_id as string).slice(0, 8) }));
+      return rows.map((row) => ({
+        ...row,
+        mock_test: firstRelation(row.mock_test as Record<string, unknown> | Record<string, unknown>[] | null),
+        student_name: names.get(row.user_id as string) || (row.user_id as string).slice(0, 8),
+      }));
     },
   });
-  const filtered = (attempts || []).filter((attempt: Record<string, unknown>) => {
-    if (statusFilter !== 'ALL' && attempt.status !== statusFilter) return false;
-    const term = search.trim().toLowerCase();
-    if (!term) return true;
-    const mock = attempt.mock_test as Record<string, unknown> | null;
-    return String(attempt.student_name || '').toLowerCase().includes(term) || String(mock?.title || '').toLowerCase().includes(term);
-  });
+  const filtered = attempts || [];
   return (
     <AdminLayout>
       <div className="space-y-6">
@@ -196,8 +216,8 @@ export function AdminAttemptsPage() {
           <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className="h-4 w-4" /> Refresh</Button>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search student or mock" className="w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900 sm:max-w-sm" />
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900">
+          <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} placeholder="Search student or mock" className="w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900 sm:max-w-sm" />
+          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }} className="rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900">
             <option value="ALL">All statuses</option>
             <option value="IN_PROGRESS">In progress</option>
             <option value="SUBMITTED">Submitted</option>
@@ -620,7 +640,7 @@ function UserDetailPanel({ userId }: { userId: string }) {
         {attemptsError ? <p className="text-xs text-red-600">Could not load recent attempts.</p> : attemptsLoading ? <Skeleton className="h-16 w-full" /> : attempts && attempts.length > 0 ? (
           <div className="space-y-1">
             {attempts.map((att: Record<string, unknown>) => {
-              const mock = att.mock_test as Record<string, unknown> | null;
+              const mock = firstRelation(att.mock_test as Record<string, unknown> | Record<string, unknown>[] | null);
               const score = Number(att.score) || 0;
               const total = Number(mock?.total_marks) || 0;
               return (
@@ -1033,8 +1053,7 @@ export function AdminResourcesPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(chapters || []).map((ch: Record<string, unknown>) => {
               const subject = ch.subject as Record<string, unknown> | null;
-              const questions = ch.questions as { count: number }[] | null;
-              const qCount = questions?.[0]?.count ?? 0;
+              const qCount = relationCount(ch.questions as { count: number }[] | { count: number } | null);
               return (
                 <Card key={ch.id as number}>
                   <CardContent className="p-4">

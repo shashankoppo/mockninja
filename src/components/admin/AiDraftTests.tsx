@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { inspectMockPublish, mockPublishBlocker, publishLinkedReviewQuestions, publishMockTest } from '@/lib/admin-mock-publish';
+import { relationCount } from '@/lib/nested';
 
 interface DraftTest {
   id: string;
@@ -39,7 +40,7 @@ export function AiDraftTests() {
         title: row.title as string,
         category: row.category as string,
         duration_min: row.duration_min as number,
-        question_count: (row.mock_test_questions as unknown as { count: number }[] | null)?.[0]?.count ?? 0,
+        question_count: relationCount(row.mock_test_questions as { count: number }[] | { count: number } | null),
       })) as DraftTest[];
     },
   });

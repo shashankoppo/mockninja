@@ -8,7 +8,6 @@ export function isMissingSchemaError(error: { code?: string; message?: string } 
     || code === 'PGRST202'
     || code === 'PGRST204'
     || code === 'PGRST205'
-    || /does not exist/i.test(message)
     || /Could not find the (table|function|column)/i.test(message)
     || /schema cache/i.test(message)
   );

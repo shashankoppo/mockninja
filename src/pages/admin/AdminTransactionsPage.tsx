@@ -73,14 +73,24 @@ export function AdminTransactionsPage() {
   const [page, setPage] = useState(0);
 
   const { data: transactions, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-transactions', statusFilter, page],
+    queryKey: ['admin-transactions', statusFilter, page, search],
     queryFn: async () => {
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
       let q = supabase
         .from('transactions')
         .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, refund_amount_inr, refund_reason, refunded_at, created_at, razorpay_payment_id, plan:plan_id(name), user:user_id(email, full_name), promo:promo_code_id(code)')
         .order('created_at', { ascending: false })
         .range(page * 50, page * 50 + 49);
       if (statusFilter !== 'ALL') q = q.eq('status', statusFilter);
+      if (term) {
+        const { data: matchedUsers, error: userError } = await supabase.from('profiles').select('id').or(`email.ilike.%${term}%,full_name.ilike.%${term}%`).limit(80);
+        if (userError) throw userError;
+        const ids = (matchedUsers || []).map((row) => row.id as string);
+        const clauses = [`invoice_number.ilike.%${term}%`, `razorpay_payment_id.ilike.%${term}%`];
+        if (ids.length > 0) clauses.push(`user_id.in.(${ids.join(',')})`);
+        if (/^[0-9a-f-]{8,}$/i.test(term)) clauses.push(`id.eq.${term}`);
+        q = q.or(clauses.join(','));
+      }
       const { data, error } = await q;
       if (error) throw error;
       return (data || []).map((row) => ({
@@ -108,13 +118,7 @@ export function AdminTransactionsPage() {
     },
   });
 
-  const filtered = (transactions || []).filter((t) => {
-    if (!search) return true;
-    const email = (t.user as { email?: string })?.email?.toLowerCase() || '';
-    const inv = t.invoice_number?.toLowerCase() || '';
-    const pay = t.razorpay_payment_id?.toLowerCase() || '';
-    return email.includes(search.toLowerCase()) || inv.includes(search.toLowerCase()) || pay.includes(search.toLowerCase()) || t.id.toLowerCase().includes(search.toLowerCase());
-  });
+  const filtered = transactions || [];
 
   const totalRevenue = (transactions || []).filter((t) => t.status === 'SUCCESS').reduce((s, t) => s + t.amount_inr, 0);
   const successCount = (transactions || []).filter((t) => t.status === 'SUCCESS').length;
@@ -269,7 +273,7 @@ export function AdminTransactionsPage() {
                   type="text"
                   placeholder="Search invoice, email, or payment id..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setPage(0); }}
                   className="w-full rounded-lg border border-white/15 bg-white/[.04] py-2 pl-10 pr-3 text-sm text-white placeholder:text-navy-500 focus:border-govt-400 focus:outline-none"
                 />
               </div>

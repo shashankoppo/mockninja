@@ -54,16 +54,26 @@ export function AttemptedTestsPage() {
   const [page, setPage] = useState(0);
 
   const { data: attempts, isLoading, isError } = useQuery<AttemptRecord[]>({
-    queryKey: ['attempted-tests', user?.id, page],
+    queryKey: ['attempted-tests', user?.id, page, search],
     queryFn: async () => {
       if (!user) return [];
-      const { data, error } = await supabase
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
+      let query = supabase
         .from('attempts')
         .select('id, score, status, started_at, submitted_at, mock_test_id, mock_test:mock_test_id(title, total_marks, duration_min)')
         .eq('user_id', user.id)
         .in('status', ['IN_PROGRESS', 'SUBMITTED'])
-        .order('started_at', { ascending: false })
-        .range(page * 20, page * 20 + 19);
+        .order('started_at', { ascending: false });
+      if (term) {
+        const { data: mocks, error: mockError } = await supabase.from('mock_tests').select('id').ilike('title', `%${term}%`).limit(100);
+        if (mockError) throw mockError;
+        const ids = (mocks || []).map((row) => row.id as string);
+        if (ids.length === 0) return [];
+        query = query.in('mock_test_id', ids).range(0, 99);
+      } else {
+        query = query.range(page * 20, page * 20 + 19);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       return (data || []) as unknown as AttemptRecord[];
     },
@@ -127,7 +137,7 @@ export function AttemptedTestsPage() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => { setSearch(event.target.value); setPage(0); }}
               placeholder="Search your attempted tests..."
               className="w-full rounded-xl border border-white/10 bg-white/5 py-3 pl-10 pr-4 text-sm text-white placeholder:text-navy-500 focus:border-govt-400 focus:outline-none focus:ring-2 focus:ring-govt-500/20"
             />

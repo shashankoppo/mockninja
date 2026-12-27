@@ -61,12 +61,12 @@ async function hydrateFromQuestionsTable(questionIds: string[]): Promise<Map<str
       difficulty: row.difficulty,
       statement_tex: row.statement_tex,
       options_json: row.options_json,
-      answer_json: row.answer_json,
-      solution_tex: row.solution_tex,
+      answer_json: null,
+      solution_tex: null,
       chapter_id: row.chapter_id,
       chapter_name: chapter?.name || null,
       subject_name: subject?.name || null,
-      reveal_answers: true,
+      reveal_answers: false,
     });
   }
   return map;

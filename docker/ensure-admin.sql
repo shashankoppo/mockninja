@@ -28,10 +28,10 @@ DECLARE
   v_code text;
   v_referrer uuid;
   v_free uuid;
+  v_handle text;
 BEGIN
   PERFORM pg_advisory_xact_lock(814201);
-  IF lower(COALESCE(NEW.email, '')) IN (SELECT lower(email) FROM public.platform_owners)
-     OR NOT EXISTS (SELECT 1 FROM public.profiles WHERE role = 'ADMIN') THEN
+  IF lower(COALESCE(NEW.email, '')) IN (SELECT lower(email) FROM public.platform_owners) THEN
     assigned_role := 'ADMIN';
   END IF;
 
@@ -69,6 +69,11 @@ BEGIN
     INSERT INTO public.user_subscriptions (user_id, plan_id, status, started_at)
     VALUES (NEW.id, v_free, 'ACTIVE', now());
   END IF;
+
+  v_handle := 'ninja_' || substr(replace(NEW.id::text, '-', ''), 1, 12);
+  INSERT INTO public.public_profiles (user_id, handle, opt_in_leaderboard, opt_in_share)
+  VALUES (NEW.id, v_handle, false, false)
+  ON CONFLICT (user_id) DO NOTHING;
 
   RETURN NEW;
 END;
@@ -201,15 +206,7 @@ SET LOCAL session_replication_role = replica;
 
 UPDATE public.profiles
 SET role = 'ADMIN'
-WHERE lower(email) IN (SELECT lower(email) FROM public.platform_owners)
-   OR (
-     NOT EXISTS (SELECT 1 FROM public.profiles WHERE role = 'ADMIN')
-     AND id = (
-       SELECT id FROM public.profiles
-       ORDER BY created_at ASC NULLS LAST
-       LIMIT 1
-     )
-   );
+WHERE lower(email) IN (SELECT lower(email) FROM public.platform_owners);
 
 COMMIT;
 

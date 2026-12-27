@@ -14,6 +14,8 @@ import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
+import { firstRelation } from '@/lib/nested';
+import { ErrorState } from '@/components/common/ErrorState';
 
 export function AccountPage() {
   const { t } = useTranslation();
@@ -21,17 +23,18 @@ export function AccountPage() {
   const [copied, setCopied] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
-  const { data: attempts } = useQuery({
+  const { data: attempts, isError: attemptsError, refetch: refetchAttempts } = useQuery({
     queryKey: ['account-attempts', user?.id],
     queryFn: async () => {
       if (!user) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('attempts')
         .select('id, score, submitted_at, mock_test_id, mock_test:mock_test_id(title, total_marks)')
         .eq('user_id', user.id)
         .eq('status', 'SUBMITTED')
         .order('submitted_at', { ascending: false })
         .limit(5);
+      if (error) throw error;
       return data || [];
     },
     enabled: !!user,
@@ -318,14 +321,16 @@ export function AccountPage() {
             </div>
           </CardHeader>
           <CardContent>
-            {(attempts || []).length === 0 ? (
+            {attemptsError ? (
+              <ErrorState title="Could not load recent attempts" action={<Button variant="secondary" size="sm" onClick={() => { void refetchAttempts(); }}>Try again</Button>} />
+            ) : (attempts || []).length === 0 ? (
               <p className="py-4 text-center text-sm text-navy-400">
                 No attempts yet. Take a mock test to see your history here.
               </p>
             ) : (
               <div className="space-y-2">
-                {(attempts || []).map((a: { id: string; score?: number; submitted_at: string; mock_test: { title?: string; total_marks?: number }[] }) => {
-                  const mt = a.mock_test?.[0];
+                {(attempts || []).map((a: { id: string; score?: number; submitted_at: string; mock_test: { title?: string; total_marks?: number } | { title?: string; total_marks?: number }[] | null }) => {
+                  const mt = firstRelation(a.mock_test);
                   const pct = mt?.total_marks ? Math.round(((a.score ?? 0) / mt.total_marks) * 100) : 0;
                   return (
                     <Link key={a.id} to="/progress" className="block">

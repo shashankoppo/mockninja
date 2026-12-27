@@ -45,8 +45,9 @@ export function AdminReconciliationPage() {
   const [page, setPage] = useState(0);
 
   const { data: transactions, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-reconciliation', filter, page],
+    queryKey: ['admin-reconciliation', filter, page, search],
     queryFn: async () => {
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
       let q = supabase
         .from('transactions')
         .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, created_at, plan:plan_id(name), user:user_id(email, full_name)')
@@ -56,6 +57,14 @@ export function AdminReconciliationPage() {
         q = q.eq('status', 'PENDING').lt('created_at', new Date(Date.now() - 10 * 60 * 1000).toISOString());
       } else if (filter === 'FAILED') q = q.eq('status', 'FAILED');
       else if (filter === 'DISCREPANCIES') q = q.or('status.eq.AMOUNT_MISMATCH,and(status.eq.PENDING,failure_reason.eq.Amount mismatch)');
+      if (term) {
+        const { data: matchedUsers, error: userError } = await supabase.from('profiles').select('id').or(`email.ilike.%${term}%,full_name.ilike.%${term}%`).limit(80);
+        if (userError) throw userError;
+        const ids = (matchedUsers || []).map((row) => row.id as string);
+        const clauses = [`invoice_number.ilike.%${term}%`];
+        if (ids.length > 0) clauses.push(`user_id.in.(${ids.join(',')})`);
+        q = q.or(clauses.join(','));
+      }
       const { data, error } = await q;
       if (error) throw error;
       return (data || []).map((row) => ({
@@ -66,12 +75,7 @@ export function AdminReconciliationPage() {
     },
   });
 
-  const filtered = (transactions || []).filter((t) => {
-    if (!search) return true;
-    const email = (t.user as { email?: string })?.email?.toLowerCase() || '';
-    const inv = t.invoice_number?.toLowerCase() || '';
-    return email.includes(search.toLowerCase()) || inv.includes(search.toLowerCase());
-  });
+  const filtered = transactions || [];
 
   const stalePending = (transactions || []).filter((t) => {
     if (t.status !== 'PENDING') return false;

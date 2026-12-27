@@ -1,10 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
+import { corsHeadersFor } from "../_shared/cors.ts";
 
 function isMissingRpc(error: { message?: string; code?: string } | null) {
   const message = error?.message || "";
@@ -33,12 +28,6 @@ async function resolveStudentGate(
   }
   return { message: null };
 }
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
 
 type Intent = "view" | "download";
 type Asset = "paper" | "answer_key" | "solution";
@@ -98,6 +87,13 @@ function assetPath(paper: Record<string, string | null>, asset: Asset) {
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req, "GET, POST, OPTIONS");
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
@@ -187,6 +183,13 @@ Deno.serve(async (req: Request) => {
     if (intent === "download" && !isStaff && !hasPaidPlan) {
       return json({
         error: "Download is available on paid plans. You can still view this paper on the site.",
+        code: "PREMIUM_REQUIRED",
+      }, 403);
+    }
+
+    if ((asset === "answer_key" || asset === "solution") && !isStaff && !hasPaidPlan) {
+      return json({
+        error: "Answer keys and solutions are available on paid plans.",
         code: "PREMIUM_REQUIRED",
       }, 403);
     }

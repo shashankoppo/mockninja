@@ -5,10 +5,13 @@ import { BookOpen, FileText, Calculator, Search, ExternalLink, Layers, TrendingU
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 const DIFFICULTY_FILTERS = [
   { key: 'all', label: 'All Levels' },
@@ -24,7 +27,7 @@ export function ResourcesPage() {
   const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
 
-  const { data: chapters, isLoading } = useQuery({
+  const { data: chapters, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['resources-chapters'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -37,7 +40,7 @@ export function ResourcesPage() {
     },
   });
 
-  const { data: questionCounts } = useQuery({
+  const { data: questionCounts, isError: countsError, error: countsLoadError, refetch: refetchCounts } = useQuery({
     queryKey: ['resources-question-counts'],
     queryFn: async () => {
       const rpc = await supabase.rpc('public_chapter_practice_stats');
@@ -53,7 +56,9 @@ export function ResourcesPage() {
         }
         return counts;
       }
+      if (rpc.error && !isMissingSchemaError(rpc.error)) throw rpc.error;
       const fallback = await supabase.rpc('public_chapter_question_counts');
+      if (fallback.error) throw fallback.error;
       const counts: Record<number, { total: number; easy: number; medium: number; hard: number }> = {};
       for (const row of (fallback.data || []) as { chapter_id: number; question_count: number }[]) {
         counts[row.chapter_id] = { total: row.question_count, easy: 0, medium: 0, hard: 0 };
@@ -82,6 +87,14 @@ export function ResourcesPage() {
     const subjName = (c.subject as any)?.name || 'Other';
     if (subjectFilter !== 'all' && subjName !== subjectFilter) return false;
     if (search && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
+    if (difficultyFilter !== 'all') {
+      const counts = (questionCounts as Record<number, { total: number; easy: number; medium: number; hard: number }> | undefined)?.[c.id];
+      if (!counts) return true;
+      const difficultyKnown = counts.easy + counts.medium + counts.hard > 0;
+      if (!difficultyKnown) return true;
+      const filteredCount = difficultyFilter === 'EASY' ? counts.easy : difficultyFilter === 'MEDIUM' ? counts.medium : counts.hard;
+      if (filteredCount === 0) return false;
+    }
     return true;
   });
 
@@ -212,7 +225,13 @@ export function ResourcesPage() {
           </div>
         </div>
 
-        {isLoading ? (
+        {isError || countsError ? (
+          <ErrorState
+            title="Could not load chapter resources"
+            description={(error || countsLoadError) instanceof Error ? (error || countsLoadError)?.message : undefined}
+            action={<Button variant="secondary" onClick={() => { void refetch(); void refetchCounts(); }}>Try again</Button>}
+          />
+        ) : isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-32 w-full" />)}
           </div>
@@ -243,10 +262,6 @@ export function ResourcesPage() {
                   })
                 : [];
 
-              if (difficultyFilter !== 'all' && counts) {
-                const filteredCount = difficultyFilter === 'EASY' ? counts.easy : difficultyFilter === 'MEDIUM' ? counts.medium : difficultyFilter === 'HARD' ? counts.hard : 0;
-                if (filteredCount === 0) return null;
-              }
 
               return (
                 <div key={c.id} className="rounded-xl border border-white/10 bg-[#11121c] p-4 transition-colors hover:border-white/20">

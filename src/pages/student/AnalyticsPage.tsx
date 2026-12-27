@@ -7,10 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/lib/auth';
 import { fetchHasPaidAccess } from '@/lib/revision';
+import { ErrorState } from '@/components/common/ErrorState';
 
 export function AnalyticsPage() {
   const { user } = useAuth();
-  const { data: hasPaidAccess, isLoading } = useQuery({
+  const { data: hasPaidAccess, isLoading, isError, refetch } = useQuery({
     queryKey: ['paid-access', user?.id],
     queryFn: () => fetchHasPaidAccess(user!.id),
     enabled: !!user,
@@ -25,6 +26,8 @@ export function AnalyticsPage() {
         </div>
         {isLoading ? (
           <Skeleton className="h-40 w-full" />
+        ) : isError ? (
+          <ErrorState title="Could not confirm plan access" action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
         ) : hasPaidAccess ? (
           <PerformanceAnalytics />
         ) : (

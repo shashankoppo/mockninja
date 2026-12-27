@@ -1,20 +1,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { corsHeadersFor } from "../_shared/cors.ts";
 import { dispatchPendingMail, isMissingSchema, sweepAndDispatch } from "../_shared/mail.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
+Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req, "GET, POST, OPTIONS");
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}
-
-Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
 
   try {

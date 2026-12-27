@@ -13,6 +13,7 @@ import { usePublishedMocks } from '@/lib/queries';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 const CATEGORY_ICONS: Record<string, typeof Layers> = {
   'FULL_SYLLABUS': Layers,
@@ -59,6 +60,19 @@ export function MocksPage() {
     [chapters, focusChapterId],
   );
 
+  const { data: chapterMockIds } = useQuery({
+    queryKey: ['chapter-mock-ids', focusChapterId],
+    enabled: !!focusChapterId,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('published_mocks_for_chapter', { p_chapter_id: focusChapterId });
+      if (error) {
+        if (isMissingSchemaError(error)) return null;
+        throw error;
+      }
+      return new Set(((data || []) as { mock_test_id: string }[]).map((row) => row.mock_test_id));
+    },
+  });
+
   useEffect(() => {
     if (!Number.isFinite(chapterParam) || chapterParam < 1 || !chapters?.length) return;
     const match = chapters.find((ch) => ch.id === chapterParam);
@@ -70,6 +84,7 @@ export function MocksPage() {
 
   const filtered = (mocks || []).filter((m) => {
     if (category && m.category !== category) return false;
+    if (focusChapterId && chapterMockIds && !chapterMockIds.has(m.id)) return false;
     if (!search) return true;
     return m.title.toLowerCase().includes(search.toLowerCase());
   }).sort((a, b) => {

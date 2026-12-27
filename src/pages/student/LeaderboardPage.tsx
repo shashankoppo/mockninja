@@ -51,7 +51,15 @@ export function LeaderboardPage() {
         .eq('user_id', user.id)
         .maybeSingle();
       if (error) throw error;
-      return data;
+      if (data) return data;
+      const handle = `ninja_${user.id.replace(/-/g, '').slice(0, 12)}`;
+      const created = await supabase
+        .from('public_profiles')
+        .insert({ user_id: user.id, handle, opt_in_leaderboard: false, opt_in_share: false })
+        .select('handle, opt_in_leaderboard')
+        .maybeSingle();
+      if (created.error) throw created.error;
+      return created.data;
     },
     enabled: !!user,
   });

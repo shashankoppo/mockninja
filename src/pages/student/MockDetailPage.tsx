@@ -39,7 +39,7 @@ export function MockDetailPage() {
 
   const { data: questionCount } = useMockTestQuestionCount(id);
   const { data: sections } = useMockTestSections(id);
-  const { data: hasPaidAccess } = useQuery({
+  const { data: hasPaidAccess, isLoading: paidLoading, isError: paidError, refetch: refetchPaid } = useQuery({
     queryKey: ['paid-access', user?.id],
     queryFn: () => fetchHasPaidAccess(user!.id),
     enabled: !!user,
@@ -86,6 +86,15 @@ export function MockDetailPage() {
       return;
     }
 
+    if (mock.access === 'PREMIUM' && paidLoading) {
+      setStarting(false);
+      return;
+    }
+    if (mock.access === 'PREMIUM' && paidError) {
+      setStarting(false);
+      setError('Could not confirm plan access. Try again.');
+      return;
+    }
     if (mock.access === 'PREMIUM' && !hasPaidAccess) {
       setStarting(false);
       navigate('/pricing');
@@ -353,9 +362,12 @@ export function MockDetailPage() {
             )}
 
             {/* Start button */}
-            <Button variant="primary" size="lg" fullWidth loading={starting} onClick={handleStart}>
+            {paidError && mock.access === 'PREMIUM' && (
+              <ErrorState title="Could not confirm plan access" action={<Button variant="secondary" onClick={() => { void refetchPaid(); }}>Try again</Button>} />
+            )}
+            <Button variant="primary" size="lg" fullWidth loading={starting || (mock.access === 'PREMIUM' && paidLoading)} onClick={handleStart}>
               <Play className="h-5 w-5" />
-              {mock.access === 'PREMIUM' && !hasPaidAccess ? 'Unlock with a paid plan' : inProgressAttempt ? 'Resume test' : t('mocks.startMock')}
+              {mock.access === 'PREMIUM' && paidLoading ? 'Checking plan…' : mock.access === 'PREMIUM' && !hasPaidAccess && !paidError ? 'Unlock with a paid plan' : inProgressAttempt ? 'Resume test' : t('mocks.startMock')}
             </Button>
           </CardContent>
         </Card>

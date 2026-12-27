@@ -18,6 +18,7 @@ import { bankDppAllowanceLabel, displayPlanFeatures } from '@/lib/plan-features'
 import { sanitizeFaqItems } from '@/lib/honest-copy';
 import { isFreePlan } from '@/lib/plans';
 import { cn } from '@/lib/utils';
+import { firstRelation, relationCount } from '@/lib/nested';
 import { Belt } from '@/components/common/Belt';
 import { PaletteSymbol } from '@/components/exam/PaletteSymbol';
 import { QUESTION_STATES, STATE_ORDER, toPaletteStatus } from '@/exam/questionStates';
@@ -51,7 +52,7 @@ const defaultLandingFaqs = [
   { id: 'free-tests', question: 'Can I start with free mock tests?', answer: 'Yes. Create an account to save attempts and continue tracking your progress. No credit card is required to start.' },
   { id: 'ai-dpp', question: 'Can I generate practice with AI?', answer: 'Signed-in students can build a private AI DPP from chosen chapters within their plan quota. Those questions stay private until an admin publishes reviewed content.' },
   { id: 'plans', question: 'What do paid plans include?', answer: 'Paid plans unlock the full mock catalogue, analytics, a higher monthly AI DPP quota, and previous-year paper downloads. Checkout uses Razorpay once the payment gateway is connected.' },
-  { id: 'pyq-access', question: 'Can I view previous-year papers without paying?', answer: 'Published papers can be viewed on the site after they are added to the library. Downloading the PDF is available on paid plans.' },
+  { id: 'pyq-access', question: 'Can I view previous-year papers without paying?', answer: 'Published question papers can be viewed on the site after they are added to the library. Answer keys, solutions, and PDF downloads are available on paid plans.' },
 ];
 
 function formatStatValue(n: number): string {
@@ -173,8 +174,8 @@ export function LandingPage() {
         .eq('for_date', today)
         .maybeSingle();
       if (error || !data) return null;
-      const mock = Array.isArray(data.mock_test) ? data.mock_test[0] : data.mock_test;
-      const count = (mock as { mock_test_questions?: [{ count: number }] } | null)?.mock_test_questions?.[0]?.count ?? 0;
+      const mock = firstRelation(data.mock_test as { mock_test_questions?: { count: number }[] | { count: number } | null } | { mock_test_questions?: { count: number }[] | { count: number } | null }[] | null);
+      const count = relationCount(mock?.mock_test_questions);
       return { id: data.mock_test_id as string, count };
     },
     enabled: !!session?.user?.id,
