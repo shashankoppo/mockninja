@@ -14,7 +14,7 @@ import { Math as MathTex } from '@/components/Math';
 import { ResultShareCard } from '@/components/student/ResultShareCard';
 import { IntegrityEventsCard } from '@/components/student/IntegrityEventsCard';
 import { cn } from '@/lib/utils';
-import { examResults, type ResultsData, type ResultItem } from '@/lib/exam-api';
+import { examResults, mistakeReattempt, type ResultsData, type ResultItem } from '@/lib/exam-api';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import { useAuth } from '@/lib/auth';
@@ -54,6 +54,7 @@ export function ResultsPage() {
   const [feedbackComment, setFeedbackComment] = useState('');
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [feedbackSaving, setFeedbackSaving] = useState(false);
+  const [retryingMistakes, setRetryingMistakes] = useState(false);
 
   useEffect(() => {
     if (!attemptId) return;
@@ -337,6 +338,44 @@ export function ResultsPage() {
 
   const sortedChapters = [...stats.chapterStats].sort((a, b) => a.marks - b.marks);
   const weakChapters = sortedChapters.filter((c) => c.accuracy < 60).slice(0, 5);
+  const costlyQuestions = [...data.results]
+    .filter((item) => item.is_correct !== true)
+    .sort((a, b) => a.awarded_marks - b.awarded_marks || b.time_spent_sec - a.time_spent_sec)
+    .slice(0, 5);
+  const weakestChapter = sortedChapters[0];
+  const weakestChapterId = data.results.find((item) => item.chapter_name === weakestChapter?.chapter)?.chapter_id ?? null;
+
+  const retryMistakes = async () => {
+    if (!attemptId || retryingMistakes) return;
+    setRetryingMistakes(true);
+    const result = await mistakeReattempt({ attemptId, mode: stats.wrong > 0 ? 'wrong' : 'unanswered' });
+    setRetryingMistakes(false);
+    if ('error' in result) {
+      toast.error(result.error);
+      navigate(`/exam/${attemptId}/reattempt`);
+      return;
+    }
+    navigate(`/mocks/${result.mock_test_id}`);
+  };
+
+  const practiseWeakestChapter = async () => {
+    if (weakestChapterId) {
+      navigate(`/chapters/${weakestChapterId}/practice`);
+      return;
+    }
+    if (!weakestChapter?.chapter) {
+      navigate('/focus');
+      return;
+    }
+    const { data: chapter } = await supabase
+      .from('chapters')
+      .select('id')
+      .eq('name', weakestChapter.chapter)
+      .limit(1)
+      .maybeSingle();
+    if (chapter?.id) navigate(`/chapters/${chapter.id}/practice`);
+    else navigate('/focus');
+  };
 
   return (
     <StudentLayout>
@@ -435,6 +474,57 @@ export function ResultsPage() {
                 <span className="text-navy-500">{t('results.avgTime')}</span>
                 <span className="font-bold text-navy-900">{formatDuration(stats.avgTimePerQ)}</span>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-govt-400/30 bg-govt-500/10">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Zap className="h-5 w-5 text-govt-300" />
+              What to do next
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {costlyQuestions.length > 0 ? (
+              <div className="space-y-2">
+                <p className="text-sm text-navy-300">These questions cost the most marks on this paper.</p>
+                {costlyQuestions.map((item) => (
+                  <button
+                    key={item.question_id}
+                    type="button"
+                    onClick={() => navigate(`/solution/${data.attempt.id}?filter=${item.is_correct === false ? 'wrong' : 'unattempted'}`)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left hover:border-white/20"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-white">Q{item.position}</span>
+                      <span className="block truncate text-xs text-navy-300">
+                        {item.subject_name}{item.chapter_name ? ` · ${item.chapter_name}` : ''}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm font-bold text-red-200">{fmtMarks(item.awarded_marks)}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-navy-300">Every question on this paper was correct. Take the next mock while this pace holds.</p>
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {(stats.wrong > 0 || stats.unattempted > 0) && (
+                <Button variant="primary" onClick={() => { void retryMistakes(); }} loading={retryingMistakes}>
+                  <RotateCcw className="h-4 w-4" />
+                  {stats.wrong > 0 ? 'Retry mistakes from this test' : 'Practise skipped questions'}
+                </Button>
+              )}
+              {weakestChapter && (
+                <Button variant="secondary" onClick={() => { void practiseWeakestChapter(); }}>
+                  <BookOpen className="h-4 w-4" />
+                  Practise {weakestChapter.chapter}
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => navigate(`/solution/${data.attempt.id}`)}>
+                Review all solutions
+              </Button>
             </div>
           </CardContent>
         </Card>

@@ -812,6 +812,7 @@ Deno.serve(async (req: Request) => {
           tolerance: q?.tolerance || 0,
           solution_tex: q?.solution_tex || null,
           difficulty: q?.difficulty || 'MEDIUM',
+          chapter_id: q?.chapter_id || null,
           chapter_name: ch?.name || '',
           subject_name: subjectName,
           student_answer: r?.answer || null,

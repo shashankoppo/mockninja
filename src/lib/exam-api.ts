@@ -140,6 +140,7 @@ export interface ResultItem {
   tolerance: number;
   solution_tex: string | null;
   difficulty: string;
+  chapter_id?: number | null;
   chapter_name: string;
   subject_name: string;
   student_answer: unknown;

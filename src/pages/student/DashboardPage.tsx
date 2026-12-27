@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { TodayPanel } from '@/features/home/components/TodayPanel';
+import { DashboardNextAction } from '@/components/student/DashboardNextAction';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Belt, beltForScore } from '@/components/common/Belt';
@@ -398,30 +399,16 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {resumeAttempt?.started_at && (
-          <Card className="overflow-hidden border-white/10 bg-[#11121c]">
-            <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-govt-500/20 text-govt-300">
-                  <Clock className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-govt-300">Continue where you left off</p>
-                  <h2 className="mt-1 text-base font-bold text-white">
-                    {(resumeAttempt.mock_test as { title?: string } | null)?.title || t('dashboard.untitled')}
-                  </h2>
-                  <p className="mt-1 text-sm text-navy-300">
-                    Started {new Date(resumeAttempt.started_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
-                  </p>
-                </div>
-              </div>
-              <Button variant="primary" className="shrink-0" onClick={() => navigate(`/exam/${resumeAttempt.id}`)}>
-                <Play className="h-4 w-4" />
-                {t('dashboard.resume')}
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+        <DashboardNextAction
+          resumeAttempt={resumeAttempt ? {
+            id: resumeAttempt.id,
+            mock_test: Array.isArray(resumeAttempt.mock_test)
+              ? resumeAttempt.mock_test[0] ?? null
+              : resumeAttempt.mock_test,
+          } : null}
+          lastAttemptId={lastAttempt?.id ?? null}
+          wrongCount={wrongCount ?? 0}
+        />
 
         {/* Stats row */}
         <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">

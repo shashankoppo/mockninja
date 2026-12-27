@@ -210,6 +210,58 @@ export const STUDENT_NAV_GROUPS: StudentNavGroup[] = [
 
 export const STUDENT_NAV_ITEMS = STUDENT_NAV_GROUPS.flatMap((group) => group.items);
 
+export interface StudentNavDoor {
+  id: string;
+  label: string;
+  hint: string;
+  to: string;
+  icon: LucideIcon;
+  groupIds: string[];
+}
+
+export const STUDENT_NAV_DOORS: StudentNavDoor[] = [
+  {
+    id: 'today',
+    label: 'Today',
+    hint: 'Next practice, streak, and resume.',
+    to: '/dashboard',
+    icon: Home,
+    groupIds: ['home'],
+  },
+  {
+    id: 'practice',
+    label: 'Practice',
+    hint: 'Mocks, daily practice, chapters, PYQs, and series.',
+    to: '/mocks',
+    icon: ClipboardList,
+    groupIds: ['practice'],
+  },
+  {
+    id: 'review',
+    label: 'Review',
+    hint: 'Mistakes, saved questions, mastery, and notes.',
+    to: '/mistake-notebook',
+    icon: NotebookPen,
+    groupIds: ['review'],
+  },
+  {
+    id: 'progress',
+    label: 'Progress',
+    hint: 'Scores, analytics, study plan, and ranks.',
+    to: '/performance',
+    icon: TrendingUp,
+    groupIds: ['insights'],
+  },
+  {
+    id: 'account',
+    label: 'Account',
+    hint: 'Plans, billing, profile, and support.',
+    to: '/settings',
+    icon: User,
+    groupIds: ['account'],
+  },
+];
+
 export function isStudentNavActive(pathname: string, item: StudentNavItem) {
   if (item.end || item.to === '/dashboard') return pathname === item.to;
   if (item.to === '/mocks') {
@@ -232,6 +284,22 @@ export function matchStudentNavItem(pathname: string) {
 
 export function matchStudentNavGroup(pathname: string) {
   return STUDENT_NAV_GROUPS.find((group) => group.items.some((item) => isStudentNavActive(pathname, item)));
+}
+
+export function matchStudentNavDoor(pathname: string) {
+  const group = matchStudentNavGroup(pathname);
+  if (!group) return STUDENT_NAV_DOORS[0];
+  return STUDENT_NAV_DOORS.find((door) => door.groupIds.includes(group.id)) ?? STUDENT_NAV_DOORS[0];
+}
+
+export function isStudentNavDoorActive(pathname: string, door: StudentNavDoor) {
+  return matchStudentNavDoor(pathname)?.id === door.id;
+}
+
+export function studentNavDoorItems(door: StudentNavDoor) {
+  return STUDENT_NAV_GROUPS
+    .filter((group) => door.groupIds.includes(group.id))
+    .flatMap((group) => group.items);
 }
 
 export function filterStudentNavGroups(query: string) {

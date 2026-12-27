@@ -16,20 +16,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import {
   isStudentNavActive,
-  matchStudentNavGroup,
+  isStudentNavDoorActive,
+  matchStudentNavDoor,
   matchStudentNavItem,
+  STUDENT_NAV_DOORS,
   STUDENT_NAV_GROUPS,
+  studentNavDoorItems,
 } from '@/lib/student-nav';
 
 const GROUP_STATE_KEY = 'mockninja-student-nav-groups';
 
-const mobileNavItems = [
-  { to: '/dashboard', label: 'Home', icon: Home },
-  { to: '/mocks', label: 'Tests', icon: ClipboardList },
-  { to: '/dpp', label: 'Practice', icon: Flame },
-  { to: '/performance', label: 'Progress', icon: TrendingUp },
-  { to: '/settings', label: 'Profile', icon: User },
-];
+const mobileNavItems = STUDENT_NAV_DOORS;
 
 function readGroupState(): Record<string, boolean> {
   try {
@@ -370,8 +367,9 @@ export function StudentLayout({ children }: { children: ReactNode }) {
   const sidebarScrollRef = useRef<HTMLElement>(null);
   const savedScrollRef = useRef(0);
   const current = matchStudentNavItem(location.pathname);
-  const currentGroup = matchStudentNavGroup(location.pathname);
+  const currentDoor = matchStudentNavDoor(location.pathname);
   const groups = useMemo(() => STUDENT_NAV_GROUPS, []);
+  const [showAllPages, setShowAllPages] = useState(false);
 
   useLayoutEffect(() => {
     if (sidebarScrollRef.current) {
@@ -440,24 +438,73 @@ export function StudentLayout({ children }: { children: ReactNode }) {
     );
   };
 
-  const renderNavGroups = (mobile: boolean) => (
-    <>
-      {groups.map((group) => {
-        const closed = collapsed[group.id];
+  const renderDoors = (mobile: boolean) => (
+    <div className="space-y-0.5">
+      {STUDENT_NAV_DOORS.map((door) => {
+        const Icon = door.icon;
+        const active = isStudentNavDoorActive(location.pathname, door);
         return (
-          <div key={group.id} className="space-y-0.5">
-            <button
-              type="button"
-              onClick={() => toggleGroup(group.id)}
-              className="flex h-7 w-full items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
-            >
-              {group.label}
-              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', closed && '-rotate-90')} />
-            </button>
-            {!closed && group.items.map((item) => renderItem(item, mobile))}
-          </div>
+          <NavLink
+            key={door.id}
+            to={door.to}
+            end={door.to === '/dashboard'}
+            title={door.hint}
+            onClick={mobile ? () => setMobileOpen(false) : handleNavClick}
+            className={cn(
+              'flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium transition-colors',
+              active ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-white',
+            )}
+          >
+            <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-white' : 'text-zinc-500')} aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{door.label}</span>
+          </NavLink>
         );
       })}
+    </div>
+  );
+
+  const renderDoorChildren = (mobile: boolean) => {
+    if (!currentDoor || currentDoor.id === 'today') return null;
+    const items = studentNavDoorItems(currentDoor);
+    if (items.length === 0) return null;
+    return (
+      <div className="space-y-0.5">
+        <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{currentDoor.label}</p>
+        {items.map((item) => renderItem(item, mobile))}
+      </div>
+    );
+  };
+
+  const renderNavGroups = (mobile: boolean) => (
+    <>
+      {renderDoors(mobile)}
+      {renderDoorChildren(mobile)}
+      <div className="space-y-0.5 pt-1">
+        <button
+          type="button"
+          onClick={() => setShowAllPages((value) => !value)}
+          className="flex h-7 w-full items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
+        >
+          All pages
+          <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', !showAllPages && '-rotate-90')} />
+        </button>
+        {showAllPages && groups.map((group) => {
+          const closed = collapsed[group.id];
+          return (
+            <div key={group.id} className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id)}
+                className="flex h-7 w-full items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
+              >
+                {group.label}
+                <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', closed && '-rotate-90')} />
+              </button>
+              {!closed && group.items.map((item) => renderItem(item, mobile))}
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 
@@ -525,10 +572,10 @@ export function StudentLayout({ children }: { children: ReactNode }) {
             </button>
             <nav aria-label="Breadcrumb" className="min-w-0 truncate text-[13px] text-zinc-500">
               <Link to="/dashboard" className="hover:text-white">Portal</Link>
-              {currentGroup && currentGroup.id !== 'home' && (
+              {currentDoor && currentDoor.id !== 'today' && (
                 <>
                   <span className="px-1.5">/</span>
-                  <span>{currentGroup.label}</span>
+                  <span>{currentDoor.label}</span>
                 </>
               )}
               {current && current.to !== '/dashboard' && (
@@ -580,13 +627,11 @@ export function StudentLayout({ children }: { children: ReactNode }) {
       <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-[#09090b]/95 pb-[max(0.35rem,env(safe-area-inset-bottom))] md:hidden">
         <div className="mx-auto flex max-w-lg items-stretch justify-around">
           {mobileNavItems.map((tab) => {
-            const active = tab.to === '/dashboard'
-              ? location.pathname === '/dashboard'
-              : location.pathname === tab.to || location.pathname.startsWith(`${tab.to}/`);
+            const active = isStudentNavDoorActive(location.pathname, tab);
             const Icon = tab.icon;
             return (
               <NavLink
-                key={tab.to}
+                key={tab.id}
                 to={tab.to}
                 className={cn(
                   'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-semibold leading-tight transition-colors',
