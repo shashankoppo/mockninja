@@ -25,6 +25,7 @@ import { requireCount } from '@/lib/count';
 import { PaymentGatewayCard } from '@/components/admin/PaymentGatewayCard';
 import { ErrorState } from '@/components/common/ErrorState';
 import { publishMockTest } from '@/lib/admin-mock-publish';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 /* ──────────────────────────── Exam Settings ──────────────────────────── */
 
@@ -271,20 +272,26 @@ export function AdminUsersPage() {
   const { data: users, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-users', page, search, statusFilter],
     queryFn: async () => {
-      let query = supabase
-        .from('profiles')
-        .select('id, email, full_name, role, status, referral_code, created_at, last_active_at, entry_source, birth_year, guardian_email, guardian_consent_at, guardian_declined_at, suspended_at')
-        .order('created_at', { ascending: false })
-        .range(page * 50, page * 50 + 49);
       const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
-      if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`);
-      if (statusFilter === 'ACTIVE' || statusFilter === 'SUSPENDED') query = query.eq('status', statusFilter);
-      if (statusFilter === 'PENDING_GUARDIAN') {
-        query = query.is('guardian_consent_at', null).gt('birth_year', new Date().getFullYear() - 18);
-      }
-      const { data, error } = await query;
-      if (error) throw error;
-      return data || [];
+      const run = (columns: string) => {
+        let query = supabase
+          .from('profiles')
+          .select(columns)
+          .order('created_at', { ascending: false })
+          .range(page * 50, page * 50 + 49);
+        if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`);
+        if (statusFilter === 'ACTIVE' || statusFilter === 'SUSPENDED') query = query.eq('status', statusFilter);
+        if (statusFilter === 'PENDING_GUARDIAN') {
+          query = query.is('guardian_consent_at', null).gt('birth_year', new Date().getFullYear() - 18);
+        }
+        return query;
+      };
+      const preferred = await run('id, email, full_name, role, status, referral_code, created_at, last_active_at, entry_source, birth_year, guardian_email, guardian_consent_at, guardian_declined_at, suspended_at');
+      if (!preferred.error) return (preferred.data || []) as unknown as Record<string, unknown>[];
+      if (!isMissingSchemaError(preferred.error)) throw preferred.error;
+      const fallback = await run('id, email, full_name, role, status, referral_code, created_at, last_active_at, entry_source, birth_year, guardian_email, guardian_consent_at');
+      if (fallback.error) throw fallback.error;
+      return (fallback.data || []) as unknown as Record<string, unknown>[];
     },
   });
 
@@ -1135,6 +1142,26 @@ export function AdminContentPage() {
 
 /* ──────────────────────────── Support ──────────────────────────── */
 
+interface AdminSupportInquiry {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  status: string;
+  internal_notes: string | null;
+  public_reply: string | null;
+  replied_at: string | null;
+  handled_by: string | null;
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+  user_id: string | null;
+  follow_up?: string | null;
+  follow_up_at?: string | null;
+  priority?: boolean | null;
+}
+
 export function AdminSupportPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -1160,16 +1187,22 @@ export function AdminSupportPage() {
   const { data: inquiries, isLoading: inquiriesLoading, isError: inquiriesError, error: inquiriesLoadError, refetch: refetchInquiries } = useQuery({
     queryKey: ['admin-support-inquiries', statusFilter, supportPage],
     queryFn: async () => {
-      let query = supabase
-        .from('support_inquiries')
-        .select('id, name, email, subject, message, status, internal_notes, public_reply, replied_at, handled_by, created_at, updated_at, resolved_at, user_id, follow_up, follow_up_at, priority')
-        .order('priority', { ascending: false })
-        .order('created_at', { ascending: false })
-        .range(supportPage * 50, supportPage * 50 + 49);
-      if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
-      const { data, error } = await query;
-      if (error) throw error;
-      return data || [];
+      const run = (columns: string, withPriority: boolean) => {
+        let query = supabase
+          .from('support_inquiries')
+          .select(columns)
+          .order('created_at', { ascending: false })
+          .range(supportPage * 50, supportPage * 50 + 49);
+        if (withPriority) query = query.order('priority', { ascending: false });
+        if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
+        return query;
+      };
+      const preferred = await run('id, name, email, subject, message, status, internal_notes, public_reply, replied_at, handled_by, created_at, updated_at, resolved_at, user_id, follow_up, follow_up_at, priority', true);
+      if (!preferred.error) return (preferred.data || []) as unknown as AdminSupportInquiry[];
+      if (!isMissingSchemaError(preferred.error)) throw preferred.error;
+      const fallback = await run('id, name, email, subject, message, status, internal_notes, public_reply, replied_at, handled_by, created_at, updated_at, resolved_at, user_id', false);
+      if (fallback.error) throw fallback.error;
+      return (fallback.data || []) as unknown as AdminSupportInquiry[];
     },
   });
 
@@ -1237,7 +1270,7 @@ export function AdminSupportPage() {
               {(['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED'] as const).map((s) => (
                 <button
                   key={s}
-                  onClick={() => setStatusFilter(s)}
+                  onClick={() => { setStatusFilter(s); setSupportPage(0); setSelectedId(null); }}
                   className={cn(
                     'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
                     statusFilter === s ? 'bg-govt-600 text-white' : 'bg-navy-100 text-navy-600 hover:bg-navy-200',
@@ -1327,7 +1360,7 @@ export function AdminSupportPage() {
                   value={selected.public_reply || ''}
                   onChange={(e) => {
                     const updated = (inquiries || []).map((i) => i.id === selected.id ? { ...i, public_reply: e.target.value } : i);
-                    queryClient.setQueryData(['admin-support-inquiries', statusFilter], updated);
+                    queryClient.setQueryData(['admin-support-inquiries', statusFilter, supportPage], updated);
                   }}
                   rows={3}
                   className="input mt-1"
@@ -1338,7 +1371,7 @@ export function AdminSupportPage() {
                   value={selected.internal_notes || ''}
                   onChange={(e) => {
                     const updated = (inquiries || []).map((i) => i.id === selected.id ? { ...i, internal_notes: e.target.value } : i);
-                    queryClient.setQueryData(['admin-support-inquiries', statusFilter], updated);
+                    queryClient.setQueryData(['admin-support-inquiries', statusFilter, supportPage], updated);
                   }}
                   rows={3}
                   className="input mt-1"

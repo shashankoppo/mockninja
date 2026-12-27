@@ -15,6 +15,7 @@ import { toast } from '@/lib/toast';
 import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { ErrorState } from '@/components/common/ErrorState';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 interface Transaction {
   id: string;
@@ -100,7 +101,7 @@ export function BillingPage() {
   const { data: currentSub } = useQuery({
     queryKey: ['my-subscription-billing', user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const preferred = await supabase
         .from('user_subscriptions')
         .select('id, plan_id, status, expires_at, cancel_at_period_end, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota)')
         .eq('user_id', user!.id)
@@ -108,8 +109,18 @@ export function BillingPage() {
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (error) throw error;
-      return data;
+      if (!preferred.error) return preferred.data;
+      if (!isMissingSchemaError(preferred.error)) throw preferred.error;
+      const fallback = await supabase
+        .from('user_subscriptions')
+        .select('id, plan_id, status, expires_at, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota)')
+        .eq('user_id', user!.id)
+        .eq('status', 'ACTIVE')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (fallback.error) throw fallback.error;
+      return fallback.data;
     },
     enabled: !!user,
   });

@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { useChapters } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { parseStudentAiLimits, questionCountChoices, studentLimitsFromPolicy, DEFAULT_AI_POLICY } from '@/lib/ai-generation-policy';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 type Difficulty = 'ANY' | 'EASY' | 'MEDIUM' | 'HARD';
 
@@ -59,7 +60,10 @@ export function CustomPracticePage() {
     queryKey: ['bank-dpp-quota', user?.id],
     queryFn: async () => {
       const { data, error: quotaError } = await supabase.rpc('student_bank_dpp_quota');
-      if (quotaError) throw quotaError;
+      if (quotaError) {
+        if (isMissingSchemaError(quotaError)) return null;
+        throw quotaError;
+      }
       return data as BankQuota;
     },
     enabled: !!user,

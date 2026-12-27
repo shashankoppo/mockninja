@@ -15,6 +15,7 @@ import { mistakeReattempt } from '@/lib/exam-api';
 import { Math as MathTex } from '@/components/Math';
 import { cn } from '@/lib/utils';
 import { fetchStudentReviewQuestions, toReviewQuestionView } from '@/lib/student-review';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 export function MistakeNotebookPage() {
   const { t } = useTranslation();
@@ -38,14 +39,18 @@ export function MistakeNotebookPage() {
         .select('question_id')
         .eq('user_id', user.id);
       if (cancelled) return;
+      const saved = window.localStorage.getItem(`mistake-archive:${user.id}`);
+      const localIds = saved ? JSON.parse(saved) as string[] : [];
       if (archiveError) {
-        setError(archiveError.message);
+        if (!isMissingSchemaError(archiveError)) {
+          setError(archiveError.message);
+          return;
+        }
+        setArchived(new Set(localIds));
         return;
       }
       const next = new Set((data || []).map((row: { question_id: string }) => row.question_id));
-      const saved = window.localStorage.getItem(`mistake-archive:${user.id}`);
-      if (saved) {
-        const localIds = JSON.parse(saved) as string[];
+      if (localIds.length > 0) {
         const missing = localIds.filter((id) => !next.has(id));
         if (missing.length > 0) {
           await supabase.from('mistake_archives').insert(missing.map((question_id) => ({ user_id: user.id, question_id })));
@@ -68,7 +73,7 @@ export function MistakeNotebookPage() {
         .from('responses')
         .select(`
           question_id, is_correct, awarded_marks, answer, flagged, time_spent_sec,
-          attempt:attempt_id(id, status, mock_test_id, mock_test:mock_test_id(title))
+          attempt:attempt_id!inner(id, status, user_id, mock_test_id, mock_test:mock_test_id(title))
         `)
         .eq('attempt.user_id', user.id)
         .eq('attempt.status', 'SUBMITTED')
@@ -90,6 +95,9 @@ export function MistakeNotebookPage() {
           ...row,
           question: toReviewQuestionView(questions.get(row.question_id)),
         });
+      }
+      if (rows.length > 0 && hydrated.every((row) => !row.question)) {
+        throw new Error('Could not load question text for these mistakes.');
       }
       return hydrated;
     },
@@ -129,9 +137,15 @@ export function MistakeNotebookPage() {
   const handleArchive = async (questionId: string) => {
     if (!user) return;
     const { error: archiveError } = await supabase.from('mistake_archives').insert({ user_id: user.id, question_id: questionId });
-    if (archiveError) {
+    if (archiveError && !isMissingSchemaError(archiveError)) {
       setError(archiveError.message);
       return;
+    }
+    if (archiveError) {
+      const key = `mistake-archive:${user.id}`;
+      const saved = new Set(JSON.parse(window.localStorage.getItem(key) || '[]') as string[]);
+      saved.add(questionId);
+      window.localStorage.setItem(key, JSON.stringify([...saved]));
     }
     setArchived((prev) => new Set(prev).add(questionId));
   };
@@ -143,9 +157,15 @@ export function MistakeNotebookPage() {
       .delete()
       .eq('user_id', user.id)
       .eq('question_id', questionId);
-    if (archiveError) {
+    if (archiveError && !isMissingSchemaError(archiveError)) {
       setError(archiveError.message);
       return;
+    }
+    if (archiveError) {
+      const key = `mistake-archive:${user.id}`;
+      const saved = new Set(JSON.parse(window.localStorage.getItem(key) || '[]') as string[]);
+      saved.delete(questionId);
+      window.localStorage.setItem(key, JSON.stringify([...saved]));
     }
     setArchived((prev) => {
       const next = new Set(prev);
@@ -165,8 +185,8 @@ export function MistakeNotebookPage() {
       <div className="space-y-4 sm:space-y-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-white">{t('notebookTitle' as string) || 'Mistake Notebook'}</h1>
-            <p className="text-sm text-navy-300">{t('notebookDesc' as string) || 'Your personal notebook of mistakes to review and re-attempt.'}</p>
+            <h1 className="text-2xl font-bold text-white">{t('notebookTitle')}</h1>
+            <p className="text-sm text-navy-300">{t('notebookDesc')}</p>
           </div>
           <Button variant="primary" size="sm" onClick={handleRetry} disabled={actionLoading === 'retry' || wrongCount === 0}>
             {actionLoading === 'retry' ? (

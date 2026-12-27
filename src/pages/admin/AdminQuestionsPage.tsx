@@ -1,4 +1,4 @@
-import { useState, useMemo, Fragment, type FormEvent } from 'react';
+import { useState, useMemo, useEffect, Fragment, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Plus, Search, Pencil, Trash2, X, Eye, Check, Copy, FileQuestion, Ban,
@@ -91,24 +91,51 @@ const emptyForm: FormData = {
 };
 
 const REVIEW_STATUSES = new Set(['DRAFT', 'REVIEW', 'PUBLISHED', 'REJECTED']);
+const SOURCE_VALUES = new Set(['AI_GENERATED', 'IMPORTED', 'HUMAN']);
+const DIFFICULTY_VALUES = new Set(['EASY', 'MEDIUM', 'HARD']);
+const TYPE_VALUES = new Set(['MCQ', 'NUMERICAL']);
+const LICENCE_VALUES = new Set(['OWNED', 'LICENSED', 'PUBLIC_DOMAIN', 'UNKNOWN']);
+const FILTER_PARAM: Record<string, string> = {
+  subjectId: 'subject',
+  chapterId: 'chapter',
+  status: 'status',
+  difficulty: 'difficulty',
+  type: 'type',
+  licence: 'licence',
+  source: 'source',
+};
+
+function parsePositiveInt(value: string | null) {
+  const parsed = Number(value || '');
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function parseQuestionFilters(searchParams: URLSearchParams) {
+  const status = searchParams.get('status') ?? '';
+  const source = searchParams.get('source') ?? '';
+  const difficulty = searchParams.get('difficulty') ?? '';
+  const type = searchParams.get('type') ?? '';
+  const licence = searchParams.get('licence') ?? '';
+  return {
+    subjectId: parsePositiveInt(searchParams.get('subject')),
+    chapterId: parsePositiveInt(searchParams.get('chapter')),
+    status: REVIEW_STATUSES.has(status) ? status : undefined,
+    source: SOURCE_VALUES.has(source) ? source : undefined,
+    difficulty: DIFFICULTY_VALUES.has(difficulty) ? difficulty : undefined,
+    type: TYPE_VALUES.has(type) ? type : undefined,
+    licence: LICENCE_VALUES.has(licence) ? licence : undefined,
+  };
+}
 
 export function AdminQuestionsPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
-  const initialStatus = searchParams.get('status') ?? '';
-  const initialSource = searchParams.get('source') ?? '';
-  const initialId = searchParams.get('id') ?? '';
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchKey = searchParams.toString();
+  const filters = useMemo(() => parseQuestionFilters(searchParams), [searchKey, searchParams]);
+  const search = (searchParams.get('q') || searchParams.get('id') || '').trim();
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState(initialId);
-  const [searchInput, setSearchInput] = useState(initialId);
-  const [filters, setFilters] = useState<{
-    subjectId?: number; status?: string; difficulty?: string; type?: string;
-    licence?: string; source?: string; chapterId?: number;
-  }>({
-    status: REVIEW_STATUSES.has(initialStatus) ? initialStatus : undefined,
-    source: initialSource === 'AI_GENERATED' || initialSource === 'IMPORTED' || initialSource === 'HUMAN' ? initialSource : undefined,
-  });
+  const [searchInput, setSearchInput] = useState(search);
   const [sortBy, setSortBy] = useState<SortColumn>('created_at');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [showForm, setShowForm] = useState(false);
@@ -164,16 +191,58 @@ export function AdminQuestionsPage() {
     setPage(1);
   };
 
-  const applySearch = () => {
+  const writeSearchParams = (mutate: (next: URLSearchParams) => void) => {
+    const next = new URLSearchParams(searchParams);
+    mutate(next);
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
     setPage(1);
-    setSearch(searchInput.trim());
+  };
+
+  const applySearch = () => {
+    const value = searchInput.trim();
+    writeSearchParams((next) => {
+      if (value) next.set('q', value);
+      else next.delete('q');
+      next.delete('id');
+    });
   };
 
   const updateFilter = (key: string, value: string) => {
-    const v = value || undefined;
-    setFilters((prev) => ({ ...prev, [key]: v, ...(key === 'subjectId' ? { chapterId: undefined } : {}) }));
-    setPage(1);
+    updateFilters({ [key]: value });
   };
+
+  const updateFilters = (patch: Record<string, string>) => {
+    writeSearchParams((next) => {
+      for (const [key, value] of Object.entries(patch)) {
+        const param = FILTER_PARAM[key] || key;
+        if (value) next.set(param, value);
+        else next.delete(param);
+        if (key === 'subjectId') next.delete('chapter');
+      }
+    });
+  };
+
+  useEffect(() => {
+    setSearchInput((current) => (current.trim() === search ? current : search));
+  }, [search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchKey]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const value = searchInput.trim();
+      if (value === search) return;
+      const next = new URLSearchParams(searchParams);
+      if (value) next.set('q', value);
+      else next.delete('q');
+      next.delete('id');
+      if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, search, searchParams, setSearchParams]);
 
   const openCreate = () => {
     setForm(emptyForm);
@@ -523,7 +592,7 @@ export function AdminQuestionsPage() {
         {/* Stats strip — click to filter */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {([
-            { key: 'total', label: 'Total', value: counts?.total, filter: () => { updateFilter('status', ''); updateFilter('licence', ''); updateFilter('type', ''); }, icon: <FileQuestion className="h-4 w-4" />, tone: 'bg-white/5 text-navy-300', valueClass: 'text-navy-200' },
+            { key: 'total', label: 'Total', value: counts?.total, filter: () => { updateFilters({ status: '', licence: '', type: '' }); }, icon: <FileQuestion className="h-4 w-4" />, tone: 'bg-white/5 text-navy-300', valueClass: 'text-navy-200' },
             { key: 'published', label: 'Published', value: counts?.published, filter: () => updateFilter('status', 'PUBLISHED'), icon: <Check className="h-4 w-4" />, tone: 'bg-emerald-100 text-emerald-300', valueClass: 'text-emerald-300' },
             { key: 'draft', label: 'Draft', value: counts?.draft, filter: () => updateFilter('status', 'DRAFT'), icon: <Pencil className="h-4 w-4" />, tone: 'bg-amber-100 text-amber-300', valueClass: 'text-navy-200' },
             { key: 'review', label: 'Review', value: counts?.review, filter: () => updateFilter('status', 'REVIEW'), icon: <ListFilter className="h-4 w-4" />, tone: 'bg-sky-100 text-sky-300', valueClass: 'text-navy-200' },
@@ -557,9 +626,11 @@ export function AdminQuestionsPage() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && applySearch()}
+              aria-label="Search questions by statement, chapter, or id"
               className="w-full rounded-lg border border-white/10 bg-[#11121c] py-2.5 pl-10 pr-3 text-sm text-navy-200 placeholder:text-navy-400 focus:border-govt-500 focus:outline-none focus:ring-1 focus:ring-govt-500"
             />
           </div>
+          <Button variant="outline" onClick={applySearch}>Search</Button>
           <select
             value={filters.subjectId ?? ''}
             onChange={(e) => updateFilter('subjectId', e.target.value)}

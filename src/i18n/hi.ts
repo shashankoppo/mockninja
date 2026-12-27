@@ -558,4 +558,12 @@ export default {
   'admin.subscriptionPlans': 'सब्सक्रिप्शन योजनाएँ',
   'admin.navUserSubscriptions': 'उपयोगकर्ता सब्सक्रिप्शन',
   'admin.navAnnouncement': 'घोषणा बार',
+  notebookTitle: 'गलती नोटबुक',
+  notebookDesc: 'समीक्षा और दोबारा हल करने के लिए आपकी गलतियों की नोटबुक।',
+  studyPlanTitle: 'अध्ययन योजना',
+  studyPlanDesc: 'वास्तविक प्रदर्शन डेटा पर आधारित आपकी व्यक्तिगत योजना।',
+  accountTitle: 'खाता',
+  accountDesc: 'अपनी योजना, बिलिंग और खाता सेटिंग्स प्रबंधित करें।',
+  resourcesTitle: 'अध्ययन सामग्री',
+  resourcesDesc: 'अध्याय के अनुसार नोट्स, सूत्र पत्रक और अध्ययन सामग्री।',
 } as const;

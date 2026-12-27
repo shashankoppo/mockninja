@@ -99,8 +99,8 @@ export function ResourcesPage() {
     <StudentLayout>
       <div className="space-y-4 sm:space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">{t('resourcesTitle' as string) || 'Study Resources'}</h1>
-          <p className="text-sm text-navy-300">{t('resourcesDesc' as string) || 'Notes, formula sheets, and learning materials by chapter.'}</p>
+          <h1 className="text-2xl font-bold text-white">{t('resourcesTitle')}</h1>
+          <p className="text-sm text-navy-300">{t('resourcesDesc')}</p>
         </div>
 
         {/* Summary stats */}

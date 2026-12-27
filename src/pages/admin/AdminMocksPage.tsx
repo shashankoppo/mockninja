@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { MediaUpload } from '@/components/admin/MediaUpload';
@@ -84,6 +84,10 @@ export function AdminMocksPage() {
   const [linkedIds, setLinkedIds] = useState<Set<string>>(new Set());
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [statusFilter, setStatusFilter] = useState<string>(searchParams.get('status') === 'DRAFT' ? 'DRAFT' : 'All');
+  useEffect(() => {
+    const next = searchParams.get('status');
+    if (next === 'DRAFT' || next === 'PUBLISHED' || next === 'ARCHIVED') setStatusFilter(next);
+  }, [searchParams]);
   const [publishHelp, setPublishHelp] = useState<{ id: string; title: string; blocked: number; ready: number } | null>(null);
   const [showPrivate, setShowPrivate] = useState(false);
   const [mockSearch, setMockSearch] = useState('');
@@ -321,17 +325,19 @@ export function AdminMocksPage() {
   const filteredPickerQuestions = (allQuestions || []).filter((q) => {
     if (questionChapter && q.chapter_id !== parseInt(questionChapter, 10)) return false;
     if (!questionSearch) return true;
-    return q.statement_tex.toLowerCase().includes(questionSearch.toLowerCase());
+    const term = questionSearch.toLowerCase();
+    return q.statement_tex.toLowerCase().includes(term) || (q.chapter?.name || '').toLowerCase().includes(term);
   });
 
   const catalogMocks = (mocks || []).filter((m) => showPrivate || m.visibility !== 'PRIVATE');
   const filteredMocks = catalogMocks.filter((m) => {
     if (statusFilter !== 'All' && m.status !== statusFilter) return false;
     if (categoryFilter !== 'All') {
-      const catLower = m.category.toLowerCase();
+      const catLower = m.category.toLowerCase().replace(/_/g, ' ');
+      const filterLower = categoryFilter.toLowerCase();
       if (categoryFilter === 'PYQ' && !catLower.includes('pyq')) return false;
       if (categoryFilter === 'DPP' && !catLower.includes('dpp')) return false;
-      if (categoryFilter !== 'PYQ' && categoryFilter !== 'DPP' && catLower !== categoryFilter.toLowerCase()) return false;
+      if (categoryFilter !== 'PYQ' && categoryFilter !== 'DPP' && catLower !== filterLower) return false;
     }
     if (mockSearch && !m.title.toLowerCase().includes(mockSearch.toLowerCase())) return false;
     return true;

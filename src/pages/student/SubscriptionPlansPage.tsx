@@ -13,6 +13,7 @@ import { PlanFaq } from '@/components/student/subscription/PlanFaq';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { isFreePlan } from '@/lib/plans';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 interface UserSubscription {
   id: string;
@@ -60,7 +61,7 @@ export function SubscriptionPlansPage() {
     queryKey: ['my-subscription', user?.id],
     queryFn: async () => {
       if (!user) return null;
-      const { data, error } = await supabase
+      const preferred = await supabase
         .from('user_subscriptions')
         .select('id, plan_id, status, expires_at, cancel_at_period_end')
         .eq('user_id', user.id)
@@ -68,8 +69,18 @@ export function SubscriptionPlansPage() {
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (error) throw error;
-      return data as UserSubscription | null;
+      if (!preferred.error) return preferred.data as UserSubscription | null;
+      if (!isMissingSchemaError(preferred.error)) throw preferred.error;
+      const fallback = await supabase
+        .from('user_subscriptions')
+        .select('id, plan_id, status, expires_at')
+        .eq('user_id', user.id)
+        .eq('status', 'ACTIVE')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (fallback.error) throw fallback.error;
+      return fallback.data as UserSubscription | null;
     },
     enabled: !!user,
   });

@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 export function AccountPage() {
   const { t } = useTranslation();
@@ -74,7 +75,7 @@ export function AccountPage() {
     queryFn: async () => {
       if (!user) return null;
       await refreshStudentPlan();
-      const { data, error } = await supabase
+      const preferred = await supabase
         .from('user_subscriptions')
         .select('id, status, expires_at, cancel_at_period_end, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota, price_inr)')
         .eq('user_id', user.id)
@@ -82,8 +83,18 @@ export function AccountPage() {
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (error) throw error;
-      return data;
+      if (!preferred.error) return preferred.data;
+      if (!isMissingSchemaError(preferred.error)) throw preferred.error;
+      const fallback = await supabase
+        .from('user_subscriptions')
+        .select('id, status, expires_at, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota, price_inr)')
+        .eq('user_id', user.id)
+        .eq('status', 'ACTIVE')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (fallback.error) throw fallback.error;
+      return fallback.data;
     },
     enabled: !!user,
   });
@@ -172,8 +183,8 @@ export function AccountPage() {
     <StudentLayout>
       <div className="space-y-4 sm:space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">{t('accountTitle' as string) || 'Account'}</h1>
-          <p className="text-sm text-navy-300">{t('accountDesc' as string) || 'Manage your plan, billing, and account settings.'}</p>
+          <h1 className="text-2xl font-bold text-white">{t('accountTitle')}</h1>
+          <p className="text-sm text-navy-300">{t('accountDesc')}</p>
         </div>
 
         {/* Profile card with avatar */}

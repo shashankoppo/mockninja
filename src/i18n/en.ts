@@ -1090,4 +1090,12 @@ export default {
   'admin.importConfirm': 'Confirm Import',
   'admin.importSuccess': 'Questions imported successfully.',
   'admin.importError': 'Import failed. Please check your file format.',
+  notebookTitle: 'Mistake Notebook',
+  notebookDesc: 'Your personal notebook of mistakes to review and re-attempt.',
+  studyPlanTitle: 'Study Plan',
+  studyPlanDesc: 'Your personalized plan based on real performance data.',
+  accountTitle: 'Account',
+  accountDesc: 'Manage your plan, billing, and account settings.',
+  resourcesTitle: 'Study Resources',
+  resourcesDesc: 'Notes, formula sheets, and learning materials by chapter.',
 } as const;

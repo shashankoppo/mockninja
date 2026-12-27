@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 import { cn } from '@/lib/utils';
 
 type Difficulty = 'ANY' | 'EASY' | 'MEDIUM' | 'HARD';
@@ -58,7 +59,10 @@ export function ChapterPracticePage() {
     queryKey: ['bank-dpp-quota', user?.id],
     queryFn: async () => {
       const { data, error: quotaError } = await supabase.rpc('student_bank_dpp_quota');
-      if (quotaError) throw quotaError;
+      if (quotaError) {
+        if (isMissingSchemaError(quotaError)) return null;
+        throw quotaError;
+      }
       return data as { quota: number | null; used: number; remaining: number | null; unlimited: boolean; plan_name: string };
     },
     enabled: !!user,

@@ -7,6 +7,34 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
 };
 
+function isMissingRpc(error: { message?: string; code?: string } | null) {
+  const message = error?.message || '';
+  return error?.code === 'PGRST202' || /could not find the function|schema cache/i.test(message);
+}
+
+async function resolveStudentGate(
+  client: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>; from: (table: string) => any },
+  userId: string,
+): Promise<{ error?: string; message?: string | null }> {
+  const { data, error } = await client.rpc('student_product_gate', { p_user: userId });
+  if (!error) return { message: typeof data === 'string' && data ? data : null };
+  if (!isMissingRpc(error)) return { error: 'Could not confirm account access. Try again.' };
+  const preferred = await client.from('profiles').select('role, status, birth_year, guardian_consent_at').eq('id', userId).maybeSingle();
+  const profile = preferred.error
+    ? (await client.from('profiles').select('role, birth_year, guardian_consent_at').eq('id', userId).maybeSingle()).data
+    : preferred.data;
+  if (!profile) return { error: 'Your profile could not be found.' };
+  if (profile.role === 'ADMIN') return { message: null };
+  if (profile.status === 'SUSPENDED') return { message: 'Your account is suspended.' };
+  if (profile.birth_year == null) return { message: 'Finish onboarding before using this feature.' };
+  const year = new Date().getFullYear();
+  if (profile.birth_year > year || profile.birth_year < year - 90) return { message: 'Enter a valid birth year before using this feature.' };
+  if (year - profile.birth_year < 18 && !profile.guardian_consent_at) {
+    return { message: 'A parent or guardian must approve this account first.' };
+  }
+  return { message: null };
+}
+
 function istDateKey(date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
 }
@@ -113,14 +141,14 @@ Deno.serve(async (req: Request) => {
     }
 
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
-    const { data: gateMessage, error: gateError } = await serviceClient.rpc('student_product_gate', { p_user: user.id });
-    if (gateError) {
-      return new Response(JSON.stringify({ error: 'Could not confirm account access. Try again.' }), {
+    const gate = await resolveStudentGate(serviceClient, user.id);
+    if (gate.error) {
+      return new Response(JSON.stringify({ error: gate.error }), {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    if (typeof gateMessage === 'string' && gateMessage) {
-      return new Response(JSON.stringify({ error: gateMessage }), {
+    if (gate.message) {
+      return new Response(JSON.stringify({ error: gate.message }), {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }

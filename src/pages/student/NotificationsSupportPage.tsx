@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
 import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 interface SupportInquiry {
   id: string;
@@ -75,14 +76,26 @@ export function NotificationsSupportPage() {
     queryKey: ['my-support-inquiries', user?.id, ticketPage],
     queryFn: async () => {
       if (!user) return [];
-      const { data, error } = await supabase
+      const preferred = await supabase
         .from('support_inquiries')
         .select('id, subject, status, message, created_at, updated_at, resolved_at, public_reply, replied_at, follow_up, follow_up_at')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .range(ticketPage * 50, ticketPage * 50 + 49);
-      if (error) throw error;
-      return (data || []) as SupportInquiry[];
+      if (!preferred.error) return (preferred.data || []) as SupportInquiry[];
+      if (!isMissingSchemaError(preferred.error)) throw preferred.error;
+      const fallback = await supabase
+        .from('support_inquiries')
+        .select('id, subject, status, message, created_at, updated_at, resolved_at, public_reply, replied_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .range(ticketPage * 50, ticketPage * 50 + 49);
+      if (fallback.error) throw fallback.error;
+      return ((fallback.data || []) as Omit<SupportInquiry, 'follow_up' | 'follow_up_at'>[]).map((row) => ({
+        ...row,
+        follow_up: null,
+        follow_up_at: null,
+      }));
     },
     enabled: !!user,
   });
@@ -91,14 +104,27 @@ export function NotificationsSupportPage() {
     queryKey: ['my-notifications', user?.id],
     queryFn: async () => {
       if (!user) return [];
-      const { data, error } = await supabase
+      const preferred = await supabase
         .from('notification_log')
         .select('id, type, sent_at, read_at, title, body, message')
         .eq('user_id', user.id)
         .order('sent_at', { ascending: false })
         .limit(50);
-      if (error) throw error;
-      return (data || []) as NotificationLog[];
+      if (!preferred.error) return (preferred.data || []) as NotificationLog[];
+      if (!isMissingSchemaError(preferred.error)) throw preferred.error;
+      const fallback = await supabase
+        .from('notification_log')
+        .select('id, type, sent_at, message')
+        .eq('user_id', user.id)
+        .order('sent_at', { ascending: false })
+        .limit(50);
+      if (fallback.error) throw fallback.error;
+      return ((fallback.data || []) as Array<{ id: string; type: string; sent_at: string; message: string | null }>).map((row) => ({
+        ...row,
+        read_at: null,
+        title: null,
+        body: row.message,
+      }));
     },
     enabled: !!user,
   });

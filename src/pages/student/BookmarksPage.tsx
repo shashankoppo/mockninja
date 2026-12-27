@@ -55,10 +55,14 @@ export function BookmarksPage() {
       if (error) throw error;
       const rows = data || [];
       const questions = await fetchStudentReviewQuestions(rows.map((row) => row.question_id));
-      return rows.map((row) => ({
+      const hydrated = rows.map((row) => ({
         ...row,
         question: toReviewQuestionView(questions.get(row.question_id)),
       })) as BookmarkWithQuestion[];
+      if (rows.length > 0 && hydrated.every((row) => !row.question)) {
+        throw new Error('Could not load saved question text.');
+      }
+      return hydrated;
     },
     enabled: !!user,
   });

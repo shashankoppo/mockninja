@@ -289,8 +289,8 @@ export function StudyPlanPage() {
     <StudentLayout>
       <div className="space-y-4 sm:space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">{t('studyPlanTitle' as string) || 'Study Plan'}</h1>
-          <p className="text-sm text-navy-400">{t('studyPlanDesc' as string) || 'Your personalized plan based on real performance data.'}</p>
+          <h1 className="text-2xl font-bold text-white">{t('studyPlanTitle')}</h1>
+          <p className="text-sm text-navy-400">{t('studyPlanDesc')}</p>
         </div>
 
         {/* Stats row */}

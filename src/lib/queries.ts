@@ -45,22 +45,27 @@ export function useQuestions(filters?: {
   return useQuery({
     queryKey: ['questions', filters],
     queryFn: async () => {
+      const subjectId = Number(filters?.subjectId);
+      const chapterId = Number(filters?.chapterId);
+      const chapterEmbed = Number.isFinite(subjectId) && subjectId > 0
+        ? 'chapter:chapter_id!inner ( id, name, subject_id, subject:subject_id ( name ) )'
+        : 'chapter:chapter_id ( id, name, subject_id, subject:subject_id ( name ) )';
       let query = supabase
         .from('questions')
         .select(`
           id, chapter_id, type, difficulty, statement_tex, options_json, answer_json,
           tolerance, solution_tex, review_status, source, created_at, reviewed_by, image_path,
           licence, source_reference,
-          chapter:chapter_id ( id, name, subject_id, subject:subject_id ( name ) )
+          ${chapterEmbed}
         `)
         .order('created_at', { ascending: false });
 
-      if (filters?.chapterId) query = query.eq('chapter_id', filters.chapterId);
+      if (Number.isFinite(chapterId) && chapterId > 0) query = query.eq('chapter_id', chapterId);
       if (filters?.status) query = query.eq('review_status', filters.status);
       if (filters?.difficulty) query = query.eq('difficulty', filters.difficulty);
       if (filters?.type) query = query.eq('type', filters.type);
-      if (filters?.subjectId) {
-        query = query.filter('chapter.subject_id', 'eq', filters.subjectId);
+      if (Number.isFinite(subjectId) && subjectId > 0) {
+        query = query.filter('chapter.subject_id', 'eq', subjectId);
       }
 
       const { data, error } = await query;
@@ -227,32 +232,51 @@ const QUESTION_SELECT = `
   chapter:chapter_id ( id, name, subject_id, subject:subject_id ( name ) )
 `;
 
-function buildQuestionsQuery(params: QuestionFilterParams) {
+async function buildQuestionsQuery(params: QuestionFilterParams) {
   const {
     search, subjectId, chapterId, status, difficulty,
     type, licence, source, sortBy = 'created_at', sortDir = 'desc',
   } = params;
-  let query = supabase.from('questions').select(QUESTION_SELECT, { count: 'exact' });
+  const subject = Number(subjectId);
+  const select = Number.isFinite(subject) && subject > 0
+    ? QUESTION_SELECT.replace('chapter:chapter_id (', 'chapter:chapter_id!inner (')
+    : QUESTION_SELECT;
+  let query = supabase.from('questions').select(select, { count: 'exact' });
 
   if (search) {
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search)) {
       query = query.eq('id', search);
     } else {
-      query = query.ilike('statement_tex', `%${search}%`);
+      const safe = search.replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (safe) {
+        const { data: matchingChapters } = await supabase
+          .from('chapters')
+          .select('id')
+          .ilike('name', `%${safe}%`);
+        const chapterIds = (matchingChapters || []).map((chapter) => chapter.id);
+        if (chapterIds.length > 0) {
+          query = query.or(`statement_tex.ilike.%${safe}%,chapter_id.in.(${chapterIds.join(',')})`);
+        } else {
+          query = query.ilike('statement_tex', `%${safe}%`);
+        }
+      }
     }
   }
-  if (chapterId) query = query.eq('chapter_id', chapterId);
+  const chapter = Number(chapterId);
+  if (Number.isFinite(chapter) && chapter > 0) query = query.eq('chapter_id', chapter);
   if (status) query = query.eq('review_status', status);
   if (difficulty) query = query.eq('difficulty', difficulty);
   if (type) query = query.eq('type', type);
   if (licence) query = query.eq('licence', licence);
   if (source) query = query.eq('source', source);
-  if (subjectId) query = query.filter('chapter.subject_id', 'eq', subjectId);
+  if (Number.isFinite(subject) && subject > 0) query = query.filter('chapter.subject_id', 'eq', subject);
 
   const validSort = ['created_at', 'type', 'difficulty', 'review_status', 'source', 'licence'].includes(sortBy) ? sortBy : 'created_at';
-  return query
-    .order(validSort, { ascending: sortDir === 'asc' })
-    .order('id', { ascending: true });
+  return {
+    query: query
+      .order(validSort, { ascending: sortDir === 'asc' })
+      .order('id', { ascending: true }),
+  };
 }
 
 function mapQuestionRows<T extends { chapter: unknown; chapter_id: number }>(data: T[]): QuestionWithChapter[] {
@@ -271,9 +295,10 @@ export async function fetchAllQuestionsForExport(params: QuestionFilterParams): 
   const batchSize = 1000;
   const rows: QuestionWithChapter[] = [];
   for (let from = 0; ; from += batchSize) {
-    const { data, error } = await buildQuestionsQuery(params).range(from, from + batchSize - 1);
+    const { query } = await buildQuestionsQuery(params);
+    const { data, error } = await query.range(from, from + batchSize - 1);
     if (error) throw error;
-    const batch = mapQuestionRows(data ?? []);
+    const batch = mapQuestionRows((data ?? []) as unknown as Array<{ chapter: unknown; chapter_id: number }>);
     rows.push(...batch);
     if (batch.length < batchSize) break;
   }
@@ -286,9 +311,10 @@ export function usePagedQuestions(params: PagedQuestionsParams) {
     queryFn: async () => {
       const { page, pageSize } = params;
       const from = (page - 1) * pageSize;
-      const { data, error, count } = await buildQuestionsQuery(params).range(from, from + pageSize - 1);
+      const { query } = await buildQuestionsQuery(params);
+      const { data, error, count } = await query.range(from, from + pageSize - 1);
       if (error) throw error;
-      return { items: mapQuestionRows(data ?? []), total: count ?? 0 } as PagedQuestionsResult;
+      return { items: mapQuestionRows((data ?? []) as unknown as Array<{ chapter: unknown; chapter_id: number }>), total: count ?? 0 } as PagedQuestionsResult;
     },
     placeholderData: (prev) => prev,
   });
