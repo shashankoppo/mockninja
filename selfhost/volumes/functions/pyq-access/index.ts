@@ -54,6 +54,49 @@ function asAsset(value: unknown): Asset {
   return value === "answer_key" || value === "solution" ? value : "paper";
 }
 
+function toHex(buffer: ArrayBuffer) {
+  return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function hmacHex(secret: string, value: string) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return toHex(signature);
+}
+
+function timingSafeEqual(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let out = 0;
+  for (let i = 0; i < a.length; i += 1) out |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return out === 0;
+}
+
+async function makeViewTicket(secret: string, paperId: string, asset: Asset, exp: number) {
+  const payload = `${paperId}|${asset}|${exp}`;
+  const sig = await hmacHex(secret, payload);
+  return `${exp}.${sig}`;
+}
+
+async function readViewTicket(secret: string, paperId: string, asset: Asset, ticket: string) {
+  const [expRaw, sig] = ticket.split(".");
+  const exp = Number(expRaw);
+  if (!Number.isFinite(exp) || exp * 1000 < Date.now() || !sig) return false;
+  const expected = await hmacHex(secret, `${paperId}|${asset}|${exp}`);
+  return timingSafeEqual(expected, sig);
+}
+
+function assetPath(paper: Record<string, string | null>, asset: Asset) {
+  if (asset === "answer_key") return { path: paper.answer_key_path, fileName: paper.answer_key_name };
+  if (asset === "solution") return { path: paper.solution_path, fileName: paper.solution_name };
+  return { path: paper.storage_path, fileName: paper.file_name };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -63,7 +106,36 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const publicUrl = (Deno.env.get("SUPABASE_PUBLIC_URL") || supabaseUrl).replace(/\/$/, "");
     const admin = createClient(supabaseUrl, serviceRoleKey);
+
+    const url = new URL(req.url);
+    if (req.method === "GET" && url.searchParams.get("ticket")) {
+      const paperId = url.searchParams.get("paper_id") || "";
+      const asset = asAsset(url.searchParams.get("asset"));
+      const ticket = url.searchParams.get("ticket") || "";
+      if (!paperId || !(await readViewTicket(serviceRoleKey, paperId, asset, ticket))) {
+        return json({ error: "This view link has expired." }, 403);
+      }
+      const { data: paper } = await admin
+        .from("pyq_papers")
+        .select("id, status, storage_path, file_name, answer_key_path, answer_key_name, solution_path, solution_name")
+        .eq("id", paperId)
+        .maybeSingle();
+      if (!paper || paper.status !== "PUBLISHED") return json({ error: "Paper not found" }, 404);
+      const file = assetPath(paper as Record<string, string | null>, asset);
+      if (!file.path || !file.fileName) return json({ error: "This file is not available yet." }, 404);
+      const downloaded = await admin.storage.from("pyq-papers").download(file.path);
+      if (downloaded.error || !downloaded.data) return json({ error: "Could not open this paper right now." }, 500);
+      return new Response(downloaded.data, {
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="${file.fileName.replace(/"/g, "")}"`,
+          "Cache-Control": "private, no-store",
+        },
+      });
+    }
 
     const authHeader = req.headers.get("Authorization") ?? "";
     const userClient = createClient(supabaseUrl, anonKey, {
@@ -73,7 +145,7 @@ Deno.serve(async (req: Request) => {
     const user = userData.user;
 
     const payload = req.method === "GET"
-      ? Object.fromEntries(new URL(req.url).searchParams.entries())
+      ? Object.fromEntries(url.searchParams.entries())
       : await req.json().catch(() => ({}));
 
     const paperId = typeof payload.paper_id === "string" ? payload.paper_id : typeof payload.paperId === "string" ? payload.paperId : "";
@@ -119,42 +191,42 @@ Deno.serve(async (req: Request) => {
       }, 403);
     }
 
-    const path = asset === "answer_key"
-      ? paper.answer_key_path
-      : asset === "solution"
-        ? paper.solution_path
-        : paper.storage_path;
-    const fileName = asset === "answer_key"
-      ? paper.answer_key_name
-      : asset === "solution"
-        ? paper.solution_name
-        : paper.file_name;
-
-    if (!path || !fileName) {
+    const file = assetPath(paper as Record<string, string | null>, asset);
+    if (!file.path || !file.fileName) {
       return json({ error: "This file is not available yet." }, 404);
     }
 
-    const ttl = intent === "download" ? DOWNLOAD_TTL_SEC : VIEW_TTL_SEC;
+    if (intent === "view") {
+      const exp = Math.floor(Date.now() / 1000) + VIEW_TTL_SEC;
+      const ticket = await makeViewTicket(serviceRoleKey, paper.id, asset, exp);
+      return json({
+        url: `${publicUrl}/functions/v1/pyq-access?paper_id=${encodeURIComponent(paper.id)}&asset=${asset}&ticket=${encodeURIComponent(ticket)}`,
+        expires_in: VIEW_TTL_SEC,
+        file_name: file.fileName,
+        intent,
+        asset,
+        can_download: isStaff || hasPaidPlan,
+      });
+    }
+
     const { data: signed, error: signedError } = await admin.storage
       .from("pyq-papers")
-      .createSignedUrl(path, ttl, intent === "download" ? { download: fileName } : undefined);
+      .createSignedUrl(file.path, DOWNLOAD_TTL_SEC, { download: file.fileName });
 
     if (signedError || !signed?.signedUrl) {
       return json({ error: "Could not open this paper right now." }, 500);
     }
 
-    if (intent === "download") {
-      await admin.from("pyq_download_log").insert({
-        paper_id: paper.id,
-        user_id: user?.id ?? null,
-        asset,
-      });
-    }
+    await admin.from("pyq_download_log").insert({
+      paper_id: paper.id,
+      user_id: user?.id ?? null,
+      asset,
+    });
 
     return json({
       url: signed.signedUrl,
-      expires_in: ttl,
-      file_name: fileName,
+      expires_in: DOWNLOAD_TTL_SEC,
+      file_name: file.fileName,
       intent,
       asset,
       can_download: isStaff || hasPaidPlan,

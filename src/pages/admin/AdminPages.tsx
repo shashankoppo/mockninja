@@ -26,6 +26,7 @@ import { PaymentGatewayCard } from '@/components/admin/PaymentGatewayCard';
 import { ErrorState } from '@/components/common/ErrorState';
 import { publishMockTest } from '@/lib/admin-mock-publish';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
+import { firstRelation } from '@/lib/nested';
 
 /* ──────────────────────────── Exam Settings ──────────────────────────── */
 
@@ -849,11 +850,11 @@ export function AdminRankingsPage() {
               </thead>
               <tbody className="divide-y divide-navy-100">
                 {(topAttempts || []).filter((att: Record<string, unknown>) => {
-                  const profile = att.public_profiles as Record<string, unknown> | null;
+                  const profile = firstRelation(att.public_profiles as Record<string, unknown> | Record<string, unknown>[] | null);
                   return Boolean(profile?.opt_in_leaderboard) && !profile?.hidden_by_admin;
                 }).map((att: Record<string, unknown>, idx: number) => {
-                  const mock = att.mock_test as Record<string, unknown> | null;
-                  const profile = att.public_profiles as Record<string, unknown> | null;
+                  const mock = firstRelation(att.mock_test as Record<string, unknown> | Record<string, unknown>[] | null);
+                  const profile = firstRelation(att.public_profiles as Record<string, unknown> | Record<string, unknown>[] | null);
                   const score = Number(att.score) || 0;
                   const total = Number(mock?.total_marks) || 0;
                   const pct = total > 0 ? Math.round((score / total) * 100) : 0;
@@ -890,7 +891,7 @@ export function AdminRankingsPage() {
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-navy-100 text-xs font-bold text-navy-500">{idx + 1}</span>
                     <span className="flex-1 truncate text-sm font-medium text-navy-900">{row.handle as string}</span>
                     <span className="text-xs text-navy-400">{row.belt as string}</span>
-                    <span className="text-sm font-bold text-navy-800 tabular-nums">{Math.round(Number(row.score))}</span>
+                    <span className="text-sm font-bold text-navy-800 tabular-nums">{Math.round(Number(row.subject_score ?? row.score))}</span>
                   </div>
                 ))}
                 {(!leaderboard || leaderboard.length === 0) && <p className="py-4 text-center text-sm text-navy-400">No leaderboard data yet.</p>}

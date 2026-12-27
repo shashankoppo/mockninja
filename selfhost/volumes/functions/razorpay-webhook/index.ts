@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { deliverMail, dispatchPendingMail, escapeHtml, renderProductEmail, siteUrl, staffSupportEmail } from "../_shared/mail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,35 +22,35 @@ async function notifyBilling(
   title: string,
   body: string,
 ) {
-  const { error } = await admin.from("notification_log").insert({
+  const { data: note, error } = await admin.from("notification_log").insert({
     user_id: userId,
     type,
     title,
     body,
-  });
+  }).select("id").maybeSingle();
   if (error) console.error("Billing notification insert failed:", error.message);
 
-  const resendApiKey = Deno.env.get("RESEND_API_KEY");
-  if (!resendApiKey) return;
-  const { data: authUser } = await admin.auth.admin.getUserById(userId);
-  const email = authUser.user?.email;
-  if (!email) return;
-  const emailResponse = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: "Mock Ninja <noreply@mockninja.in>",
-      to: [email],
-      subject: title,
-      html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto"><h2>${title}</h2><p>${body}</p><p>Secured by ELSxGlobal · Technical partner of Mock Ninja.</p><p><a href="https://mockninja.in/billing">Open billing</a></p></div>`,
-    }),
-  });
-  if (!emailResponse.ok) {
-    console.error("Billing email send failed:", await emailResponse.text());
+  const { data: profile } = await admin.from("profiles").select("email").eq("id", userId).maybeSingle();
+  const email = profile?.email;
+  if (!email) {
+    await dispatchPendingMail(admin, 10);
+    return;
   }
+  await deliverMail(admin, {
+    to: email,
+    subject: title,
+    html: renderProductEmail({
+      title,
+      bodyHtml: `<p>${escapeHtml(body)}</p>`,
+      ctaHref: `${siteUrl()}/billing`,
+      ctaLabel: "Open billing",
+    }),
+    idempotencyKey: note?.id ? `notif:${note.id}` : `billing:${userId}:${type}:${title}`,
+    userId,
+    notificationLogId: note?.id ?? null,
+    templateKey: type,
+    fromKind: "billing",
+  });
 }
 
 async function loadRazorpay(admin: ReturnType<typeof createClient>) {
@@ -197,20 +198,17 @@ Deno.serve(async (req: Request) => {
           "Payment amount mismatch",
           `A payment was captured for invoice-linked order ${txn.id}, but the amount did not match. Staff must reconcile this before a plan is activated.`,
         );
-        const staffEmail = Deno.env.get("STAFF_SUPPORT_EMAIL") || "support@mockninja.in";
-        const resendApiKey = Deno.env.get("RESEND_API_KEY");
-        if (resendApiKey) {
-          await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              from: "Mock Ninja <noreply@mockninja.in>",
-              to: [staffEmail],
-              subject: "Payment amount mismatch",
-              html: `<p>Transaction ${txn.id} captured a different amount than the order. Status is AMOUNT_MISMATCH.</p>`,
-            }),
-          });
-        }
+        await deliverMail(supabase, {
+          to: staffSupportEmail(),
+          subject: "Payment amount mismatch",
+          html: renderProductEmail({
+            title: "Payment amount mismatch",
+            bodyHtml: `<p>Transaction ${escapeHtml(String(txn.id))} captured a different amount than the order. Status is AMOUNT_MISMATCH.</p>`,
+          }),
+          idempotencyKey: `amount-mismatch:${txn.id}`,
+          templateKey: "AMOUNT_MISMATCH",
+          fromKind: "billing",
+        });
         return new Response(JSON.stringify({ received: true, message: "Amount mismatch recorded" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });

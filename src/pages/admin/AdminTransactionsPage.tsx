@@ -11,6 +11,7 @@ import { invokeRazorpayAdmin } from '@/lib/razorpay-admin';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { firstRelation } from '@/lib/nested';
 import {
   Search, CheckCircle2, XCircle, AlertCircle,
   RotateCcw, TrendingUp, DollarSign, Receipt, X, Eye, RefreshCw,
@@ -84,9 +85,9 @@ export function AdminTransactionsPage() {
       if (error) throw error;
       return (data || []).map((row) => ({
         ...row,
-        plan: row.plan?.[0] ?? null,
-        user: row.user?.[0] ?? null,
-        promo: row.promo?.[0] ?? null,
+        plan: firstRelation(row.plan as Transaction['plan'] | Transaction['plan'][] | null),
+        user: firstRelation(row.user as Transaction['user'] | Transaction['user'][] | null),
+        promo: firstRelation(row.promo as Transaction['promo'] | Transaction['promo'][] | null),
       })) as Transaction[];
     },
   });
@@ -101,8 +102,8 @@ export function AdminTransactionsPage() {
       if (error) throw error;
       return (data || []).map((row) => ({
         ...row,
-        transaction: row.transaction?.[0] ?? null,
-        user: row.user?.[0] ?? null,
+        transaction: firstRelation(row.transaction as RefundRequest['transaction'] | RefundRequest['transaction'][] | null),
+        user: firstRelation(row.user as RefundRequest['user'] | RefundRequest['user'][] | null),
       })) as RefundRequest[];
     },
   });

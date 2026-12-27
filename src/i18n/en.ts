@@ -450,7 +450,7 @@ export default {
   'settings.dailyMockSize': 'Daily mock size',
   'settings.questions': 'questions',
   'settings.emailNudges': 'Email nudges',
-  'settings.emailNudgesDesc': 'Inactivity reminder emails are not sent yet. Billing, guardian, and support emails still go out when configured.',
+  'settings.emailNudgesDesc': 'Practice and inactivity reminder emails. Billing, guardian, and support emails still go out when configured.',
   'settings.language': 'Language',
   'settings.languageDesc': 'Choose your interface language.',
   'settings.publicProfile': 'Public profile & privacy',

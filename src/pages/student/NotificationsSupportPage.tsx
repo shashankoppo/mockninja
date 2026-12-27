@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
 import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
+import { ErrorState } from '@/components/common/ErrorState';
 
 interface SupportInquiry {
   id: string;
@@ -72,7 +73,7 @@ export function NotificationsSupportPage() {
   const [search, setSearch] = useState('');
   const [ticketPage, setTicketPage] = useState(0);
 
-  const { data: inquiries, isLoading: inquiriesLoading } = useQuery({
+  const { data: inquiries, isLoading: inquiriesLoading, isError: inquiriesError, error: inquiriesLoadError, refetch: refetchInquiries } = useQuery({
     queryKey: ['my-support-inquiries', user?.id, ticketPage],
     queryFn: async () => {
       if (!user) return [];
@@ -100,7 +101,7 @@ export function NotificationsSupportPage() {
     enabled: !!user,
   });
 
-  const { data: notifications, isLoading: notifLoading } = useQuery({
+  const { data: notifications, isLoading: notifLoading, isError: notifError, error: notifLoadError, refetch: refetchNotifications } = useQuery({
     queryKey: ['my-notifications', user?.id],
     queryFn: async () => {
       if (!user) return [];
@@ -283,7 +284,9 @@ export function NotificationsSupportPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            {inquiriesLoading ? (
+            {inquiriesError ? (
+              <ErrorState title="Could not load tickets" description={inquiriesLoadError instanceof Error ? inquiriesLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchInquiries(); }}>Try again</Button>} />
+            ) : inquiriesLoading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="h-6 w-6 animate-spin text-govt-400" />
               </div>
@@ -346,12 +349,26 @@ export function NotificationsSupportPage() {
                               toast.error('Write a follow-up of at least 5 characters.');
                               return;
                             }
-                            void supabase.rpc('student_ticket_follow_up', { p_inquiry_id: inq.id, p_message: text }).then(({ error }) => {
+                            void supabase.rpc('student_ticket_follow_up', { p_inquiry_id: inq.id, p_message: text }).then(async ({ error }) => {
                               if (error) toast.error(error.message);
                               else {
                                 input.value = '';
                                 toast.success('Follow-up sent.');
                                 void queryClient.invalidateQueries({ queryKey: ['my-support-inquiries'] });
+                                try {
+                                  const { data: sessionData } = await supabase.auth.getSession();
+                                  await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/support-notify`, {
+                                    method: 'POST',
+                                    headers: {
+                                      Authorization: `Bearer ${sessionData.session?.access_token || ''}`,
+                                      apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+                                      'Content-Type': 'application/json',
+                                    },
+                                    body: JSON.stringify({ inquiry_id: inq.id, action: 'follow_up', message: text, email: user?.email }),
+                                  });
+                                } catch {
+                                  /* ticket is saved even if the staff email is delayed */
+                                }
                               }
                             });
                           }}
@@ -389,7 +406,9 @@ export function NotificationsSupportPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {notifLoading ? (
+            {notifError ? (
+              <ErrorState title="Could not load notifications" description={notifLoadError instanceof Error ? notifLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchNotifications(); }}>Try again</Button>} />
+            ) : notifLoading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-6 w-6 animate-spin text-govt-400" />
               </div>

@@ -16,6 +16,7 @@ import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { ErrorState } from '@/components/common/ErrorState';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
+import { firstRelation } from '@/lib/nested';
 
 interface Transaction {
   id: string;
@@ -71,7 +72,7 @@ export function BillingPage() {
       if (error) throw error;
       return (data || []).map((row) => ({
         ...row,
-        plan: row.plan?.[0] ?? null,
+        plan: firstRelation(row.plan as { name: string } | { name: string }[] | null),
       })) as Transaction[];
     },
     enabled: !!user,

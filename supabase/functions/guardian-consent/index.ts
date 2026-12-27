@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
+import { allowMailRate, deliverMail, dispatchPendingMail, escapeHtml, renderProductEmail, siteUrl } from '../_shared/mail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,27 +17,36 @@ interface ConsentRequest {
 }
 
 async function sendStudentDecisionEmail(serviceClient: ReturnType<typeof createClient>, userId: string, approved: boolean) {
-  const resendApiKey = Deno.env.get('RESEND_API_KEY');
   const { data: profile } = await serviceClient.from('profiles').select('email, full_name').eq('id', userId).maybeSingle();
-  if (!resendApiKey || !profile?.email) return false;
+  const type = approved ? 'GUARDIAN_CONSENT' : 'GUARDIAN_DECLINED';
   const subject = approved ? 'Your Mock Ninja account was approved' : 'Guardian approval was declined';
   const body = approved
     ? 'A parent or guardian approved your Mock Ninja account. You can sign in and continue.'
     : 'A parent or guardian declined this Mock Ninja account. You can send a new request, or contact support.';
-  const emailResponse = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: 'Mock Ninja <noreply@mockninja.in>',
-      to: [profile.email],
-      subject,
-      html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;"><p>Hello ${profile.full_name || 'student'},</p><p>${body}</p></div>`,
-    }),
+  await serviceClient.from('notification_log').insert({
+    user_id: userId,
+    type,
+    title: subject,
+    body,
   });
-  return emailResponse.ok;
+  if (!profile?.email) {
+    await dispatchPendingMail(serviceClient, 10);
+    return false;
+  }
+  const result = await deliverMail(serviceClient, {
+    to: profile.email,
+    subject,
+    html: renderProductEmail({
+      title: subject,
+      bodyHtml: `<p>Hello ${escapeHtml(profile.full_name || 'student')},</p><p>${escapeHtml(body)}</p>`,
+      ctaHref: `${siteUrl()}/login`,
+      ctaLabel: 'Open Mock Ninja',
+    }),
+    idempotencyKey: `guardian-decision:${userId}:${approved ? 'approved' : 'declined'}`,
+    userId,
+    templateKey: type,
+  });
+  return result.emailed;
 }
 
 function toHex(buffer: ArrayBuffer) {
@@ -203,44 +213,37 @@ Deno.serve(async (req: Request) => {
       body: `Approval was requested from ${guardianEmail}.`,
     });
 
-    const siteUrl = (Deno.env.get('SITE_URL') || 'https://mockninja.in').replace(/\/$/, '');
-    const approveUrl = `${siteUrl}/guardian-consent?token=${token}`;
+    const approveUrl = `${siteUrl()}/guardian-consent?token=${token}`;
     const studentName = profile?.full_name || 'A student';
-    const resendApiKey = Deno.env.get('RESEND_API_KEY');
-    let emailed = false;
-
-    if (resendApiKey) {
-      const emailResponse = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: 'Mock Ninja <noreply@mockninja.in>',
-          to: [guardianEmail],
-          subject: `Approve Mock Ninja access for ${studentName}`,
-          html: `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2 style="color: #1e3a5f;">Guardian approval needed</h2>
-              <p>${studentName} asked to use Mock Ninja. Students under 18 need a parent or guardian to approve the account.</p>
-              <p><a href="${approveUrl}" style="display:inline-block;padding:12px 18px;background:#1d4ed8;color:#fff;text-decoration:none;border-radius:8px;">Review and approve</a></p>
-              <p style="color:#666;font-size:12px;">This link expires in 7 days. If you did not expect this email, you can ignore it.</p>
-            </div>
-          `,
-        }),
+    const allowed = await allowMailRate(serviceClient, 'guardian-consent', targetUserId, 5, 3600);
+    if (!allowed) {
+      return new Response(JSON.stringify({ error: 'Too many guardian emails. Try again later.' }), {
+        status: 429,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
-      emailed = emailResponse.ok;
-      if (!emailResponse.ok) {
-        console.error('Guardian email send failed:', await emailResponse.text());
-      }
     }
+    const mailed = await deliverMail(serviceClient, {
+      to: guardianEmail,
+      subject: `Approve Mock Ninja access for ${studentName}`,
+      html: renderProductEmail({
+        title: 'Guardian approval needed',
+        bodyHtml: `<p>${escapeHtml(studentName)} asked to use Mock Ninja. Students under 18 need a parent or guardian to approve the account.</p>
+          <p style="color:#666;font-size:12px;">This link expires in 7 days. If you did not expect this email, you can ignore it.</p>`,
+        ctaHref: approveUrl,
+        ctaLabel: 'Review and approve',
+      }),
+      idempotencyKey: `guardian-request:${targetUserId}:${guardianEmail}:${tokenHash.slice(0, 12)}`,
+      userId: targetUserId,
+      templateKey: 'GUARDIAN_REQUEST',
+    });
+    const emailed = mailed.emailed;
+    await dispatchPendingMail(serviceClient, 10);
 
     return new Response(JSON.stringify({
       success: true,
       pending: true,
       emailed,
-      email_configured: Boolean(resendApiKey),
+      email_configured: Boolean(Deno.env.get('RESEND_API_KEY')),
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

@@ -1,5 +1,12 @@
-// Support inquiry notification edge function
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
+import {
+  allowMailRate,
+  deliverMail,
+  dispatchPendingMail,
+  escapeHtml,
+  renderProductEmail,
+  staffSupportEmail,
+} from '../_shared/mail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -13,43 +20,14 @@ interface InquiryPayload {
   email?: string;
   subject?: string;
   message?: string;
-  action?: 'notify' | 'reply';
+  action?: 'notify' | 'reply' | 'follow_up';
   reply?: string;
 }
 
 const MAX_LENGTHS = { name: 100, email: 200, subject: 200, message: 5000, reply: 5000 } as const;
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function clamp(value: unknown, max: number): string {
   return typeof value === "string" ? value.slice(0, max) : "";
-}
-
-async function sendResend(apiKey: string, to: string, subject: string, html: string) {
-  const emailResponse = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: 'Mock Ninja Support <noreply@mockninja.in>',
-      to: [to],
-      subject,
-      html,
-    }),
-  });
-  if (!emailResponse.ok) {
-    console.error('Email send failed:', await emailResponse.text());
-  }
-  return emailResponse.ok;
 }
 
 Deno.serve(async (req: Request) => {
@@ -70,11 +48,29 @@ Deno.serve(async (req: Request) => {
     }
 
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
-    const { data: inquiry, error: inquiryError } = await serviceClient
+    const preferredInquiry = await serviceClient
       .from('support_inquiries')
-      .select('id, name, email, subject, message, user_id, public_reply')
+      .select('id, name, email, subject, message, user_id, public_reply, follow_up')
       .eq('id', body.inquiry_id)
       .maybeSingle();
+    const inquiryResult = preferredInquiry.error
+      ? await serviceClient
+        .from('support_inquiries')
+        .select('id, name, email, subject, message, user_id, public_reply')
+        .eq('id', body.inquiry_id)
+        .maybeSingle()
+      : preferredInquiry;
+    const inquiry = inquiryResult.data as {
+      id: string;
+      name: string | null;
+      email: string | null;
+      subject: string | null;
+      message: string | null;
+      user_id: string | null;
+      public_reply: string | null;
+      follow_up?: string | null;
+    } | null;
+    const inquiryError = inquiryResult.error;
     if (inquiryError || !inquiry) {
       return new Response(JSON.stringify({ error: 'Inquiry not found' }), {
         status: 404,
@@ -82,9 +78,15 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const resendApiKey = Deno.env.get('RESEND_API_KEY');
-    const staffEmail = Deno.env.get('STAFF_SUPPORT_EMAIL') || 'support@mockninja.in';
-    const action = body.action === 'reply' ? 'reply' : 'notify';
+    const staffEmail = staffSupportEmail();
+    const action = body.action === 'reply' ? 'reply' : body.action === 'follow_up' ? 'follow_up' : 'notify';
+    const allowed = await allowMailRate(serviceClient, 'support-notify', `${action}:${inquiry.id}`, action === 'notify' ? 4 : 8, 3600);
+    if (!allowed) {
+      return new Response(JSON.stringify({ error: 'Too many support emails for this ticket. Try again later.' }), {
+        status: 429,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     if (action === 'reply') {
       const authHeader = req.headers.get('Authorization');
@@ -121,20 +123,24 @@ Deno.serve(async (req: Request) => {
       }
 
       let emailed = false;
-      if (resendApiKey && inquiry.email) {
-        emailed = await sendResend(
-          resendApiKey,
-          inquiry.email,
-          `Reply to your Mock Ninja ticket: ${clamp(inquiry.subject, MAX_LENGTHS.subject) || 'Support'}`.replace(/[<>]/g, ''),
-          `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2 style="color: #1e3a5f;">Support reply</h2>
-              <p>Hello ${escapeHtml(clamp(inquiry.name, MAX_LENGTHS.name) || 'there')},</p>
-              <div style="background: #f5f5f5; padding: 16px; border-radius: 8px; white-space: pre-wrap;">${escapeHtml(replyText)}</div>
-              <p style="margin-top: 20px; color: #666; font-size: 12px;">This reply is also saved on your support ticket when you have an account.</p>
-            </div>
-          `,
-        );
+      if (inquiry.email) {
+        const result = await deliverMail(serviceClient, {
+          to: inquiry.email,
+          subject: `Reply to your Mock Ninja ticket: ${clamp(inquiry.subject, MAX_LENGTHS.subject) || 'Support'}`,
+          html: renderProductEmail({
+            title: 'Support reply',
+            bodyHtml: `<p>Hello ${escapeHtml(clamp(inquiry.name, MAX_LENGTHS.name) || 'there')},</p>
+              <div style="background:#f5f5f5;padding:16px;border-radius:8px;white-space:pre-wrap;">${escapeHtml(replyText)}</div>
+              <p style="margin-top:20px;color:#666;font-size:12px;">This reply is also saved on your support ticket when you have an account.</p>`,
+            ctaHref: `${(Deno.env.get('SITE_URL') || 'https://mockninja.in').replace(/\/$/, '')}/notifications`,
+            ctaLabel: 'Open notifications',
+          }),
+          idempotencyKey: `support-reply:${inquiry.id}:${replyText.slice(0, 40)}`,
+          userId: inquiry.user_id,
+          templateKey: 'SUPPORT_REPLY',
+          fromKind: 'support',
+        });
+        emailed = result.emailed;
       }
 
       return new Response(JSON.stringify({ success: true, emailed }), {
@@ -178,43 +184,61 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const followUpText = action === 'follow_up' ? clamp(inquiry.follow_up || body.message, MAX_LENGTHS.message) : '';
+    if (action === 'follow_up' && followUpText.trim().length < 5) {
+      return new Response(JSON.stringify({ error: 'Follow-up text is required' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const boundName = escapeHtml(clamp(inquiry.name, MAX_LENGTHS.name));
     const boundEmail = escapeHtml(clamp(inquiry.email, MAX_LENGTHS.email));
     const boundSubject = escapeHtml(clamp(inquiry.subject, MAX_LENGTHS.subject) || 'General');
-    const boundMessage = escapeHtml(clamp(inquiry.message, MAX_LENGTHS.message));
-    const emailSubject = `New Support Inquiry: ${clamp(inquiry.subject, MAX_LENGTHS.subject) || 'General'}`.replace(/[<>]/g, '');
+    const boundMessage = escapeHtml(action === 'follow_up' ? followUpText : clamp(inquiry.message, MAX_LENGTHS.message));
+    const emailSubject = action === 'follow_up'
+      ? `Support follow-up: ${clamp(inquiry.subject, MAX_LENGTHS.subject) || 'General'}`
+      : `New Support Inquiry: ${clamp(inquiry.subject, MAX_LENGTHS.subject) || 'General'}`;
 
     const { data: staff } = await serviceClient.from('profiles').select('id').eq('role', 'ADMIN').order('created_at').limit(1).maybeSingle();
     if (staff?.id) {
       await serviceClient.from('notification_log').insert({
         user_id: staff.id,
         type: 'SUPPORT_INQUIRY',
-        title: 'New support inquiry',
-        message: `New inquiry from ${clamp(inquiry.name, 100)} (${clamp(inquiry.email, 200)}): ${clamp(inquiry.subject, 200)}`,
-        body: clamp(inquiry.message, 500),
+        title: action === 'follow_up' ? 'Support follow-up' : 'New support inquiry',
+        message: `${action === 'follow_up' ? 'Follow-up' : 'New inquiry'} from ${clamp(inquiry.name, 100)} (${clamp(inquiry.email, 200)}): ${clamp(inquiry.subject, 200)}`,
+        body: action === 'follow_up' ? clamp(followUpText, 500) : clamp(inquiry.message, 500),
       });
     }
 
-    if (resendApiKey) {
-      await sendResend(
-        resendApiKey,
-        staffEmail,
-        emailSubject,
-        `
-          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2 style="color: #1e3a5f;">New Support Inquiry</h2>
-            <table style="width: 100%; border-collapse: collapse;">
-              <tr><td style="padding: 8px 0; font-weight: bold;">Name:</td><td style="padding: 8px 0;">${boundName}</td></tr>
-              <tr><td style="padding: 8px 0; font-weight: bold;">Email:</td><td style="padding: 8px 0;">${boundEmail}</td></tr>
-              <tr><td style="padding: 8px 0; font-weight: bold;">Subject:</td><td style="padding: 8px 0;">${boundSubject}</td></tr>
-            </table>
-            <h3 style="margin-top: 20px;">Message:</h3>
-            <div style="background: #f5f5f5; padding: 16px; border-radius: 8px; white-space: pre-wrap;">${boundMessage}</div>
-            <p style="margin-top: 20px; color: #666; font-size: 12px;">Review this inquiry in the admin panel under Support.</p>
-          </div>
-        `,
-      );
+    await deliverMail(serviceClient, {
+      to: staffEmail,
+      subject: emailSubject,
+      html: renderProductEmail({
+        title: action === 'follow_up' ? 'Support follow-up' : 'New Support Inquiry',
+        bodyHtml: `<table style="width:100%;border-collapse:collapse;">
+            <tr><td style="padding:8px 0;font-weight:bold;">Name:</td><td style="padding:8px 0;">${boundName}</td></tr>
+            <tr><td style="padding:8px 0;font-weight:bold;">Email:</td><td style="padding:8px 0;">${boundEmail}</td></tr>
+            <tr><td style="padding:8px 0;font-weight:bold;">Subject:</td><td style="padding:8px 0;">${boundSubject}</td></tr>
+          </table>
+          <h3 style="margin-top:20px;">Message:</h3>
+          <div style="background:#f5f5f5;padding:16px;border-radius:8px;white-space:pre-wrap;">${boundMessage}</div>`,
+      }),
+      idempotencyKey: action === 'follow_up' ? `support-followup:${inquiry.id}:${followUpText.slice(0, 40)}` : `support-notify:${inquiry.id}`,
+      templateKey: action === 'follow_up' ? 'SUPPORT_FOLLOW_UP' : 'SUPPORT_INQUIRY',
+      fromKind: 'support',
+    });
+
+    if (action === 'notify' && inquiry.user_id) {
+      await serviceClient.from('notification_log').insert({
+        user_id: inquiry.user_id,
+        type: 'SUPPORT_INQUIRY',
+        title: 'Support ticket received',
+        body: 'We received your ticket and will reply by email and in Notifications.',
+      });
     }
+
+    await dispatchPendingMail(serviceClient, 20);
 
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { deliverMail, dispatchPendingMail, escapeHtml, isMissingSchema, renderProductEmail, siteUrl } from "../_shared/mail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -85,44 +86,35 @@ async function notifyBilling(
   title: string,
   body: string,
 ) {
-  const { error } = await admin.from("notification_log").insert({
+  const { data: note, error } = await admin.from("notification_log").insert({
     user_id: userId,
     type,
     title,
     body,
-  });
+  }).select("id").maybeSingle();
   if (error) console.error("Billing notification insert failed:", error.message);
 
-  await sendBillingEmail(userId, title, body, admin);
-}
-
-async function sendBillingEmail(
-  userId: string,
-  title: string,
-  body: string,
-  admin: ReturnType<typeof createClient>,
-) {
-  const resendApiKey = Deno.env.get("RESEND_API_KEY");
-  if (!resendApiKey) return;
-  const { data: authUser } = await admin.auth.admin.getUserById(userId);
-  const email = authUser.user?.email;
-  if (!email) return;
-  const emailResponse = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: "Mock Ninja <noreply@mockninja.in>",
-      to: [email],
-      subject: title,
-      html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto"><h2>${title}</h2><p>${body}</p><p>Secured by ELSxGlobal · Technical partner of Mock Ninja.</p><p><a href="https://mockninja.in/billing">Open billing</a></p></div>`,
-    }),
-  });
-  if (!emailResponse.ok) {
-    console.error("Billing email send failed:", await emailResponse.text());
+  const { data: profile } = await admin.from("profiles").select("email").eq("id", userId).maybeSingle();
+  const email = profile?.email;
+  if (!email) {
+    await dispatchPendingMail(admin, 10);
+    return;
   }
+  await deliverMail(admin, {
+    to: email,
+    subject: title,
+    html: renderProductEmail({
+      title,
+      bodyHtml: `<p>${escapeHtml(body)}</p>`,
+      ctaHref: `${siteUrl()}/billing`,
+      ctaLabel: "Open billing",
+    }),
+    idempotencyKey: note?.id ? `notif:${note.id}` : `billing:${userId}:${type}:${title}`,
+    userId,
+    notificationLogId: note?.id ?? null,
+    templateKey: type,
+    fromKind: "billing",
+  });
 }
 
 async function activatePaidPlan(
@@ -280,17 +272,10 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body?.action === "plan_emails") {
-      const since = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
-      const { data: notes } = await adminClient
-        .from("notification_log")
-        .select("id, type, title, body")
-        .eq("user_id", user.id)
-        .in("type", ["PLAN_EXPIRING", "PLAN_EXPIRED"])
-        .gte("sent_at", since);
-      for (const note of notes ?? []) {
-        await sendBillingEmail(user.id, note.title || note.type, note.body || "", adminClient);
-      }
-      return new Response(JSON.stringify({ emailed: true }), {
+      const { error: sweepError } = await adminClient.rpc("sweep_mail_events");
+      if (sweepError && !isMissingSchema(sweepError)) console.error("Plan mail sweep failed:", sweepError.message);
+      const dispatch = await dispatchPendingMail(adminClient, 25);
+      return new Response(JSON.stringify({ emailed: true, dispatch }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

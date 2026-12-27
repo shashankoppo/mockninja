@@ -15,6 +15,7 @@ const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage').th
 const OnboardingPage = lazy(() => import('@/pages/auth/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
 const GuardianPendingPage = lazy(() => import('@/pages/auth/GuardianPendingPage').then((m) => ({ default: m.GuardianPendingPage })));
 const GuardianConsentPage = lazy(() => import('@/pages/public/GuardianConsentPage').then((m) => ({ default: m.GuardianConsentPage })));
+const UnsubscribePage = lazy(() => import('@/pages/public/UnsubscribePage').then((m) => ({ default: m.UnsubscribePage })));
 const ChapterPracticePage = lazy(() => import('@/pages/student/ChapterPracticePage').then((m) => ({ default: m.ChapterPracticePage })));
 const VerifyEmailPage = lazy(() => import('@/pages/auth/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })));
 
@@ -99,6 +100,7 @@ const AdminPromoCodesPage = lazy(() => import('@/pages/admin/AdminPromoCodesPage
 const AdminTestSeriesPage = lazy(() => import('@/pages/admin/AdminTestSeriesPage').then((m) => ({ default: m.AdminTestSeriesPage })));
 const AdminPyqPage = lazy(() => import('@/pages/admin/AdminPyqPage').then((m) => ({ default: m.AdminPyqPage })));
 const AdminTestFeedbackPage = lazy(() => import('@/pages/admin/AdminTestFeedbackPage').then((m) => ({ default: m.AdminTestFeedbackPage })));
+const AdminMailPage = lazy(() => import('@/pages/admin/AdminMailPage').then((m) => ({ default: m.AdminMailPage })));
 const AdminLeaderboardSettingsPage = lazy(() => import('@/pages/admin/AdminLeaderboardSettingsPage').then((m) => ({ default: m.AdminLeaderboardSettingsPage })));
 const AdminIntegrityPage = lazy(() => import('@/pages/admin/AdminIntegrityPage').then((m) => ({ default: m.AdminIntegrityPage })));
 const AdminWatermarkSettingsPage = lazy(() => import('@/pages/admin/AdminWatermarkSettingsPage').then((m) => ({ default: m.AdminWatermarkSettingsPage })));
@@ -135,6 +137,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/onboarding', element: withAuth(<OnboardingPage />) },
   { path: '/guardian-pending', element: withAuth(<GuardianPendingPage />) },
   { path: '/guardian-consent', element: withSuspense(<GuardianConsentPage />) },
+  { path: '/unsubscribe', element: withSuspense(<UnsubscribePage />) },
   { path: '/trust', element: withSuspense(<TrustPage />) },
   { path: '/about', element: withSuspense(<AboutPage />) },
   { path: '/privacy', element: withSuspense(<PrivacyPage />) },
@@ -218,6 +221,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/admin/resources', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminResourcesPage /></Suspense>) },
   { path: '/admin/content', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminContentPage /></Suspense>) },
   { path: '/admin/support', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminSupportPage /></Suspense>) },
+  { path: '/admin/mail', element: withAdmin(<AdminMailPage />) },
   { path: '/admin/ai', element: withAdmin(<AdminAiPage />) },
   { path: '/admin/reports', element: withAdmin(<AdminReportsPage />) },
   { path: '/admin/question-reports', element: withAdmin(<AdminQuestionReportsPage />) },

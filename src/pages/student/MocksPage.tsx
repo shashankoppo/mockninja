@@ -66,7 +66,6 @@ export function MocksPage() {
     setFocusChapterId(match.id);
     setShowChapterPractice(true);
     setCategory('CHAPTER_TEST');
-    setSearch(match.name);
   }, [chapterParam, chapters]);
 
   const filtered = (mocks || []).filter((m) => {

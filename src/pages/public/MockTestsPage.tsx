@@ -60,7 +60,7 @@ export function MockTestsPage() {
 
   const filtered = useMemo(() => (mocks ?? []).filter((mock) => {
     if (search && !mock.title.toLowerCase().includes(search.toLowerCase())) return false;
-    if (typeFilter !== 'all' && mock.category.toLowerCase() !== typeFilter) return false;
+    if (typeFilter !== 'all' && mock.category.replace(/_/g, ' ').toLowerCase() !== typeFilter) return false;
     if (accessFilter === 'free' && mock.access !== 'FREE') return false;
     if (accessFilter === 'paid' && mock.access !== 'PREMIUM') return false;
     return true;

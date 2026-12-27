@@ -154,6 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return;
       setSession(data.session);
       if (data.session?.user?.id) {
+        void supabase.rpc('touch_last_active');
         Promise.all([fetchProfile(data.session.user.id), refreshMfaStatus()]).finally(() => {
           if (mounted) setLoading(false);
         });
@@ -170,6 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(newSession);
       if (newSession?.user?.id) {
         (async () => {
+          void supabase.rpc('touch_last_active');
           await fetchProfile(newSession.user.id);
           await refreshMfaStatus();
           setLoading(false);

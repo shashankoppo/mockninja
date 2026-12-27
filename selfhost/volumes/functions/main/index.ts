@@ -164,7 +164,7 @@ async function isValidHybridJWT(jwt: string): Promise<AuthFailure | null> {
   }
 }
 
-const PUBLIC_FUNCTIONS = new Set(['razorpay-webhook'])
+const PUBLIC_FUNCTIONS = new Set(['razorpay-webhook', 'pyq-access'])
 
 Deno.serve(async (req: Request) => {
   const url = new URL(req.url)

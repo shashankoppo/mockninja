@@ -651,7 +651,7 @@ export function SettingsPage() {
               <Bell className="h-5 w-5 text-navy-400" />
               Notification Preferences
             </CardTitle>
-            <CardDescription>These reminder types are not sent yet. Billing, guardian, and support emails still go out when configured.</CardDescription>
+            <CardDescription>Choose which in-app reminders you want. Engagement emails also follow the email nudges switch below.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {prefsLoading ? (
@@ -672,7 +672,7 @@ export function SettingsPage() {
                     </div>
                     <button
                       onClick={() => saveNotif(pref.key, !enabled)}
-                      disabled
+                      disabled={savingNotif === pref.key}
                       className={cn(
                         'relative h-6 w-11 rounded-full transition-colors',
                         enabled ? 'bg-emerald-500' : 'bg-white/10',
@@ -699,7 +699,8 @@ export function SettingsPage() {
               </div>
               <button
                 type="button"
-                disabled
+                disabled={savingPrefs}
+                onClick={() => void savePrefs('email_nudges', !(prefs?.email_nudges ?? false))}
                 className={cn(
                   'relative h-6 w-11 rounded-full transition-colors',
                   prefs?.email_nudges ? 'bg-emerald-500' : 'bg-white/10',

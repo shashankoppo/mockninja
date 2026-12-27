@@ -11,6 +11,7 @@ import { invokeRazorpayAdmin } from '@/lib/razorpay-admin';
 import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
+import { firstRelation } from '@/lib/nested';
 import {
   RefreshCw, AlertCircle, Clock, CheckCircle2, XCircle, Search,
   TrendingUp, DollarSign, Ban, Activity, Zap, Eye, X,
@@ -59,8 +60,8 @@ export function AdminReconciliationPage() {
       if (error) throw error;
       return (data || []).map((row) => ({
         ...row,
-        plan: row.plan?.[0] ?? null,
-        user: row.user?.[0] ?? null,
+        plan: firstRelation(row.plan as ReconciliationTxn['plan'] | ReconciliationTxn['plan'][] | null),
+        user: firstRelation(row.user as ReconciliationTxn['user'] | ReconciliationTxn['user'][] | null),
       })) as ReconciliationTxn[];
     },
   });

@@ -436,6 +436,7 @@ services:
       LITELLM_BASE_URL: ${LITELLM_BASE_URL:-}
       LITELLM_API_KEY: ${LITELLM_API_KEY:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      STAFF_SUPPORT_EMAIL: ${STAFF_SUPPORT_EMAIL:-support@mockninja.in}
       SITE_URL: ${SITE_URL:-https://mockninja.in}
     command:
       [

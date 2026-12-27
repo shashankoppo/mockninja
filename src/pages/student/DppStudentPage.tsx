@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -52,18 +52,17 @@ export function DppStudentPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [generating, setGenerating] = useState(false);
-  const [autoTried, setAutoTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [historySearch, setHistorySearch] = useState('');
   const [dateFilter, setDateFilter] = useState<'all' | '7d' | '30d'>('all');
   const [difficulty, setDifficulty] = useState<DailyMockDifficulty>('ANY');
 
-  const { data: todayMock, isLoading } = useQuery<DailyMockRow | null>({
+  const { data: todayMock, isLoading, isError: todayError, error: todayLoadError, refetch: refetchToday } = useQuery<DailyMockRow | null>({
     queryKey: ['dpp-today', user?.id],
     queryFn: async () => {
       if (!user) return null;
       const today = istDateKey();
-      const { data } = await supabase
+      const { data, error: loadError } = await supabase
         .from('user_daily_mocks')
         .select(`
           mock_test_id, for_date,
@@ -72,6 +71,7 @@ export function DppStudentPage() {
         .eq('user_id', user.id)
         .eq('for_date', today)
         .maybeSingle();
+      if (loadError) throw loadError;
       return data as DailyMockRow | null;
     },
     enabled: !!user,
@@ -156,27 +156,6 @@ export function DppStudentPage() {
     }
   };
 
-  useEffect(() => {
-    if (!user || isLoading || todayMock?.mock_test_id || autoTried || generating) return;
-    setAutoTried(true);
-    setGenerating(true);
-    void dailyMockGenerate(difficulty).then(async (result) => {
-      setGenerating(false);
-      if ('error' in result) {
-        setError(result.error);
-        return;
-      }
-      if (!result.mock_test_id) {
-        setError('Today\'s set could not be built because no published practice questions are available yet.');
-        return;
-      }
-      await queryClient.invalidateQueries({ queryKey: ['dpp-today', user.id] });
-      await queryClient.invalidateQueries({ queryKey: ['dpp-history', user.id] });
-      await queryClient.invalidateQueries({ queryKey: ['dpp-streak', user.id] });
-      await queryClient.invalidateQueries({ queryKey: ['dpp-weekly-count', user.id] });
-    });
-  }, [user, isLoading, todayMock?.mock_test_id, autoTried, generating, difficulty, queryClient]);
-
   const getMockInfo = (row: DailyMockRow | null | undefined): MockTestInfo | null => {
     if (!row?.mock_test) return null;
     const mt = row.mock_test;
@@ -231,6 +210,12 @@ export function DppStudentPage() {
           <div className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
+          </div>
+        )}
+        {todayError && (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+            <span>{todayLoadError instanceof Error ? todayLoadError.message : 'Could not load today\'s practice set.'}</span>
+            <button type="button" className="font-semibold underline" onClick={() => { void refetchToday(); }}>Try again</button>
           </div>
         )}
 

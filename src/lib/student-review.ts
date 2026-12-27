@@ -119,17 +119,21 @@ export async function fetchStudentReviewQuestions(questionIds: string[]): Promis
   const map = new Map<string, StudentReviewQuestion>();
   if (unique.length === 0) return map;
 
-  const { data, error } = await supabase.rpc('get_student_review_questions', {
-    p_question_ids: unique,
-  });
-  if (!error) {
+  const chunkSize = 200;
+  for (let index = 0; index < unique.length; index += chunkSize) {
+    const chunk = unique.slice(index, index + chunkSize);
+    const { data, error } = await supabase.rpc('get_student_review_questions', {
+      p_question_ids: chunk,
+    });
+    if (error) {
+      if (!isMissingSchemaError(error)) throw error;
+      return fallbackReviewQuestions(unique);
+    }
     for (const row of (data || []) as StudentReviewQuestion[]) {
       map.set(row.id, row);
     }
-    return map;
   }
-  if (!isMissingSchemaError(error)) throw error;
-  return fallbackReviewQuestions(unique);
+  return map;
 }
 
 export function toReviewQuestionView(row: StudentReviewQuestion | undefined): ReviewQuestionView | null {

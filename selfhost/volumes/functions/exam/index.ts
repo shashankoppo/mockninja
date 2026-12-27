@@ -196,8 +196,10 @@ Deno.serve(async (req: Request) => {
           .eq('user_id', user.id)
           .eq('status', 'ACTIVE');
         const nowMs = Date.now();
-        const hasPaidPlan = (subs ?? []).some((s: { expires_at: string | null; plan: { price_inr: number } | null }) =>
-          (s.plan?.price_inr ?? 0) > 0 && (!s.expires_at || new Date(s.expires_at).getTime() > nowMs));
+        const hasPaidPlan = (subs ?? []).some((s: { expires_at: string | null; plan: { price_inr: number } | { price_inr: number }[] | null }) => {
+          const plan = Array.isArray(s.plan) ? s.plan[0] : s.plan;
+          return (plan?.price_inr ?? 0) > 0 && (!s.expires_at || new Date(s.expires_at).getTime() > nowMs);
+        });
         if (!hasPaidPlan) {
           return new Response(JSON.stringify({ error: 'This mock test needs an active paid plan. Choose a plan to unlock premium mocks.' }), {
             status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },

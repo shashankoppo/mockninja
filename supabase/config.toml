@@ -30,3 +30,9 @@ verify_jwt = true
 
 [functions.razorpay-webhook]
 verify_jwt = false
+
+[functions.pyq-access]
+verify_jwt = false
+
+[functions.mail-dispatch]
+verify_jwt = true

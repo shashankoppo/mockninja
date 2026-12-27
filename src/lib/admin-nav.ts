@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity, BarChart3, BookMarked, ClipboardCheck, ClipboardList, Cog, CreditCard,
   Droplet, FileQuestion, FolderOpen, Globe, Layers, LayoutDashboard, LayoutTemplate,
-  LifeBuoy, ListChecks, Megaphone, MessageSquareText, Receipt, Settings, ShieldCheck,
+  LifeBuoy, ListChecks, Mail, Megaphone, MessageSquareText, Receipt, Settings, ShieldCheck,
   Sparkles, Tag, Trophy, Upload, Users,
 } from 'lucide-react';
 
@@ -312,6 +312,18 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: LifeBuoy,
         badge: 'open-inquiries',
         keywords: ['support', 'inbox', 'tickets', 'help'],
+      },
+      {
+        to: '/admin/mail',
+        label: 'Mail outbox',
+        hint: 'Queued, sent, and failed product emails.',
+        guide: 'In-app notifications enqueue here. Process the queue after Resend is configured, and retry failed rows.',
+        steps: [
+          'Check failed or skipped mail first.',
+          'Process the queue after a deploy or a Resend outage.',
+        ],
+        icon: Mail,
+        keywords: ['email', 'outbox', 'resend', 'notifications'],
       },
     ],
   },
