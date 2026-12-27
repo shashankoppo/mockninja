@@ -39,6 +39,72 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+const PROFILE_SELECT_PREFERRED =
+  'id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, guardian_declined_at, consent_version, entry_source, referral_code, avatar_url, status';
+const PROFILE_SELECT_WITH_STATUS =
+  'id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, consent_version, entry_source, referral_code, avatar_url, status';
+const PROFILE_SELECT_LEGACY =
+  'id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, consent_version, entry_source, referral_code, avatar_url';
+
+function isMissingProfileColumnError(error: { code?: string; message?: string } | null) {
+  if (!error) return false;
+  const code = error.code || '';
+  const message = error.message || '';
+  return (
+    code === '42703'
+    || code === 'PGRST204'
+    || /column .* does not exist/i.test(message)
+    || /Could not find the '[^']+' column of 'profiles'/i.test(message)
+  );
+}
+
+function asNullableString(value: unknown) {
+  return typeof value === 'string' ? value : value == null ? null : String(value);
+}
+
+function normalizeProfile(row: Record<string, unknown>): ProfileData {
+  const birthYear = row.birth_year;
+  return {
+    id: String(row.id),
+    email: asNullableString(row.email),
+    full_name: asNullableString(row.full_name),
+    role: row.role === 'ADMIN' ? 'ADMIN' : 'STUDENT',
+    birth_year: birthYear == null || birthYear === '' || Number.isNaN(Number(birthYear)) ? null : Number(birthYear),
+    guardian_email: asNullableString(row.guardian_email),
+    guardian_consent_at: asNullableString(row.guardian_consent_at),
+    guardian_declined_at: asNullableString(row.guardian_declined_at),
+    consent_version: asNullableString(row.consent_version),
+    entry_source: asNullableString(row.entry_source),
+    referral_code: asNullableString(row.referral_code),
+    avatar_url: asNullableString(row.avatar_url),
+    status: asNullableString(row.status),
+  };
+}
+
+async function loadProfileRow(userId: string) {
+  const selects = [PROFILE_SELECT_PREFERRED, PROFILE_SELECT_WITH_STATUS, PROFILE_SELECT_LEGACY];
+  let lastError: { code?: string; message?: string } | null = null;
+
+  for (const columns of selects) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select(columns)
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (!error) {
+      return { data: data as Record<string, unknown> | null, error: null };
+    }
+
+    lastError = error;
+    if (!isMissingProfileColumnError(error)) {
+      return { data: null, error };
+    }
+  }
+
+  return { data: null, error: lastError };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -52,11 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const fetchProfile = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, email, full_name, role, birth_year, guardian_email, guardian_consent_at, guardian_declined_at, consent_version, entry_source, referral_code, avatar_url, status')
-      .eq('id', userId)
-      .maybeSingle();
+    const { data, error } = await loadProfileRow(userId);
 
     if (error || !data) {
       console.error('Failed to load profile:', error?.message || 'Profile row missing');
@@ -65,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     setProfileError(false);
-    setProfile(data as ProfileData);
+    setProfile(normalizeProfile(data));
   };
 
   const refreshProfile = async () => {
