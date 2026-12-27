@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
+import { sanitizeFaqItems } from '@/lib/honest-copy';
 
 interface FaqItem { id: string; question: string; answer: string; sort_order: number; }
 
@@ -15,7 +16,7 @@ const defaultFaqs: FaqItem[] = [
   { id: 'mock-tests', question: 'What are Mock Ninja mock tests?', answer: 'Mock Ninja provides JEE-style full-length, subject, chapter, and daily practice tests with timed exam flows, detailed solutions, and performance insights.', sort_order: 1 },
   { id: 'free-tests', question: 'Can I start with free mock tests?', answer: 'Yes. The free test collection lets you practise without a credit card. Create an account to save attempts and continue tracking your progress.', sort_order: 2 },
   { id: 'exam-interface', question: 'Does the test interface feel like the real JEE exam?', answer: 'The exam experience follows an NTA-style CBT layout with subject navigation, timer controls, question palette, review marking, and server-graded results.', sort_order: 3 },
-  { id: 'pyqs', question: 'Are previous-year questions available?', answer: 'Published papers from the 42-year archive can be viewed on the site by anyone. Downloading the PDF is available on paid plans.', sort_order: 4 },
+  { id: 'pyqs', question: 'Are previous-year questions available?', answer: 'Published papers can be viewed on the site. Downloading the PDF is available on paid plans. Papers appear after they are published to the library.', sort_order: 4 },
   { id: 'dpp', question: 'What is the Daily Practice Problem set?', answer: 'DPP is a short daily set across Physics, Chemistry, and Mathematics to help you build a consistent practice habit.', sort_order: 5 },
   { id: 'ai-dpp', question: 'Can I generate practice with AI?', answer: 'Yes. Signed-in students can build a private AI DPP from chosen chapters within their plan quota. Questions stay private to you and do not enter the public bank until an admin publishes reviewed content.', sort_order: 6 },
   { id: 'ai-accuracy', question: 'Can I rely on every AI explanation?', answer: 'Use AI explanations as guided practice, then verify important concepts against the provided solution, your class notes, or a trusted teacher. AI support should strengthen your learning, not replace judgment.', sort_order: 7 },
@@ -34,7 +35,7 @@ export function FaqPage() {
       return (data || []) as FaqItem[];
     },
   });
-  const faqs = remoteFaqs && remoteFaqs.length > 0 ? remoteFaqs : defaultFaqs;
+  const faqs = sanitizeFaqItems(remoteFaqs && remoteFaqs.length > 0 ? remoteFaqs : defaultFaqs);
   const filtered = faqs.filter((faq) => !search || `${faq.question} ${faq.answer}`.toLowerCase().includes(search.toLowerCase()));
 
   return (

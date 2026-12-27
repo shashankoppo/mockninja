@@ -579,7 +579,7 @@ export default {
   'page.mockTestsTitle': 'Mock Tests',
   'page.mockTestsDesc': 'Browse our full catalog of JEE-style mock tests.',
   'page.pyqsTitle': 'Previous Year Papers',
-  'page.pyqsDesc': 'View 42 years of JEE, AIEEE, and IIT-JEE papers on the site. Download is available on paid plans.',
+  'page.pyqsDesc': 'Published previous-year papers appear here after they are added to the library. Viewing a published paper stays open. Download is available on paid plans.',
   'page.chaptersTitle': 'Chapter Practice',
   'page.chaptersDesc': 'Practice chapter-wise questions to build mastery.',
   'page.revisionVaultTitle': 'Revision Vault',

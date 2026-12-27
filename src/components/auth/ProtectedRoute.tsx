@@ -12,13 +12,15 @@ interface ProtectedRouteProps {
 
 function isMinorProfile(birthYear: number | null | undefined) {
   if (!birthYear) return false;
-  return new Date().getFullYear() - birthYear < 18;
+  const year = new Date().getFullYear();
+  if (birthYear > year || birthYear < year - 90) return true;
+  return year - birthYear < 18;
 }
 
-const GUARDIAN_ALLOWED = ['/onboarding', '/guardian-pending', '/settings', '/account'];
+const GUARDIAN_ALLOWED = ['/onboarding', '/guardian-pending'];
 
 export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
-  const { session, profile, loading, needsOnboarding, mfaPending, refreshProfile } = useAuth();
+  const { session, profile, profileError, loading, needsOnboarding, mfaPending, refreshProfile } = useAuth();
   const location = useLocation();
 
   if (loading) return <LoadingScreen />;
@@ -29,7 +31,19 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
     return <Navigate to={loginTo} state={{ from: next }} replace />;
   }
 
-  if (profile?.status === 'SUSPENDED' && profile.role !== 'ADMIN') {
+  if (profileError || !profile) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d0e15] p-6">
+        <ErrorState
+          title="Couldn't load your account"
+          description="The student portal stays closed until your profile loads. Try again, or sign in again if this continues."
+          action={<Button variant="secondary" onClick={() => { void refreshProfile(); }}>Try again</Button>}
+        />
+      </div>
+    );
+  }
+
+  if (profile.status === 'SUSPENDED' && profile.role !== 'ADMIN') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0d0e15] p-6">
         <ErrorState
@@ -45,8 +59,7 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
   }
 
   const pendingGuardian = Boolean(
-    profile
-    && profile.role !== 'ADMIN'
+    profile.role !== 'ADMIN'
     && isMinorProfile(profile.birth_year)
     && !profile.guardian_consent_at,
   );
@@ -54,19 +67,7 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
     return <Navigate to="/guardian-pending" replace />;
   }
 
-  if (roles && !profile) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0d0e15] p-6">
-        <ErrorState
-          title="Couldn't confirm your role"
-          description="The admin console stays closed until your account role loads."
-          action={<Button variant="secondary" onClick={() => { void refreshProfile(); }}>Try again</Button>}
-        />
-      </div>
-    );
-  }
-
-  if (roles && profile && !roles.includes(profile.role)) {
+  if (roles && !roles.includes(profile.role)) {
     return <Navigate to="/dashboard" replace />;
   }
 

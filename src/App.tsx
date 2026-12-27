@@ -30,7 +30,7 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
   '/': { title: 'Mock Ninja — JEE mock tests that tell you what to fix next', description: 'Independent JEE Main and JEE Advanced mock-test and practice platform. Realistic tests, honest scoring, clear weak-topic tracking.' },
   '/about': { title: 'About Mock Ninja', description: 'A JEE practice platform built for honest, data-driven preparation. Secured by ELSxGlobal, technical partner of Mock Ninja.' },
   '/mock-tests': { title: 'Mock Tests — JEE Main & Advanced', description: 'Browse full-length, subject-wise, and chapter mock tests for JEE Main and Advanced.' },
-  '/previous-year-papers': { title: 'Previous Year Papers — JEE', description: 'View 42 years of JEE, AIEEE, and IIT-JEE papers on site. Download is available on paid plans.' },
+  '/previous-year-papers': { title: 'Previous Year Papers — JEE', description: 'View published JEE previous-year papers on the site. Download is available on paid plans.' },
   '/chapters': { title: 'Chapter Practice — JEE PCM', description: 'Practice questions by chapter across Physics, Chemistry, and Mathematics.' },
   '/revision-vault': { title: 'Revision Vault', description: 'Revision notes and formula flashcards for JEE Physics, Chemistry, and Mathematics.' },
   '/pricing': { title: 'Pricing — Mock Ninja', description: 'Free and paid plans for JEE mock-test practice. No hidden charges.' },

@@ -45,6 +45,8 @@ const statusConfig: Record<string, { label: string; variant: 'success' | 'error'
   PENDING: { label: 'Pending', variant: 'warning', icon: Clock },
   REFUND_PENDING: { label: 'Refund Pending', variant: 'warning', icon: AlertCircle },
   REFUNDED: { label: 'Refunded', variant: 'neutral', icon: RotateCcw },
+  AMOUNT_MISMATCH: { label: 'Amount mismatch', variant: 'error', icon: AlertCircle },
+  UNKNOWN: { label: 'Unknown', variant: 'neutral', icon: AlertCircle },
 };
 
 export function BillingPage() {
@@ -54,15 +56,17 @@ export function BillingPage() {
   const queryClient = useQueryClient();
   const [refundTxnId, setRefundTxnId] = useState<string | null>(null);
   const [refundReason, setRefundReason] = useState('');
+  const [txnPage, setTxnPage] = useState(0);
 
   const { data: transactions, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['billing-transactions', user?.id],
+    queryKey: ['billing-transactions', user?.id, txnPage],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('transactions')
         .select('id, invoice_number, amount_inr, original_amount_inr, discount_inr, referral_discount_inr, status, payment_method, created_at, plan_id, plan:plan_id(name)')
         .eq('user_id', user!.id)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .range(txnPage * 50, txnPage * 50 + 49);
       if (error) throw error;
       return (data || []).map((row) => ({
         ...row,
@@ -129,6 +133,14 @@ export function BillingPage() {
   const refundMutation = useMutation({
     mutationFn: async () => {
       if (!user || !refundTxnId) throw new Error('Missing data');
+      const { data: txn, error: txnError } = await supabase
+        .from('transactions')
+        .select('id, user_id, status')
+        .eq('id', refundTxnId)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (txnError) throw txnError;
+      if (!txn || txn.status !== 'SUCCESS') throw new Error('Refunds can be requested only for your successful payments.');
       const { error } = await supabase.from('refund_requests').insert({
         transaction_id: refundTxnId,
         user_id: user.id,
@@ -263,8 +275,8 @@ Technical partner of Mock Ninja.`;
                   <p className="text-xs text-navy-400">
                     Status: Active{currentSub.expires_at ? ` · Expires ${new Date(currentSub.expires_at).toLocaleDateString()}` : ''}{(currentSub as { cancel_at_period_end?: boolean }).cancel_at_period_end ? ' · Cancels at period end' : ''}
                   </p>
-                  {typeof billingPlan?.mock_quota === 'number' && (
-                    <p className="text-xs text-navy-300">{billingPlan.mock_quota} mock tests included</p>
+                  {billingPlan && (
+                    <p className="text-xs text-navy-300">{billingPlan.slug === 'free' || !billingPlan.slug ? 'Published free mock tests' : 'Published mock tests, including premium papers'}</p>
                   )}
                   <p className="text-xs text-navy-300">Question-bank DPPs follow your plan allowance</p>
                   {typeof aiQuota?.remaining === 'number' && (
@@ -347,7 +359,7 @@ Technical partner of Mock Ninja.`;
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {(transactions || []).map((txn) => {
-                      const sc = statusConfig[txn.status] || statusConfig.PENDING;
+                      const sc = statusConfig[txn.status] || statusConfig.UNKNOWN;
                       const SIcon = sc.icon;
                       const existingRefund = refundTxnMap.get(txn.id);
                       const canRefund = txn.status === 'SUCCESS' && !existingRefund;
@@ -381,6 +393,11 @@ Technical partner of Mock Ninja.`;
                 </table>
               </div>
             )}
+            <div className="flex items-center justify-end gap-2 px-4 py-3">
+              <Button variant="outline" size="sm" disabled={txnPage === 0} onClick={() => setTxnPage((p) => Math.max(0, p - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {txnPage + 1}</span>
+              <Button variant="outline" size="sm" disabled={(transactions || []).length < 50} onClick={() => setTxnPage((p) => p + 1)}>Next</Button>
+            </div>
           </CardContent>
         </Card>
 

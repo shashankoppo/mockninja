@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import { useEmailOtpEnabled } from '@/lib/site-settings';
+import { fetchAuthProviderSettings } from '@/lib/auth-settings';
 
 interface VerifyEmailLocationState {
   email?: string;
@@ -33,20 +34,28 @@ export function VerifyEmailPage() {
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [verified, setVerified] = useState(false);
+  const [autoconfirm, setAutoconfirm] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // If admin has disabled OTP, skip this page entirely.
-    if (emailOtpEnabled === false) {
-      navigate(session ? '/onboarding' : '/login', { replace: true });
+    void fetchAuthProviderSettings().then((settings) => setAutoconfirm(settings.mailerAutoconfirm));
+  }, []);
+
+  useEffect(() => {
+    if (session || autoconfirm === true || emailOtpEnabled === false) {
+      const next = navState.next && navState.next.startsWith('/') && !navState.next.startsWith('//') ? navState.next : '';
+      if (session) {
+        navigate(next ? `/onboarding?next=${encodeURIComponent(next)}` : '/onboarding', { replace: true });
+      } else {
+        navigate(next ? `/login?next=${encodeURIComponent(next)}` : '/login', { replace: true });
+      }
       return;
     }
-    // If we have no email at all, the user arrived here directly — send them to signup.
     if (!email) {
       navigate('/signup', { replace: true });
     }
-  }, [email, emailOtpEnabled, navigate, session]);
+  }, [autoconfirm, email, emailOtpEnabled, navigate, navState.next, session]);
 
-  if (!email) return null;
+  if ((!session && autoconfirm === null) || !email) return null;
 
   const handleVerify = async (e: FormEvent) => {
     e.preventDefault();

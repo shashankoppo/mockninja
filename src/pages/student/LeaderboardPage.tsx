@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
+import { hidePersonalCatalog } from '@/lib/public-catalog';
 import { Belt } from '@/components/common/Belt';
 
 
@@ -77,9 +78,11 @@ export function LeaderboardPage() {
         .select('id, title')
         .eq('status', 'PUBLISHED')
         .eq('kind', 'STANDARD')
+        .eq('visibility', 'PUBLIC')
+        .is('owner_user_id', null)
         .order('title');
       if (error) throw error;
-      return data || [];
+      return hidePersonalCatalog(data || []);
     },
   });
 

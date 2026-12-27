@@ -113,7 +113,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
-    const { data: gateMessage } = await serviceClient.rpc('student_product_gate', { p_user: user.id });
+    const { data: gateMessage, error: gateError } = await serviceClient.rpc('student_product_gate', { p_user: user.id });
+    if (gateError) {
+      return new Response(JSON.stringify({ error: 'Could not confirm account access. Try again.' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     if (typeof gateMessage === 'string' && gateMessage) {
       return new Response(JSON.stringify({ error: gateMessage }), {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },

@@ -172,6 +172,17 @@ export function ExamPage() {
       const savedResponseCount = Object.keys(result.responses || {}).length;
       const isResume = result.attempt.status === 'IN_PROGRESS' && (!!result.attempt.clock_started_at || savedResponseCount > 0 || hasSavedPosition);
       if (isResume) {
+        const begun = await examBegin(attemptId);
+        if ('error' in begun) {
+          setError(begun.error);
+          setLoading(false);
+          return;
+        }
+        if (!result.attempt.is_untimed) {
+          const durationMin = result.attempt.duration_min ?? result.mock_test.duration_min;
+          const elapsed = Math.floor((Date.now() - new Date(begun.clock_started_at).getTime()) / 1000);
+          setTimeLeft(Math.max(0, durationMin * 60 - elapsed));
+        }
         setPreStart(false);
         const now = new Date();
         questionStartRef.current = now.getTime();

@@ -296,16 +296,11 @@ export function LoginPage() {
                   </form>
                 )}
 
-                <div className="my-5 flex items-center gap-3 text-xs text-navy-400">
-                  <span className="h-px flex-1 bg-current opacity-20" />
-                  or
-                  <span className="h-px flex-1 bg-current opacity-20" />
-                </div>
                 <GoogleSignInButton onError={setError} returnTo={from || undefined} />
 
                 <p className="mt-6 text-center text-sm text-navy-400">
                   {t('auth.noAccount')}{' '}
-                  <Link to="/signup" className="font-medium text-govt-300 hover:text-govt-200">
+                  <Link to={from ? `/signup?next=${encodeURIComponent(from)}` : '/signup'} className="font-medium text-govt-300 hover:text-govt-200">
                     {t('common.signup')}
                   </Link>
                 </p>

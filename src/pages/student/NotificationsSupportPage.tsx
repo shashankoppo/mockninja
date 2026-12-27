@@ -69,16 +69,18 @@ export function NotificationsSupportPage() {
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketMessage, setTicketMessage] = useState('');
   const [search, setSearch] = useState('');
+  const [ticketPage, setTicketPage] = useState(0);
 
   const { data: inquiries, isLoading: inquiriesLoading } = useQuery({
-    queryKey: ['my-support-inquiries', user?.id],
+    queryKey: ['my-support-inquiries', user?.id, ticketPage],
     queryFn: async () => {
       if (!user) return [];
       const { data, error } = await supabase
         .from('support_inquiries')
         .select('id, subject, status, message, created_at, updated_at, resolved_at, public_reply, replied_at, follow_up, follow_up_at')
         .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .range(ticketPage * 50, ticketPage * 50 + 49);
       if (error) throw error;
       return (data || []) as SupportInquiry[];
     },
@@ -115,11 +117,13 @@ export function NotificationsSupportPage() {
       });
       if (error) throw error;
       try {
+        const { data: sessionData } = await supabase.auth.getSession();
         await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/support-notify`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+            Authorization: `Bearer ${sessionData.session?.access_token || import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+            apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
           },
           body: JSON.stringify({
             inquiry_id: inquiryId,
@@ -335,6 +339,11 @@ export function NotificationsSupportPage() {
                 );
               })
             )}
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button variant="outline" size="sm" disabled={ticketPage === 0} onClick={() => setTicketPage((p) => Math.max(0, p - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {ticketPage + 1}</span>
+              <Button variant="outline" size="sm" disabled={(inquiries || []).length < 50} onClick={() => setTicketPage((p) => p + 1)}>Next</Button>
+            </div>
           </CardContent>
         </Card>
 

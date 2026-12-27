@@ -14,7 +14,8 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
 import { homePathForRole, useAuth } from '@/lib/auth';
-import { displayPlanFeatures } from '@/lib/plan-features';
+import { bankDppAllowanceLabel, displayPlanFeatures } from '@/lib/plan-features';
+import { sanitizeFaqItems } from '@/lib/honest-copy';
 import { isFreePlan } from '@/lib/plans';
 import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
@@ -50,7 +51,7 @@ const defaultLandingFaqs = [
   { id: 'free-tests', question: 'Can I start with free mock tests?', answer: 'Yes. Create an account to save attempts and continue tracking your progress. No credit card is required to start.' },
   { id: 'ai-dpp', question: 'Can I generate practice with AI?', answer: 'Signed-in students can build a private AI DPP from chosen chapters within their plan quota. Those questions stay private until an admin publishes reviewed content.' },
   { id: 'plans', question: 'What do paid plans include?', answer: 'Paid plans unlock the full mock catalogue, analytics, a higher monthly AI DPP quota, and previous-year paper downloads. Checkout uses Razorpay once the payment gateway is connected.' },
-  { id: 'pyq-access', question: 'Can I view previous-year papers without paying?', answer: 'Yes. Published papers can be viewed on the site. Downloading the PDF is available on paid plans.' },
+  { id: 'pyq-access', question: 'Can I view previous-year papers without paying?', answer: 'Published papers can be viewed on the site after they are added to the library. Downloading the PDF is available on paid plans.' },
 ];
 
 function formatStatValue(n: number): string {
@@ -159,7 +160,25 @@ export function LandingPage() {
     { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['Everything in Free', '30 question-bank DPPs each month', 'Premium mock tests', 'Full performance analytics', 'Rank predictor and revision vault', 'Previous-year paper downloads', '15 AI DPPs each month'], is_active: true, sort_order: 1, mock_quota: null },
     { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', 'Unlimited question-bank DPPs', '40 AI DPPs each month', 'Personalised study plan', 'Priority support'], is_active: true, sort_order: 2, mock_quota: null },
   ]) as { id: string; name: string; slug: string; description: string; price_inr: number; billing_period: string; features_json: string[]; is_active: boolean; sort_order: number }[];
-  const landingFaqs = faqs && faqs.length > 0 ? faqs : defaultLandingFaqs;
+  const landingFaqs = sanitizeFaqItems(faqs && faqs.length > 0 ? faqs : defaultLandingFaqs);
+  const { data: todayDpp } = useQuery({
+    queryKey: ['home-today-dpp', session?.user?.id],
+    queryFn: async () => {
+      if (!session?.user?.id) return null;
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      const { data, error } = await supabase
+        .from('user_daily_mocks')
+        .select('mock_test_id, mock_test:mock_test_id(mock_test_questions(count))')
+        .eq('user_id', session.user.id)
+        .eq('for_date', today)
+        .maybeSingle();
+      if (error || !data) return null;
+      const mock = Array.isArray(data.mock_test) ? data.mock_test[0] : data.mock_test;
+      const count = (mock as { mock_test_questions?: [{ count: number }] } | null)?.mock_test_questions?.[0]?.count ?? 0;
+      return { id: data.mock_test_id as string, count };
+    },
+    enabled: !!session?.user?.id,
+  });
   const popularSlug = 'pro';
 
   return (
@@ -292,7 +311,7 @@ export function LandingPage() {
                 <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-navy-300">Maths</span>
               </div>
               <div className="rounded-lg border border-white/10 bg-white/5 p-3">
-                <p className="text-xs text-navy-400">Question 1 of 75 · Section A (MCQ)</p>
+                <p className="text-xs text-navy-400">Question 1 · Sample exam screen · Section A (MCQ)</p>
                 <p className="mt-2 text-sm text-white">{t('landing.ntaSampleQ')}</p>
                 <div className="mt-3 space-y-1.5">
                   {['A', 'B', 'C', 'D'].map((opt, i) => (
@@ -357,9 +376,9 @@ export function LandingPage() {
       <section className="landing-section py-16 sm:py-20">
         <div className="container-app">
           <div className="mb-8 text-center">
-            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('previous_year_papers', 'Previous-Year Papers', `View published papers from the ${pyqLibrary?.archive_start_year ?? new Date().getFullYear() - 41}–${pyqLibrary?.archive_end_year ?? new Date().getFullYear()} archive on the site. Download is available on paid plans.`).title}</h2>
+            <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('previous_year_papers', 'Previous-Year Papers', (pyqLibrary?.published_papers ?? 0) > 0 ? 'View published previous-year papers on the site. Download is available on paid plans.' : 'Published previous-year papers will appear here after they are added to the library.').title}</h2>
             <p className="mx-auto mt-2 max-w-xl text-navy-400">
-              {copy('previous_year_papers', 'Previous-Year Papers', `View published papers from the ${pyqLibrary?.archive_start_year ?? new Date().getFullYear() - 41}–${pyqLibrary?.archive_end_year ?? new Date().getFullYear()} archive on the site. Download is available on paid plans.`).subtitle}
+              {copy('previous_year_papers', 'Previous-Year Papers', (pyqLibrary?.published_papers ?? 0) > 0 ? 'View published previous-year papers on the site. Download is available on paid plans.' : 'Published previous-year papers will appear here after they are added to the library. Viewing stays open. Download stays on paid plans.').subtitle}
             </p>
           </div>
           {(pyqYears ?? []).length === 0 ? (
@@ -431,7 +450,7 @@ export function LandingPage() {
               <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('dpp', 'Daily Practice Problems', 'Fresh problems every day across all subjects. Build consistency with timed or untimed practice.').title}</h2>
               <p className="mt-3 text-navy-300">{copy('dpp', 'Daily Practice Problems', 'Fresh problems every day across all subjects. Build consistency with timed or untimed practice.').subtitle}</p>
               <ul className="mt-6 space-y-2 text-sm text-navy-200">
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-400" /> Today's published set ready</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-400" /> {todayDpp ? "Today's practice set is ready" : session ? 'Open Daily Practice to load today’s set' : 'Sign in to open today’s daily practice set'}</li>
                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-400" /> Track your streak and progress</li>
                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-400" /> Mistakes linked to revision vault</li>
               </ul>
@@ -444,8 +463,8 @@ export function LandingPage() {
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-govt-600 text-white">
                   <FlameCircIcon />
                 </div>
-                <p className="mt-4 text-4xl font-bold text-govt-300">15</p>
-                <p className="text-sm text-govt-400">problems today</p>
+                <p className="mt-4 text-4xl font-bold text-govt-300">{todayDpp?.count || '—'}</p>
+                <p className="text-sm text-govt-400">{todayDpp ? 'problems today' : 'daily practice stays on every plan'}</p>
                 <div className="mt-4 flex justify-center gap-2">
                   {['Physics', 'Chemistry', 'Maths'].map((s) => (
                     <span key={s} className="rounded-full bg-govt-500/20 px-3 py-1 text-xs font-medium text-govt-300">{s}</span>
@@ -636,9 +655,9 @@ export function LandingPage() {
               <CardContent className="p-6">
                 <div className="space-y-3">
                   {[
-                    { rank: 1, name: 'Aarav_K', score: '285/300', belt: 'BLACK' },
-                    { rank: 2, name: 'Priya_S', score: '278/300', belt: 'BROWN' },
-                    { rank: 3, name: 'Rohan_M', score: '271/300', belt: 'BLUE' },
+                    { rank: 1, name: 'Aarav_K', score: 'Sample', belt: 'BLACK' },
+                    { rank: 2, name: 'Priya_S', score: 'Sample', belt: 'BROWN' },
+                    { rank: 3, name: 'Rohan_M', score: 'Sample', belt: 'BLUE' },
                   ].map((r) => (
                     <div key={r.rank} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 p-3">
                       <div className="flex items-center gap-3">
@@ -726,6 +745,7 @@ export function LandingPage() {
               const isFree = isFreePlan(plan);
               const isPopular = plan.slug === popularSlug;
               const features = displayPlanFeatures(plan.features_json);
+              const dppLabel = bankDppAllowanceLabel((plan as { bank_dpp_monthly_quota?: number | null }).bank_dpp_monthly_quota ?? (isFree ? 5 : plan.slug === 'pro' ? 30 : plan.slug === 'elite' ? null : 20));
               return (
                 <Card key={plan.id || plan.slug} className={cn('group relative flex flex-col transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-card-hover', isPopular && 'border-violet-300/50 ring-1 ring-violet-300/20')}>
                   {isPopular && <div className="absolute -top-3 left-1/2 -translate-x-1/2"><Badge variant="default" className="bg-gradient-to-r from-violet-500 to-vibe-500"><Sparkles className="h-3 w-3" /> Most Popular</Badge></div>}
@@ -734,6 +754,7 @@ export function LandingPage() {
                     <p className="mt-1 text-sm text-navy-400">{plan.description}</p>
                     <p className="mt-4 text-3xl font-bold text-white">{isFree ? 'Free' : `₹${plan.price_inr}`}<span className="ml-2 text-base font-normal text-navy-400">{isFree ? 'forever' : plan.billing_period === 'YEARLY' ? '/year' : '/month'}</span></p>
                     {!isFree && <p className="mt-1 text-xs text-navy-500">GST 18% is added at checkout.</p>}
+                    <p className="mt-3 text-sm font-semibold text-teal-300">{dppLabel}</p>
                     <ul className="mt-4 space-y-2 text-sm">
                       {features.map((feat) => (
                         <li key={feat} className="flex items-center gap-2 text-navy-200">

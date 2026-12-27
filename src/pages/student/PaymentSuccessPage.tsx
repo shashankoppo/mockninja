@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2, XCircle, Clock, Ban, Download, ArrowRight, Loader2,
-  RotateCcw, LifeBuoy, Receipt, RefreshCw,
+  RotateCcw, LifeBuoy, Receipt, RefreshCw, AlertCircle,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
@@ -31,7 +31,7 @@ interface Plan {
   name: string;
 }
 
-type PaymentState = 'SUCCESS' | 'PENDING' | 'FAILED' | 'CANCELLED';
+type PaymentState = 'SUCCESS' | 'PENDING' | 'FAILED' | 'CANCELLED' | 'AMOUNT_MISMATCH' | 'REFUND_PENDING' | 'REFUNDED' | 'UNKNOWN';
 
 const stateConfig: Record<PaymentState, {
   icon: typeof CheckCircle2;
@@ -64,8 +64,36 @@ const stateConfig: Record<PaymentState, {
   CANCELLED: {
     icon: Ban,
     title: 'Payment Cancelled',
-    message: 'You cancelled the payment. No charges were made.',
+    message: 'Checkout was closed. If a payment was captured, this page will update after verification.',
     color: 'text-navy-400',
+    bg: 'bg-white/10',
+  },
+  AMOUNT_MISMATCH: {
+    icon: XCircle,
+    title: 'Amount mismatch',
+    message: 'The captured amount did not match this order. Staff must review it. The plan was not activated.',
+    color: 'text-vibe-400',
+    bg: 'bg-vibe-500/15',
+  },
+  REFUND_PENDING: {
+    icon: Clock,
+    title: 'Refund pending',
+    message: 'A refund request is open for this payment.',
+    color: 'text-amber-400',
+    bg: 'bg-amber-500/15',
+  },
+  REFUNDED: {
+    icon: CheckCircle2,
+    title: 'Payment refunded',
+    message: 'This payment was refunded. Paid access from this order has ended.',
+    color: 'text-navy-400',
+    bg: 'bg-white/10',
+  },
+  UNKNOWN: {
+    icon: AlertCircle,
+    title: 'Payment status unknown',
+    message: 'This payment is not in a recognised state. Open billing or contact support.',
+    color: 'text-navy-300',
     bg: 'bg-white/10',
   },
 };
@@ -99,7 +127,7 @@ export function PaymentSuccessPage() {
     if (txn?.status === 'PENDING') {
       setPollCount((c) => c + 1);
     }
-    if (txn?.status === 'SUCCESS') {
+    if (txn?.status === 'SUCCESS' || txn?.status === 'REFUNDED') {
       void refreshStudentPlan().then(() => {
         void queryClient.invalidateQueries({ queryKey: ['paid-access'] });
         void queryClient.invalidateQueries({ queryKey: ['my-subscription'] });
@@ -125,8 +153,11 @@ export function PaymentSuccessPage() {
     enabled: !!txn?.plan_id,
   });
 
-  const currentState: PaymentState = (txn?.status as PaymentState) || 'PENDING';
-  const config = stateConfig[currentState] || stateConfig.PENDING;
+  const knownStates: PaymentState[] = ['SUCCESS', 'PENDING', 'FAILED', 'CANCELLED', 'AMOUNT_MISMATCH', 'REFUND_PENDING', 'REFUNDED'];
+  const currentState: PaymentState = txn?.status && knownStates.includes(txn.status as PaymentState)
+    ? (txn.status as PaymentState)
+    : txn ? 'UNKNOWN' : 'PENDING';
+  const config = stateConfig[currentState] || stateConfig.UNKNOWN;
   const StateIcon = config.icon;
 
   const downloadInvoice = () => {

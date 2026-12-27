@@ -52,10 +52,10 @@ export function PlanComparisonTable({ plans, currentPlanId }: PlanComparisonTabl
               ))}
             </tr>
             <tr className="border-b border-white/5">
-              <th scope="row" className="px-6 py-3.5 text-left font-normal text-navy-200">Mock tests included</th>
+              <th scope="row" className="px-6 py-3.5 text-left font-normal text-navy-200">Mock tests</th>
               {plans.map((p) => (
                 <td key={p.id} className="px-4 py-3.5 text-center text-white">
-                  {typeof p.mock_quota === 'number' ? p.mock_quota : '—'}
+                  {isFreePlan(p) ? 'Published free mocks' : 'Published mocks, including premium'}
                 </td>
               ))}
             </tr>

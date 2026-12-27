@@ -13,7 +13,7 @@ import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
   Search, CheckCircle2, XCircle, AlertCircle,
-  RotateCcw, TrendingUp, DollarSign, Receipt, X, Eye,
+  RotateCcw, TrendingUp, DollarSign, Receipt, X, Eye, RefreshCw,
 } from 'lucide-react';
 
 interface Transaction {
@@ -69,15 +69,16 @@ export function AdminTransactionsPage() {
   const [actioningId, setActioningId] = useState<string | null>(null);
   const [refundView, setRefundView] = useState<RefundRequest | null>(null);
   const [refundNote, setRefundNote] = useState('');
+  const [page, setPage] = useState(0);
 
   const { data: transactions, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-transactions', statusFilter],
+    queryKey: ['admin-transactions', statusFilter, page],
     queryFn: async () => {
       let q = supabase
         .from('transactions')
         .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, refund_amount_inr, refund_reason, refunded_at, created_at, razorpay_payment_id, plan:plan_id(name), user:user_id(email, full_name), promo:promo_code_id(code)')
         .order('created_at', { ascending: false })
-        .limit(500);
+        .range(page * 50, page * 50 + 49);
       if (statusFilter !== 'ALL') q = q.eq('status', statusFilter);
       const { data, error } = await q;
       if (error) throw error;
@@ -177,6 +178,18 @@ export function AdminTransactionsPage() {
     setActioningId(null);
     queryClient.invalidateQueries({ queryKey: ['admin-transactions'] });
     queryClient.invalidateQueries({ queryKey: ['admin-refund-requests'] });
+  };
+
+  const syncTxn = async (txn: Transaction) => {
+    setActioningId(txn.id);
+    try {
+      const data = await invokeRazorpayAdmin({ action: 'sync', transaction_id: txn.id });
+      toast.success(data.paid ? 'Payment confirmed and the plan is active.' : 'Razorpay has no captured payment for this order yet.');
+    } catch (syncError) {
+      toast.error(syncError instanceof Error ? syncError.message : 'Could not check this payment with Razorpay.');
+    }
+    setActioningId(null);
+    queryClient.invalidateQueries({ queryKey: ['admin-transactions'] });
   };
 
   const markFailed = async (txn: Transaction) => {
@@ -323,10 +336,15 @@ export function AdminTransactionsPage() {
                               <Button variant="ghost" size="sm" onClick={() => setSelectedTxn(txn)}>
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              {txn.status === 'PENDING' && (
-                                <Button variant="ghost" size="sm" onClick={() => markFailed(txn)} loading={actioningId === txn.id}>
-                                  <XCircle className="h-4 w-4 text-vibe-300" />
-                                </Button>
+                              {(txn.status === 'PENDING' || txn.status === 'AMOUNT_MISMATCH') && (
+                                <>
+                                  <Button variant="ghost" size="sm" onClick={() => void syncTxn(txn)} loading={actioningId === txn.id} title="Check Razorpay and resolve">
+                                    <RefreshCw className="h-4 w-4 text-emerald-300" />
+                                  </Button>
+                                  <Button variant="ghost" size="sm" onClick={() => markFailed(txn)} loading={actioningId === txn.id} title="Mark as failed">
+                                    <XCircle className="h-4 w-4 text-vibe-300" />
+                                  </Button>
+                                </>
                               )}
                               {txn.status === 'SUCCESS' && (
                                 <Button variant="ghost" size="sm" onClick={() => void refundTxn(txn)} loading={actioningId === txn.id} title="Refund payment">
@@ -342,6 +360,11 @@ export function AdminTransactionsPage() {
                 </table>
               </div>
             )}
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {page + 1}</span>
+              <Button variant="outline" size="sm" disabled={(transactions || []).length < 50} onClick={() => setPage((p) => p + 1)}>Next</Button>
+            </div>
           </CardContent>
         </Card>
 

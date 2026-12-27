@@ -259,7 +259,8 @@ Deno.serve(async (req: Request) => {
     const isStudent = profile?.role === "STUDENT";
     if (!isAdmin && !isStudent) return json({ error: "Sign in required" }, 403);
     if (isStudent) {
-      const { data: gateMessage } = await admin.rpc("student_product_gate", { p_user: userId });
+      const { data: gateMessage, error: gateError } = await admin.rpc("student_product_gate", { p_user: userId });
+      if (gateError) return json({ error: "Could not confirm account access. Try again." }, 403);
       if (typeof gateMessage === "string" && gateMessage) return json({ error: gateMessage }, 403);
     }
 

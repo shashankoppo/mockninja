@@ -51,6 +51,7 @@ interface FeaturedMock {
   status: string;
   visibility: string;
   kind: string;
+  owner_user_id: string | null;
   meta_json: Record<string, unknown> | null;
 }
 
@@ -789,7 +790,7 @@ function FeaturedTab() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('mock_tests')
-        .select('id, title, category, access, status, visibility, kind, meta_json, created_at')
+        .select('id, title, category, access, status, visibility, kind, owner_user_id, meta_json, created_at')
         .order('created_at', { ascending: false });
       if (error) throw error;
       return data || [];
@@ -820,6 +821,11 @@ function FeaturedTab() {
 
   const toggleVisibility = async (mock: FeaturedMock) => {
     setSavingId(mock.id);
+    if (mock.owner_user_id || /mistake re-attempt/i.test(mock.title) || mock.kind !== 'STANDARD') {
+      toast.error('Personal or non-catalog papers cannot be made public.');
+      setSavingId(null);
+      return;
+    }
     const newVis = mock.visibility === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC';
     const { error } = await supabase
       .from('mock_tests')
@@ -839,7 +845,7 @@ function FeaturedTab() {
   if (isError) return <ErrorState title="Could not load featured tests" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />;
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
-  const published = ((mocks || []) as FeaturedMock[]).filter((m) => m.status === 'PUBLISHED' && m.kind === 'STANDARD');
+  const published = ((mocks || []) as FeaturedMock[]).filter((m) => m.status === 'PUBLISHED' && m.kind === 'STANDARD' && !m.owner_user_id && !/mistake re-attempt/i.test(m.title));
 
   return (
     <div className="space-y-4">

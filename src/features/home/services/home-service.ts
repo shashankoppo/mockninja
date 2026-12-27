@@ -1,4 +1,6 @@
 import { supabase } from '@/lib/supabase';
+import { hidePersonalCatalog } from '@/lib/public-catalog';
+import { sanitizeFaqItems, sanitizePublicClaim } from '@/lib/honest-copy';
 import type {
   PlatformStats,
   Testimonial,
@@ -23,13 +25,13 @@ export async function fetchTestimonials(): Promise<Testimonial[]> {
 export async function fetchFaqs(): Promise<Faq[]> {
   const { data, error } = await supabase.rpc('public_faqs');
   if (error) throw error;
-  return (data || []) as Faq[];
+  return sanitizeFaqItems((data || []) as Faq[]);
 }
 
 export async function fetchFeaturedTests(limit = 9): Promise<FeaturedTest[]> {
   const { data, error } = await supabase.rpc('public_featured_tests', { p_limit: limit });
   if (error) throw error;
-  return (data || []) as FeaturedTest[];
+  return hidePersonalCatalog((data || []) as FeaturedTest[]);
 }
 
 export async function fetchFreeTests(limit = 6): Promise<FeaturedTest[]> {
@@ -43,11 +45,12 @@ export async function fetchFreeTests(limit = 6): Promise<FeaturedTest[]> {
     .eq('access', 'FREE')
     .eq('visibility', 'PUBLIC')
     .eq('kind', 'STANDARD')
+    .is('owner_user_id', null)
     .order('created_at', { ascending: false })
     .limit(limit);
 
   if (error) throw error;
-  return (data || []).map((m) => ({
+  return hidePersonalCatalog((data || []).map((m) => ({
     id: m.id,
     title: m.title,
     category: m.category,
@@ -59,7 +62,7 @@ export async function fetchFreeTests(limit = 6): Promise<FeaturedTest[]> {
     question_count: (m.mock_test_questions as unknown as [{ count: number }])?.[0]?.count ?? 0,
     is_featured: false,
     featured_order: 0,
-  })) as FeaturedTest[];
+  })) as FeaturedTest[]);
 }
 
 export async function fetchExamCategories(): Promise<ExamCategory[]> {
@@ -97,7 +100,7 @@ export function sectionCopy(
 ): { title: string; subtitle: string } {
   const section = getSectionContent<{ title?: string; subtitle?: string }>(content, sectionKey);
   return {
-    title: section?.title?.trim() || fallbackTitle,
-    subtitle: section?.subtitle?.trim() || fallbackSubtitle,
+    title: sanitizePublicClaim(section?.title?.trim() || fallbackTitle),
+    subtitle: sanitizePublicClaim(section?.subtitle?.trim() || fallbackSubtitle),
   };
 }

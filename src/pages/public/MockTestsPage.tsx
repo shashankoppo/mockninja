@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
+import { hidePersonalCatalog } from '@/lib/public-catalog';
 import { cn } from '@/lib/utils';
 
 type FilterType = 'all' | 'full syllabus' | 'subject test' | 'chapter test';
@@ -47,12 +48,13 @@ export function MockTestsPage() {
         .eq('status', 'PUBLISHED')
         .eq('visibility', 'PUBLIC')
         .eq('kind', 'STANDARD')
+        .is('owner_user_id', null)
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return (data ?? []).map((mock) => ({
+      return hidePersonalCatalog((data ?? []).map((mock) => ({
         ...mock,
         question_count: (mock.mock_test_questions as unknown as [{ count: number }])?.[0]?.count ?? 0,
-      })) as unknown as PublicMock[];
+      }))) as unknown as PublicMock[];
     },
   });
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -77,14 +77,27 @@ export function AdminUserSubscriptionsPage() {
   const [page, setPage] = useState(0);
 
   const { data: rows, isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin-user-subscriptions', statusFilter, page],
+    queryKey: ['admin-user-subscriptions', statusFilter, page, search],
     queryFn: async (): Promise<SubscriptionRow[]> => {
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
+      let matchedIds: string[] | null = null;
+      if (term) {
+        const { data: profiles, error: profileSearchError } = await supabase
+          .from('profiles')
+          .select('id')
+          .or(`full_name.ilike.%${term}%,email.ilike.%${term}%`)
+          .limit(100);
+        if (profileSearchError) throw profileSearchError;
+        matchedIds = (profiles || []).map((row) => row.id);
+        if (matchedIds.length === 0) return [];
+      }
       let query = supabase
         .from('user_subscriptions')
         .select('id, user_id, status, started_at, expires_at, plan:plan_id(name, price_inr, billing_period)')
         .order('started_at', { ascending: false })
         .range(page * 50, page * 50 + 49);
       if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
+      if (matchedIds) query = query.in('user_id', matchedIds);
       const { data, error } = await query;
       if (error) throw error;
 
@@ -112,15 +125,7 @@ export function AdminUserSubscriptionsPage() {
     },
   });
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return rows ?? [];
-    return (rows ?? []).filter((row) => {
-      const email = row.profile?.email?.toLowerCase() ?? '';
-      const name = row.profile?.full_name?.toLowerCase() ?? '';
-      return email.includes(term) || name.includes(term);
-    });
-  }, [rows, search]);
+  const filtered = rows ?? [];
 
   const now = Date.now();
   const expiringSoon = (rows ?? []).filter((row) => {
@@ -323,7 +328,7 @@ export function AdminUserSubscriptionsPage() {
                 <input
                   type="search"
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setPage(0); }}
                   placeholder="Search name or email"
                   className="input pl-9"
                 />

@@ -56,7 +56,12 @@ Deno.serve(async (req: Request) => {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    const { data: gateMessage } = await serviceClient.rpc('student_product_gate', { p_user: user.id });
+    const { data: gateMessage, error: gateError } = await serviceClient.rpc('student_product_gate', { p_user: user.id });
+    if (gateError) {
+      return new Response(JSON.stringify({ error: 'Could not confirm account access. Try again.' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     if (typeof gateMessage === 'string' && gateMessage) {
       return new Response(JSON.stringify({ error: gateMessage }), {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -342,7 +347,12 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      if (attempt.status === 'IN_PROGRESS' && !attempt.is_untimed && attempt.duration_min && attempt.clock_started_at) {
+      if (attempt.status === 'IN_PROGRESS' && !attempt.is_untimed && attempt.duration_min) {
+        if (!attempt.clock_started_at) {
+          const clock = new Date().toISOString();
+          await serviceClient.from('attempts').update({ clock_started_at: clock }).eq('id', attempt.id);
+          attempt.clock_started_at = clock;
+        }
         const elapsedMs = Date.now() - new Date(attempt.clock_started_at).getTime();
         if (elapsedMs > attempt.duration_min * 60 * 1000 + 15_000) {
           return new Response(JSON.stringify({
@@ -501,7 +511,12 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      if (!attempt.is_untimed && attempt.duration_min && attempt.clock_started_at) {
+      if (!attempt.is_untimed && attempt.duration_min) {
+        if (!attempt.clock_started_at) {
+          const clock = new Date().toISOString();
+          await serviceClient.from('attempts').update({ clock_started_at: clock }).eq('id', attempt.id);
+          attempt.clock_started_at = clock;
+        }
         const elapsedMs = Date.now() - new Date(attempt.clock_started_at).getTime();
         if (elapsedMs > attempt.duration_min * 60 * 1000 + 15_000) {
           return new Response(JSON.stringify({ error: 'Time is up for this attempt.', expired: true }), {
@@ -556,7 +571,7 @@ Deno.serve(async (req: Request) => {
       // Verify ownership and status
       const { data: attempt } = await serviceClient
         .from('attempts')
-        .select('id, status, mock_test_id, blueprint_snapshot')
+        .select('id, status, mock_test_id, blueprint_snapshot, clock_started_at, duration_min, is_untimed')
         .eq('id', attempt_id)
         .eq('user_id', user.id)
         .maybeSingle();
@@ -572,6 +587,18 @@ Deno.serve(async (req: Request) => {
           status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+
+      let clockStartedAt = attempt.clock_started_at as string | null;
+      if (!attempt.is_untimed && attempt.duration_min && !clockStartedAt) {
+        clockStartedAt = new Date().toISOString();
+        await serviceClient.from('attempts').update({ clock_started_at: clockStartedAt }).eq('id', attempt.id);
+      }
+      const timedOut = Boolean(
+        !attempt.is_untimed
+        && attempt.duration_min
+        && clockStartedAt
+        && (Date.now() - new Date(clockStartedAt).getTime()) > attempt.duration_min * 60 * 1000 + 15_000,
+      );
 
       // Use the blueprint snapshot (frozen at start time) if available;
       // fall back to the live mock_tests value for attempts started before this feature.
@@ -622,8 +649,10 @@ Deno.serve(async (req: Request) => {
       const submittedResponses = new Map(
         (savedRows ?? []).map((response) => [response.question_id, response]),
       );
-      for (const response of (Array.isArray(clientResponses) ? clientResponses : []) as { question_id: string; answer: unknown; time_spent_sec?: number; flagged?: boolean }[]) {
-        submittedResponses.set(response.question_id, response);
+      if (!timedOut) {
+        for (const response of (Array.isArray(clientResponses) ? clientResponses : []) as { question_id: string; answer: unknown; time_spent_sec?: number; flagged?: boolean }[]) {
+          submittedResponses.set(response.question_id, response);
+        }
       }
 
       for (const questionId of questionIds) {

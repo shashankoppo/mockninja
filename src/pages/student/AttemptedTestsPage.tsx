@@ -51,9 +51,10 @@ export function AttemptedTestsPage() {
   const { user } = useAuth();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<AttemptFilter>('all');
+  const [page, setPage] = useState(0);
 
   const { data: attempts, isLoading, isError } = useQuery<AttemptRecord[]>({
-    queryKey: ['attempted-tests', user?.id],
+    queryKey: ['attempted-tests', user?.id, page],
     queryFn: async () => {
       if (!user) return [];
       const { data, error } = await supabase
@@ -61,7 +62,8 @@ export function AttemptedTestsPage() {
         .select('id, score, status, started_at, submitted_at, mock_test_id, mock_test:mock_test_id(title, total_marks, duration_min)')
         .eq('user_id', user.id)
         .in('status', ['IN_PROGRESS', 'SUBMITTED'])
-        .order('started_at', { ascending: false });
+        .order('started_at', { ascending: false })
+        .range(page * 20, page * 20 + 19);
       if (error) throw error;
       return (data || []) as unknown as AttemptRecord[];
     },
@@ -151,6 +153,11 @@ export function AttemptedTestsPage() {
         ) : (
           <div className="space-y-3">
             {filtered.map((attempt) => <AttemptCard key={attempt.id} attempt={attempt} />)}
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {page + 1}</span>
+              <Button variant="outline" size="sm" disabled={(attempts || []).length < 20} onClick={() => setPage((p) => p + 1)}>Next</Button>
+            </div>
           </div>
         )}
       </div>

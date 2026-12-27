@@ -40,6 +40,12 @@ export async function fetchHasPaidAccess(userId: string): Promise<boolean> {
   return data === true;
 }
 
+export async function fetchProductGate(userId: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('student_product_gate', { p_user: userId });
+  if (error) throw error;
+  return typeof data === 'string' && data ? data : null;
+}
+
 export async function fetchRevisionNotes(): Promise<RevisionNote[]> {
   const { data, error } = await supabase
     .from('revision_notes')

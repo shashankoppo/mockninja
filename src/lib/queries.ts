@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { ChapterWithSubject, QuestionWithChapter, MockTestWithCount, ImportBatch } from '@/lib/types';
 import { firstRelation, relationCount } from '@/lib/nested';
+import { hidePersonalCatalog } from '@/lib/public-catalog';
 
 export function useSubjects() {
   return useQuery({
@@ -117,12 +118,13 @@ export function usePublishedMocks() {
         .eq('status', 'PUBLISHED')
         .eq('visibility', 'PUBLIC')
         .eq('kind', 'STANDARD')
+        .is('owner_user_id', null)
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return (data || []).map((m) => ({
+      return hidePersonalCatalog((data || []).map((m) => ({
         ...m,
         question_count: relationCount(m.mock_test_questions as { count: number }[] | { count: number } | null),
-      })) as MockTestWithCount[];
+      })) as MockTestWithCount[]);
     },
   });
 }

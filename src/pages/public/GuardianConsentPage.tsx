@@ -26,7 +26,13 @@ export function GuardianConsentPage() {
     enabled: Boolean(token),
     queryFn: async () => {
       const { data: rows, error: previewError } = await supabase.rpc('preview_guardian_consent', { p_token: token });
-      if (previewError) throw previewError;
+      if (previewError) {
+        const message = previewError.message || '';
+        if (/function|schema cache|Could not find|PGRST202|404/i.test(message) || previewError.code === 'PGRST202') {
+          throw new Error('Guardian approval is temporarily unavailable because the consent service is not on this server yet. Try again after the latest database update, or contact support.');
+        }
+        throw previewError;
+      }
       const row = Array.isArray(rows) ? rows[0] : rows;
       if (!row) throw new Error('This consent link is invalid.');
       return row as ConsentPreview;

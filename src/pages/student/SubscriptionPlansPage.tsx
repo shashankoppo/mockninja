@@ -91,7 +91,9 @@ export function SubscriptionPlansPage() {
     onSuccess: (_, plan) => {
       setConfirmPlanId(null);
       toast.success(isPaidCurrent
-        ? `Paid features stay until the current period ends, then ${plan.name} starts.`
+        ? (currentSub?.expires_at
+          ? `Paid features stay until the current period ends, then ${plan.name} starts.`
+          : `You're now on the ${plan.name} plan.`)
         : `You're now on the ${plan.name} plan.`);
       queryClient.invalidateQueries({ queryKey: ['my-subscription'] });
     },

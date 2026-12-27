@@ -28,6 +28,7 @@ interface AuthContextValue {
   session: Session | null;
   user: User | null;
   profile: ProfileData | null;
+  profileError: boolean;
   loading: boolean;
   needsOnboarding: boolean;
   mfaPending: boolean;
@@ -41,6 +42,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [profileError, setProfileError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mfaPending, setMfaPending] = useState(false);
 
@@ -56,12 +58,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq('id', userId)
       .maybeSingle();
 
-    if (error) {
-      console.error('Failed to load profile:', error.message);
+    if (error || !data) {
+      console.error('Failed to load profile:', error?.message || 'Profile row missing');
       setProfile(null);
+      setProfileError(true);
       return;
     }
-    setProfile(data as ProfileData | null);
+    setProfileError(false);
+    setProfile(data as ProfileData);
   };
 
   const refreshProfile = async () => {
@@ -110,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         })();
       } else {
         setProfile(null);
+        setProfileError(false);
         setMfaPending(false);
         setLoading(false);
       }
@@ -125,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     await supabase.auth.signOut();
     setProfile(null);
+    setProfileError(false);
     setMfaPending(false);
     setSession(null);
   };
@@ -132,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const needsOnboarding = !!session?.user && !!profile && profile.role !== 'ADMIN' && profile.birth_year === null;
 
   return (
-    <AuthContext.Provider value={{ session, user: session?.user ?? null, profile, loading, needsOnboarding, mfaPending, signOut, refreshProfile, refreshMfaStatus }}>
+    <AuthContext.Provider value={{ session, user: session?.user ?? null, profile, profileError, loading, needsOnboarding, mfaPending, signOut, refreshProfile, refreshMfaStatus }}>
       {children}
     </AuthContext.Provider>
   );

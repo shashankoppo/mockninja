@@ -67,6 +67,9 @@ export function OnboardingPage() {
         return;
       }
     }
+    if (referralCode.trim()) {
+      await supabase.rpc('bind_referral_code', { p_code: referralCode.trim() });
+    }
     await refreshProfile();
     setFinished(true);
   };
@@ -115,6 +118,13 @@ export function OnboardingPage() {
     if (entrySource) updates.entry_source = entrySource;
     if (referralCode.trim()) updates.referral_code_used = referralCode.trim();
 
+    const year = parseInt(birthYear, 10);
+    if (isNaN(year) || year < 1980 || year > currentYear) {
+      setError(t('onboarding.invalidYear'));
+      setLoading(false);
+      return;
+    }
+
     const { error: updateError } = await supabase
       .from('profiles')
       .update(updates)
@@ -124,6 +134,10 @@ export function OnboardingPage() {
       setError(updateError.message);
       setLoading(false);
       return;
+    }
+
+    if (referralCode.trim()) {
+      await supabase.rpc('bind_referral_code', { p_code: referralCode.trim() });
     }
 
     if (isMinor) {

@@ -69,6 +69,7 @@ export function CheckoutPage() {
   const [referralCode, setReferralCode] = useState('');
   const [appliedReferral, setAppliedReferral] = useState<{ code: string; discount: number } | null>(null);
   const [referralLoading, setReferralLoading] = useState(false);
+  const [referralAvailable, setReferralAvailable] = useState(true);
   const [paying, setPaying] = useState(false);
   const [gatewayDown, setGatewayDown] = useState(false);
   const scriptLoadedRef = useRef(false);
@@ -142,6 +143,34 @@ export function CheckoutPage() {
   const paymentsOffline = gatewayConfigured === false || gatewayDown;
 
   const originalAmount = plan?.price_inr || 0;
+
+  useEffect(() => {
+    if (!user) return;
+    void supabase.rpc('preview_referral_discount', { p_code: 'PROBE', p_amount: 100 }).then(({ error }) => {
+      if (error && /function|schema cache|Could not find|PGRST202/i.test(error.message || '')) {
+        setReferralAvailable(false);
+      }
+    });
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || !originalAmount || appliedReferral || !referralAvailable) return;
+    void supabase.from('profiles').select('referral_code_used').eq('id', user.id).maybeSingle().then(async ({ data }) => {
+      const stored = data?.referral_code_used?.trim();
+      if (!stored) return;
+      const { data: preview, error } = await supabase.rpc('preview_referral_discount', {
+        p_code: stored,
+        p_amount: originalAmount,
+      });
+      if (error) return;
+      const row = Array.isArray(preview) ? preview[0] : preview;
+      if (row?.valid) {
+        setReferralCode(stored.toUpperCase());
+        setAppliedReferral({ code: stored.toUpperCase(), discount: row.discount_inr });
+      }
+    });
+  }, [user, originalAmount, appliedReferral, referralAvailable]);
+
   const promoDiscount = appliedPromo?.discount || 0;
   const referralDiscount = appliedReferral?.discount || 0;
   const totalDiscount = promoDiscount + referralDiscount;
@@ -188,9 +217,10 @@ export function CheckoutPage() {
     }
     setReferralLoading(true);
     try {
+      const remaining = Math.max(0, originalAmount - (appliedPromo?.discount || 0));
       const { data, error } = await supabase.rpc('preview_referral_discount', {
         p_code: referralCode.trim(),
-        p_amount: originalAmount,
+        p_amount: remaining,
       });
       if (error) throw error;
       const row = data?.[0];
@@ -234,21 +264,24 @@ export function CheckoutPage() {
       toast.error(`You are on ${currentPlan?.name}. A lower plan can start after the current paid period ends.`);
       return;
     }
-    if (gatewayError) {
+    const zeroCheckout = totalAmount === 0;
+    if (!zeroCheckout && gatewayError) {
       toast.error('Could not check the payment gateway. Please try again.');
       return;
     }
-    if (paymentsOffline) {
+    if (!zeroCheckout && paymentsOffline) {
       toast.error('Payment gateway key is not configured.');
       return;
     }
     setPaying(true);
     try {
-      const scriptOk = await loadRazorpayScript();
-      if (!scriptOk || !window.Razorpay) {
-        toast.error('Could not load payment gateway. Please check your connection and try again.');
-        setPaying(false);
-        return;
+      if (!zeroCheckout) {
+        const scriptOk = await loadRazorpayScript();
+        if (!scriptOk || !window.Razorpay) {
+          toast.error('Could not load payment gateway. Please check your connection and try again.');
+          setPaying(false);
+          return;
+        }
       }
 
       const apiUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/razorpay-order`;
@@ -284,6 +317,12 @@ export function CheckoutPage() {
       const order = await orderResponse.json();
       if (order.activated) {
         window.location.href = `/payment/success?txn=${order.txnId}`;
+        return;
+      }
+
+      if (!window.Razorpay) {
+        toast.error('Could not load payment gateway. Please check your connection and try again.');
+        setPaying(false);
         return;
       }
 
@@ -340,7 +379,7 @@ export function CheckoutPage() {
               },
               body: JSON.stringify({ action: 'cancel', txn_id: order.txnId }),
             });
-            toast.info('Checkout closed. This unpaid order was cancelled. No charges were made.');
+            toast.info('Checkout closed. If a payment was captured, the plan will activate automatically. Check billing before trying again.');
           },
         },
       });
@@ -544,6 +583,7 @@ export function CheckoutPage() {
                 </div>
 
                 {/* Referral code */}
+                {referralAvailable && (
                 <div>
                   <label className="text-xs font-medium text-navy-300">Referral Code (20% off)</label>
                   {appliedReferral ? (
@@ -575,6 +615,7 @@ export function CheckoutPage() {
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* Price breakdown */}
                 <div className="space-y-2 border-t border-white/10 pt-3 text-sm">
@@ -606,7 +647,7 @@ export function CheckoutPage() {
 
                 <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={paymentsOffline && totalAmount > 0 || gatewayError && totalAmount > 0 || downgradeBlocked}>
                   <Lock className="h-4 w-4" />
-                  {gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payment gateway key is not configured' : downgradeBlocked ? 'Available after current plan ends' : paying ? 'Processing...' : renewingSame ? `Renew for ₹${totalAmount}` : `Pay ₹${totalAmount}`}
+                  {totalAmount === 0 ? (paying ? 'Activating...' : 'Activate with promo') : gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payment gateway key is not configured' : downgradeBlocked ? 'Available after current plan ends' : paying ? 'Processing...' : renewingSame ? `Renew for ₹${totalAmount}` : `Pay ₹${totalAmount}`}
                 </Button>
 
                 <p className="text-center text-xs text-navy-500">

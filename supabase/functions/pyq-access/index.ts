@@ -71,7 +71,11 @@ Deno.serve(async (req: Request) => {
       const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
       isStaff = profile?.role === "ADMIN";
       if (!isStaff) {
-        const { data: paid } = await admin.rpc("has_active_paid_plan", { p_user: user.id });
+        const { data: gateMessage, error: gateError } = await admin.rpc("student_product_gate", { p_user: user.id });
+        if (gateError) return json({ error: "Could not confirm account access. Try again." }, 403);
+        if (typeof gateMessage === "string" && gateMessage) return json({ error: gateMessage }, 403);
+        const { data: paid, error: paidError } = await admin.rpc("has_active_paid_plan", { p_user: user.id });
+        if (paidError) return json({ error: "Could not confirm plan access. Try again." }, 403);
         hasPaidPlan = paid === true;
       }
     }

@@ -270,10 +270,6 @@ Deno.serve(async (req: Request) => {
             razorpay_payment_id: razorpayPaymentId,
           });
 
-        if (txn.promo_code_id) {
-          await supabase.rpc("sync_promo_used_count");
-        }
-
         const eventType = samePlan ? "PLAN_RENEWED" : upgrading ? "PLAN_UPGRADED" : "PAYMENT_SUCCESS";
         const title = samePlan ? "Plan renewed" : upgrading ? "Plan upgraded" : "Payment successful";
         const until = expiresAt ? ` Valid until ${new Date(expiresAt).toLocaleDateString("en-IN")}.` : "";

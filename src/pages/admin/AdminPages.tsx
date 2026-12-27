@@ -159,10 +159,11 @@ export function AdminAttemptsPage() {
   const { t } = useTranslation();
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const { data: attempts, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-attempts'],
+    queryKey: ['admin-attempts', page],
     queryFn: async () => {
-      const { data, error } = await supabase.from('attempts').select('id, user_id, mock_test_id, status, started_at, submitted_at, score, is_untimed, duration_min, mock_test:mock_test_id(title, total_marks)').order('started_at', { ascending: false }).limit(200);
+      const { data, error } = await supabase.from('attempts').select('id, user_id, mock_test_id, status, started_at, submitted_at, score, is_untimed, duration_min, mock_test:mock_test_id(title, total_marks)').order('started_at', { ascending: false }).range(page * 50, page * 50 + 49);
       if (error) throw error;
       const rows = data || [];
       const userIds = [...new Set(rows.map((row) => row.user_id as string))];
@@ -242,6 +243,11 @@ export function AdminAttemptsPage() {
             </CardContent>
           </Card>
         )}
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
+          <span className="text-xs text-navy-400">Page {page + 1}</span>
+          <Button variant="outline" size="sm" disabled={(attempts || []).length < 50} onClick={() => setPage((p) => p + 1)}>Next</Button>
+        </div>
       </div>
     </AdminLayout>
   );
@@ -1136,6 +1142,7 @@ export function AdminSupportPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'IN_PROGRESS' | 'RESOLVED'>('ALL');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [supportPage, setSupportPage] = useState(0);
 
   const { data: notifications, isLoading: notificationsLoading, isError: notificationsError, error: notificationsLoadError, refetch: refetchNotifications } = useQuery({
     queryKey: ['admin-notifications'],
@@ -1151,14 +1158,14 @@ export function AdminSupportPage() {
   });
 
   const { data: inquiries, isLoading: inquiriesLoading, isError: inquiriesError, error: inquiriesLoadError, refetch: refetchInquiries } = useQuery({
-    queryKey: ['admin-support-inquiries', statusFilter],
+    queryKey: ['admin-support-inquiries', statusFilter, supportPage],
     queryFn: async () => {
       let query = supabase
         .from('support_inquiries')
         .select('id, name, email, subject, message, status, internal_notes, public_reply, replied_at, handled_by, created_at, updated_at, resolved_at, user_id, follow_up, follow_up_at, priority')
         .order('priority', { ascending: false })
         .order('created_at', { ascending: false })
-        .limit(300);
+        .range(supportPage * 50, supportPage * 50 + 49);
       if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
       const { data, error } = await query;
       if (error) throw error;
@@ -1216,14 +1223,14 @@ export function AdminSupportPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">{t('admin.supportTitle' as string) || 'Support'}</h1>
-          <p className="text-sm text-navy-500">Review contact-form submissions and manage their status. Notification log is shown below.</p>
+          <p className="text-sm text-navy-500">Review contact-form messages and logged-in student tickets, including follow-ups. Notification log is shown below.</p>
         </div>
 
         {/* Support Inquiries */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Contact Inquiries</CardTitle>
-            <CardDescription>Submitted through the public Contact page. Update status or add internal notes.</CardDescription>
+            <CardTitle className="text-base">Support tickets</CardTitle>
+            <CardDescription>Contact-form messages and logged-in student tickets. Update status, reply, or add internal notes.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-wrap gap-2">
@@ -1291,6 +1298,11 @@ export function AdminSupportPage() {
                 </table>
               </div>
             )}
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" disabled={supportPage === 0} onClick={() => setSupportPage((p) => Math.max(0, p - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {supportPage + 1}</span>
+              <Button variant="outline" size="sm" disabled={(inquiries || []).length < 50} onClick={() => setSupportPage((p) => p + 1)}>Next</Button>
+            </div>
 
             {selected && (
               <div className="mt-4 rounded-lg border border-navy-200 bg-navy-50 p-4">

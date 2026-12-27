@@ -61,7 +61,7 @@ export function StudyPlanPage() {
       if (error) throw error;
       return new Set<string>((data || []).map((r: { day_name: string }) => r.day_name));
     },
-    enabled: !!user,
+    enabled: !!user && hasElite === true,
   });
 
   const completedDays = completions.data ?? new Set<string>();
@@ -95,7 +95,7 @@ export function StudyPlanPage() {
       if (error) throw error;
       return data || [];
     },
-    enabled: !!user,
+    enabled: !!user && hasElite === true,
   });
 
   const { data: chapters } = useQuery({

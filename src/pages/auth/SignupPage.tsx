@@ -253,16 +253,11 @@ export function SignupPage() {
                   </Button>
                 </form>
 
-                <div className="my-5 flex items-center gap-3 text-xs text-navy-400">
-                  <span className="h-px flex-1 bg-current opacity-20" />
-                  or
-                  <span className="h-px flex-1 bg-current opacity-20" />
-                </div>
                 <GoogleSignInButton onError={setError} returnTo={returnTo || undefined} />
 
                 <p className="mt-6 text-center text-sm text-navy-400">
                   {t('auth.haveAccount')}{' '}
-                  <Link to="/login" className="font-medium text-govt-300 hover:text-govt-200">
+                  <Link to={returnTo ? `/login?next=${encodeURIComponent(returnTo)}` : '/login'} className="font-medium text-govt-300 hover:text-govt-200">
                     {t('common.login')}
                   </Link>
                 </p>

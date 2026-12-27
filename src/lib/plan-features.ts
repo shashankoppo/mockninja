@@ -1,8 +1,11 @@
 const FEATURE_REWRITES: Record<string, string> = {
   'doubt support': 'AI DPP practice',
   'ai-powered doubt solver': 'Higher AI DPP monthly quota',
-  'unlimited question-bank dpps': 'Question-bank DPPs by plan allowance',
   'early access to new features': '',
+  'unlimited mock tests': 'Premium mock tests',
+  '1 mock tests': 'Published free mock tests',
+  '1 mock test': 'Published free mock tests',
+  '3 mock tests': 'Published free mock tests',
 };
 
 export function displayPlanFeatures(features: string[] | null | undefined): string[] {

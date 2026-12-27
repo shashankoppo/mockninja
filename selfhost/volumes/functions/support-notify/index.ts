@@ -120,15 +120,6 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      if (inquiry.user_id) {
-        await serviceClient.from('notification_log').insert({
-          user_id: inquiry.user_id,
-          type: 'SUPPORT_REPLY',
-          title: 'Support replied to your ticket',
-          body: replyText,
-        });
-      }
-
       let emailed = false;
       if (resendApiKey && inquiry.email) {
         emailed = await sendResend(
@@ -164,16 +155,45 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const authHeader = req.headers.get('Authorization');
+    let callerId: string | null = null;
+    if (authHeader) {
+      const userClient = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data: { user } } = await userClient.auth.getUser();
+      callerId = user?.id ?? null;
+    }
+    if (inquiry.user_id) {
+      if (!callerId || callerId !== inquiry.user_id) {
+        return new Response(JSON.stringify({ error: 'Only the ticket owner can notify staff about this inquiry' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+    } else if (!body.email) {
+      return new Response(JSON.stringify({ error: 'Inquiry does not match this request' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const boundName = escapeHtml(clamp(inquiry.name, MAX_LENGTHS.name));
     const boundEmail = escapeHtml(clamp(inquiry.email, MAX_LENGTHS.email));
     const boundSubject = escapeHtml(clamp(inquiry.subject, MAX_LENGTHS.subject) || 'General');
     const boundMessage = escapeHtml(clamp(inquiry.message, MAX_LENGTHS.message));
     const emailSubject = `New Support Inquiry: ${clamp(inquiry.subject, MAX_LENGTHS.subject) || 'General'}`.replace(/[<>]/g, '');
 
-    await serviceClient.from('notification_log').insert({
-      type: 'SUPPORT_INQUIRY',
-      message: `New inquiry from ${clamp(inquiry.name, 100)} (${clamp(inquiry.email, 200)}): ${clamp(inquiry.subject, 200)}`,
-    });
+    const { data: staff } = await serviceClient.from('profiles').select('id').eq('role', 'ADMIN').order('created_at').limit(1).maybeSingle();
+    if (staff?.id) {
+      await serviceClient.from('notification_log').insert({
+        user_id: staff.id,
+        type: 'SUPPORT_INQUIRY',
+        title: 'New support inquiry',
+        message: `New inquiry from ${clamp(inquiry.name, 100)} (${clamp(inquiry.email, 200)}): ${clamp(inquiry.subject, 200)}`,
+        body: clamp(inquiry.message, 500),
+      });
+    }
 
     if (resendApiKey) {
       await sendResend(

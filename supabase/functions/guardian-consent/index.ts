@@ -69,11 +69,17 @@ Deno.serve(async (req: Request) => {
       const tokenHash = await sha256Hex(body.token);
       const { data: tokenRow } = await serviceClientEarly
         .from('guardian_consent_tokens')
-        .select('user_id, used_at, declined_at')
+        .select('user_id, used_at, declined_at, expires_at')
         .eq('token_hash', tokenHash)
         .maybeSingle();
       if (!tokenRow || (!tokenRow.used_at && !tokenRow.declined_at)) {
         return new Response(JSON.stringify({ error: 'Consent decision not found' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (tokenRow.expires_at && new Date(tokenRow.expires_at).getTime() < Date.now() && !tokenRow.used_at && !tokenRow.declined_at) {
+        return new Response(JSON.stringify({ error: 'This consent link has expired' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -120,6 +126,20 @@ Deno.serve(async (req: Request) => {
       .eq('id', targetUserId)
       .maybeSingle();
     const guardianEmail = (body.guardian_email || profile?.guardian_email || '').trim().toLowerCase();
+    const birthYear = profile?.birth_year ?? null;
+    const currentYear = new Date().getFullYear();
+    if (birthYear == null || birthYear > currentYear || birthYear < currentYear - 90) {
+      return new Response(JSON.stringify({ error: 'A valid birth year is required before requesting guardian approval' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (currentYear - birthYear >= 18 && caller?.role !== 'ADMIN') {
+      return new Response(JSON.stringify({ error: 'Guardian approval is only required for students under 18' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     if (!guardianEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) {
       return new Response(JSON.stringify({ error: 'Valid guardian email required' }), {

@@ -243,11 +243,10 @@ Deno.serve(async (req: Request) => {
       }
       if (pendingTxn.status === "PENDING") {
         await adminClient.from("transactions").update({
-          status: "FAILED",
-          failure_reason: "Checkout dismissed before payment",
+          failure_reason: "Checkout closed; payment may still complete",
         }).eq("id", pendingTxn.id).eq("status", "PENDING");
       }
-      return new Response(JSON.stringify({ cancelled: true }), {
+      return new Response(JSON.stringify({ cancelled: false, pending: pendingTxn.status === "PENDING" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -333,7 +332,12 @@ Deno.serve(async (req: Request) => {
           });
         }
         if (Number(captured.amount) !== txn.amount_inr * 100) {
-          return new Response(JSON.stringify({ error: "Paid amount does not match this order." }), {
+          await adminClient.from("transactions").update({
+            status: "AMOUNT_MISMATCH",
+            failure_reason: "Paid amount does not match this order",
+            razorpay_payment_id: captured.id,
+          }).eq("id", txn.id);
+          return new Response(JSON.stringify({ error: "Paid amount does not match this order.", status: "AMOUNT_MISMATCH" }), {
             status: 400,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
@@ -361,7 +365,8 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      if (txn.razorpay_payment_id) {
+      const promoOrZero = txn.amount_inr === 0 || String(txn.razorpay_payment_id || "").startsWith("promo-");
+      if (txn.razorpay_payment_id && !promoOrZero) {
         if (!razorpay.keyId || !razorpay.keySecret) {
           return new Response(JSON.stringify({ error: "Payment gateway key is not configured.", configured: false }), {
             status: 503,
@@ -396,20 +401,35 @@ Deno.serve(async (req: Request) => {
         refunded_by: user.id,
       }).eq("id", txn.id);
 
-      if (txn.razorpay_payment_id) {
-        await adminClient
-          .from("user_subscriptions")
-          .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
-          .eq("user_id", txn.user_id)
-          .eq("status", "ACTIVE")
-          .eq("razorpay_payment_id", txn.razorpay_payment_id);
-      } else if (txn.plan_id) {
-        await adminClient
-          .from("user_subscriptions")
-          .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
-          .eq("user_id", txn.user_id)
-          .eq("status", "ACTIVE")
-          .eq("plan_id", txn.plan_id);
+      if (txn.user_id) {
+        if (txn.razorpay_payment_id) {
+          await adminClient
+            .from("user_subscriptions")
+            .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
+            .eq("user_id", txn.user_id)
+            .eq("status", "ACTIVE")
+            .eq("razorpay_payment_id", txn.razorpay_payment_id);
+        } else if (txn.plan_id) {
+          await adminClient
+            .from("user_subscriptions")
+            .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
+            .eq("user_id", txn.user_id)
+            .eq("status", "ACTIVE")
+            .eq("plan_id", txn.plan_id);
+        }
+        const { data: freePlan } = await adminClient
+          .from("subscription_plans")
+          .select("id")
+          .eq("slug", "free")
+          .maybeSingle();
+        if (freePlan?.id) {
+          await adminClient.from("user_subscriptions").insert({
+            user_id: txn.user_id,
+            plan_id: freePlan.id,
+            status: "ACTIVE",
+            started_at: new Date().toISOString(),
+          });
+        }
       }
 
       await notifyBilling(
@@ -495,13 +515,19 @@ Deno.serve(async (req: Request) => {
       }
       const payment = await paymentRes.json() as { order_id?: string; amount?: number; status?: string };
       const paidAmountPaise = Number(payment.amount);
-      if (
-        payment.order_id !== orderId
-        || !Number.isFinite(paidAmountPaise)
-        || paidAmountPaise !== txn.amount_inr * 100
-        || payment.status !== "captured"
-      ) {
-        return new Response(JSON.stringify({ error: payment.status === "authorized" ? "Payment is authorized but not captured yet." : "Paid amount does not match this order." }), {
+      if (payment.order_id !== orderId || payment.status !== "captured") {
+        return new Response(JSON.stringify({ error: payment.status === "authorized" ? "Payment is authorized but not captured yet." : "The payment could not be confirmed with Razorpay." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!Number.isFinite(paidAmountPaise) || paidAmountPaise !== txn.amount_inr * 100) {
+        await adminClient.from("transactions").update({
+          status: "AMOUNT_MISMATCH",
+          failure_reason: "Paid amount does not match this order",
+          razorpay_payment_id: paymentId,
+        }).eq("id", txn.id);
+        return new Response(JSON.stringify({ error: "Paid amount does not match this order.", status: "AMOUNT_MISMATCH" }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -562,7 +588,13 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const { data: gateMessage } = await adminClient.rpc("student_product_gate", { p_user: user.id });
+    const { data: gateMessage, error: gateError } = await adminClient.rpc("student_product_gate", { p_user: user.id });
+    if (gateError) {
+      return new Response(JSON.stringify({ error: "Could not confirm account access. Try again." }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     if (typeof gateMessage === "string" && gateMessage) {
       return new Response(JSON.stringify({ error: gateMessage }), {
         status: 403,
@@ -599,9 +631,16 @@ Deno.serve(async (req: Request) => {
     }
 
     if (referralCode && typeof referralCode === "string") {
+      if (discountInr >= originalAmount) {
+        return new Response(JSON.stringify({ error: "A referral discount cannot be combined with a fully discounted promo." }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const remaining = Math.max(0, originalAmount - discountInr);
       const { data: refResult, error: refErr } = await userClient.rpc("apply_referral_discount", {
         p_code: referralCode.trim(),
-        p_amount: originalAmount,
+        p_amount: remaining,
       });
       if (refErr || !refResult?.[0]?.valid) {
         return new Response(JSON.stringify({ error: "This referral code is not valid for this checkout." }), {
@@ -609,12 +648,18 @@ Deno.serve(async (req: Request) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      referralDiscountInr = refResult[0].discount_inr;
+      referralDiscountInr = Math.min(refResult[0].discount_inr, remaining);
       storedReferral = referralCode.trim().toUpperCase();
     }
 
     const totalDiscount = discountInr + referralDiscountInr;
     const finalAmount = Math.max(0, originalAmount - totalDiscount);
+    if (finalAmount === 0 && discountInr < originalAmount) {
+      return new Response(JSON.stringify({ error: "Referral and promo discounts cannot combine into a free paid plan." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const gstAmount = Math.round(finalAmount * 0.18);
     const totalAmount = finalAmount + gstAmount;
 

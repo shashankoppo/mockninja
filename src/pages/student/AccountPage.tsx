@@ -76,7 +76,7 @@ export function AccountPage() {
       await refreshStudentPlan();
       const { data, error } = await supabase
         .from('user_subscriptions')
-        .select('id, status, expires_at, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota, price_inr)')
+        .select('id, status, expires_at, cancel_at_period_end, plan:plan_id(name, slug, mock_quota, ai_dpp_monthly_quota, price_inr)')
         .eq('user_id', user.id)
         .eq('status', 'ACTIVE')
         .order('created_at', { ascending: false })
@@ -358,6 +358,9 @@ export function AccountPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-navy-300">Question-bank DPPs follow the monthly allowance on your plan. Daily practice stays available.</p>
+              {(currentSub as { cancel_at_period_end?: boolean } | null)?.cancel_at_period_end && (
+                <p className="text-sm text-amber-200">Paid access stays until the current period ends, then this account returns to Free.</p>
+              )}
               {typeof aiQuota?.remaining === 'number' && (
                 <p className="text-sm text-navy-300">
                   AI DPPs left this month: <span className="font-semibold text-white">{aiQuota.remaining}</span>

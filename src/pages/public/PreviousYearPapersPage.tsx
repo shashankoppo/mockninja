@@ -61,10 +61,8 @@ export function PreviousYearPapersPage() {
   }, [queryClient]);
 
   const archiveYears = useMemo(() => {
-    const start = stats?.archive_start_year ?? new Date().getFullYear() - 41;
-    const end = stats?.archive_end_year ?? new Date().getFullYear();
-    return Array.from({ length: end - start + 1 }, (_, i) => end - i);
-  }, [stats]);
+    return [...new Set((yearStats ?? []).map((row) => row.year))].sort((a, b) => b - a);
+  }, [yearStats]);
 
   const publishedYears = new Set((yearStats ?? []).map((row) => row.year));
 
@@ -78,9 +76,11 @@ export function PreviousYearPapersPage() {
           <div className="mt-5 flex flex-wrap gap-3 text-sm text-navy-300">
             <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{stats?.published_papers ?? 0} published papers</span>
             <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">{stats?.covered_years ?? 0} years covered</span>
-            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
-              Archive {stats?.archive_start_year ?? '—'}–{stats?.archive_end_year ?? '—'}
-            </span>
+            {(stats?.published_papers ?? 0) > 0 && (stats?.covered_years ?? 0) > 0 && (
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
+                Published years {stats?.archive_start_year ?? '—'}–{stats?.archive_end_year ?? '—'}
+              </span>
+            )}
             <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">View on site · Download on paid plans</span>
           </div>
         </div>
@@ -168,7 +168,7 @@ export function PreviousYearPapersPage() {
                 ? 'No published papers match these filters yet.'
                 : 'Published previous-year papers will appear here as they are added to the library.'}
             </p>
-            <p className="mt-1 text-sm text-navy-400">The archive is built for 42 years of JEE, AIEEE, and IIT-JEE papers.</p>
+            <p className="mt-1 text-sm text-navy-400">Published papers appear here after they are added to the library. Viewing stays open. Download is available on paid plans.</p>
             {(stats?.published_papers ?? 0) === 0 && (
               <Link to="/mock-tests" className="mt-4 inline-flex text-sm font-semibold text-teal-300 hover:text-white">
                 Browse published mock tests while the library is being filled

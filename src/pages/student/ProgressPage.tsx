@@ -68,7 +68,7 @@ export function ProgressPage() {
       if (error) throw error;
       return (data || []) as MasteryRow[];
     },
-    enabled: !!user,
+    enabled: !!user && hasPaidAccess === true,
   });
 
   const { data: chapters, isError: chaptersError, refetch: refetchChapters } = useQuery({

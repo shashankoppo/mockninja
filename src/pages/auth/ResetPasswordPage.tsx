@@ -17,13 +17,21 @@ export function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
+  const [recoverySession, setRecoverySession] = useState(false);
 
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) setSessionReady(true);
+    const hash = window.location.hash || '';
+    const search = window.location.search || '';
+    const isRecoveryLink = /type=recovery/i.test(hash) || /type=recovery/i.test(search);
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoverySession(true);
+        setSessionReady(true);
+      }
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY' || session) {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (isRecoveryLink && data.session) {
+        setRecoverySession(true);
         setSessionReady(true);
       }
     });
@@ -39,6 +47,10 @@ export function ResetPasswordPage() {
     }
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
+      return;
+    }
+    if (!recoverySession) {
+      setError('Open the reset link from your email to change this password. A normal signed-in session cannot use this page.');
       return;
     }
     setLoading(true);
@@ -99,7 +111,7 @@ export function ResetPasswordPage() {
                     {!sessionReady && (
                       <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-400/20 bg-amber-500/5 p-3 text-sm text-amber-200">
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                        <span>Click the reset link in your email to activate this page, then set your new password.</span>
+                        <span>Click the reset link in your email to activate this page, then set your new password. A normal signed-in session cannot change the password here.</span>
                       </div>
                     )}
 

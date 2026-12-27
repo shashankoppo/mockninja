@@ -41,15 +41,16 @@ export function AdminReconciliationPage() {
   const [search, setSearch] = useState('');
   const [selectedTxn, setSelectedTxn] = useState<ReconciliationTxn | null>(null);
   const [actioningId, setActioningId] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
 
   const { data: transactions, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-reconciliation', filter],
+    queryKey: ['admin-reconciliation', filter, page],
     queryFn: async () => {
       let q = supabase
         .from('transactions')
         .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, created_at, plan:plan_id(name), user:user_id(email, full_name)')
         .order('created_at', { ascending: false })
-        .limit(200);
+        .range(page * 50, page * 50 + 49);
       if (filter === 'STALE_PENDING') {
         q = q.eq('status', 'PENDING').lt('created_at', new Date(Date.now() - 10 * 60 * 1000).toISOString());
       } else if (filter === 'FAILED') q = q.eq('status', 'FAILED');
@@ -206,7 +207,7 @@ export function AdminReconciliationPage() {
                   return (
                     <button
                       key={f.key}
-                      onClick={() => setFilter(f.key)}
+                      onClick={() => { setFilter(f.key); setPage(0); }}
                       className={cn(
                         'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
                         filter === f.key ? 'bg-govt-500 text-white' : 'bg-white/5 text-navy-300 hover:bg-white/10',
@@ -223,7 +224,7 @@ export function AdminReconciliationPage() {
                   type="text"
                   placeholder="Search invoice or email..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setPage(0); }}
                   className="w-full rounded-lg border border-white/15 bg-white/[.04] py-2 pl-10 pr-3 text-sm text-white placeholder:text-navy-500 focus:border-govt-400 focus:outline-none"
                 />
               </div>
@@ -288,7 +289,7 @@ export function AdminReconciliationPage() {
                               <Button variant="ghost" size="sm" onClick={() => setSelectedTxn(txn)}>
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              {txn.status === 'PENDING' && (
+                              {(txn.status === 'PENDING' || txn.status === 'AMOUNT_MISMATCH') && (
                                 <>
                                   <Button
                                     variant="ghost"
@@ -330,6 +331,11 @@ export function AdminReconciliationPage() {
                 </table>
               </div>
             )}
+            <div className="flex items-center justify-end gap-2 px-4 py-3">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {page + 1}</span>
+              <Button variant="outline" size="sm" disabled={(transactions || []).length < 50} onClick={() => setPage((p) => p + 1)}>Next</Button>
+            </div>
           </CardContent>
         </Card>
 
@@ -357,7 +363,7 @@ export function AdminReconciliationPage() {
                 {selectedTxn.failure_reason && <Row label="Failure" value={selectedTxn.failure_reason} />}
                 <Row label="Date" value={new Date(selectedTxn.created_at).toLocaleString()} />
                 <div className="flex justify-end gap-2 pt-4">
-                  {selectedTxn.status === 'PENDING' && (
+                  {(selectedTxn.status === 'PENDING' || selectedTxn.status === 'AMOUNT_MISMATCH') && (
                     <>
                       <Button variant="ghost" size="sm" onClick={() => { forceStatus(selectedTxn, 'FAILED'); setSelectedTxn(null); }}>
                         <Ban className="h-4 w-4" /> Mark Failed

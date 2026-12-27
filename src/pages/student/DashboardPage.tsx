@@ -24,6 +24,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
+import { hidePersonalCatalog } from '@/lib/public-catalog';
 
 interface SubjectMastery {
   subject_id: number;
@@ -277,10 +278,11 @@ export function DashboardPage() {
         .eq('status', 'PUBLISHED')
         .eq('visibility', 'PUBLIC')
         .eq('kind', 'STANDARD')
+        .is('owner_user_id', null)
         .order('created_at', { ascending: false })
         .limit(4);
       if (error) throw error;
-      return data || [];
+      return hidePersonalCatalog(data || []);
     },
   });
 

@@ -119,7 +119,7 @@ function HeroVisual() {
           <span className="rounded-full bg-navy-100 px-3 py-1 text-xs font-medium text-navy-600">Maths</span>
         </div>
         <div className="rounded-lg border border-navy-200 bg-navy-50 p-3">
-          <p className="text-xs text-navy-500">Question 1 of 75</p>
+          <p className="text-xs text-navy-500">Question 1 · Sample exam screen</p>
           <p className="mt-2 text-sm text-navy-900">{t('landing.ntaSampleQ')}</p>
           <div className="mt-3 space-y-1.5">
             {['A', 'B', 'C', 'D'].map((opt, i) => (
