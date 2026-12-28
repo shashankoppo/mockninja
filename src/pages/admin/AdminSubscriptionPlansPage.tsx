@@ -87,7 +87,10 @@ export function AdminSubscriptionPlansPage() {
         .select('id, name, slug, description, price_inr, billing_period, features_json, is_active, sort_order, pricing_model, mock_quota, ai_dpp_monthly_quota')
         .order('sort_order', { ascending: true });
       if (fallback.error) throw fallback.error;
-      return (fallback.data || []).map((row) => ({ ...row, bank_dpp_monthly_quota: null })) as PlanRow[];
+      return (fallback.data || []).map((row) => ({
+        ...row,
+        bank_dpp_monthly_quota: row.slug === 'elite' ? null : row.slug === 'pro' ? 30 : row.price_inr <= 0 ? 5 : 20,
+      })) as PlanRow[];
     },
   });
 

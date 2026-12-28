@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
-import { displayPlanFeatures } from '@/lib/plan-features';
+import { bankDppAllowanceLabel, displayPlanFeatures, fallbackBankQuota } from '@/lib/plan-features';
 import { isFreePlan } from '@/lib/plans';
 import { useAuth } from '@/lib/auth';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
@@ -24,6 +24,8 @@ interface Plan {
   price_inr: number;
   billing_period: string;
   features_json: string[];
+  ai_dpp_monthly_quota?: number | null;
+  bank_dpp_monthly_quota?: number | null;
 }
 
 const planIcons: Record<string, typeof Crown> = { free: Sparkles, pro: Zap, elite: Crown };
@@ -70,6 +72,7 @@ export function CheckoutPage() {
   const [appliedReferral, setAppliedReferral] = useState<{ code: string; discount: number } | null>(null);
   const [referralLoading, setReferralLoading] = useState(false);
   const [referralAvailable, setReferralAvailable] = useState(true);
+  const [referralDismissed, setReferralDismissed] = useState(false);
   const [paying, setPaying] = useState(false);
   const [gatewayDown, setGatewayDown] = useState(false);
   const scriptLoadedRef = useRef(false);
@@ -77,14 +80,21 @@ export function CheckoutPage() {
   const { data: plan, isLoading, isError: planError, error: planLoadError, refetch: refetchPlan } = useQuery({
     queryKey: ['checkout-plan', planSlug],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const preferred = await supabase
         .from('subscription_plans')
-        .select('id, name, slug, description, price_inr, billing_period, features_json')
+        .select('id, name, slug, description, price_inr, billing_period, features_json, ai_dpp_monthly_quota, bank_dpp_monthly_quota')
         .eq('slug', planSlug)
         .eq('is_active', true)
         .maybeSingle();
-      if (error) throw error;
-      return data as Plan | null;
+      if (!preferred.error) return preferred.data as Plan | null;
+      const fallback = await supabase
+        .from('subscription_plans')
+        .select('id, name, slug, description, price_inr, billing_period, features_json, ai_dpp_monthly_quota')
+        .eq('slug', planSlug)
+        .eq('is_active', true)
+        .maybeSingle();
+      if (fallback.error) throw fallback.error;
+      return fallback.data as Plan | null;
     },
   });
 
@@ -119,7 +129,7 @@ export function CheckoutPage() {
     void refreshStudentPlan();
   }, [user]);
 
-  const { data: gatewayConfigured, isError: gatewayError } = useQuery({
+  const { data: gatewayStatus, isError: gatewayError } = useQuery({
     queryKey: ['payment-gateway-status'],
     queryFn: async () => {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -136,11 +146,16 @@ export function CheckoutPage() {
         const payload = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(payload.error || 'Could not check whether the payment gateway is configured.');
       }
-      const payload = await response.json().catch(() => ({})) as { configured?: boolean };
-      return typeof payload.configured === 'boolean' ? payload.configured : null;
+      const payload = await response.json().catch(() => ({})) as { configured?: boolean; webhook_configured?: boolean };
+      return {
+        configured: typeof payload.configured === 'boolean' ? payload.configured : null,
+        webhookConfigured: typeof payload.webhook_configured === 'boolean' ? payload.webhook_configured : null,
+      };
     },
   });
+  const gatewayConfigured = gatewayStatus?.configured ?? null;
   const paymentsOffline = gatewayConfigured === false || gatewayDown;
+  const webhookMissing = gatewayStatus?.webhookConfigured === false;
 
   const originalAmount = plan?.price_inr || 0;
 
@@ -154,13 +169,17 @@ export function CheckoutPage() {
   }, [user]);
 
   useEffect(() => {
-    if (!user || !originalAmount || appliedReferral || !referralAvailable) return;
+    if (!user || !originalAmount || !referralAvailable || referralDismissed) return;
+    const remaining = Math.max(0, originalAmount - (appliedPromo?.discount || 0));
     void supabase.from('profiles').select('referral_code_used').eq('id', user.id).maybeSingle().then(async ({ data }) => {
-      const stored = data?.referral_code_used?.trim();
-      if (!stored) return;
+      const stored = (appliedReferral?.code || data?.referral_code_used || '').trim();
+      if (!stored || remaining <= 0) {
+        if (remaining <= 0) setAppliedReferral(null);
+        return;
+      }
       const { data: preview, error } = await supabase.rpc('preview_referral_discount', {
         p_code: stored,
-        p_amount: originalAmount,
+        p_amount: remaining,
       });
       if (error) return;
       const row = Array.isArray(preview) ? preview[0] : preview;
@@ -169,7 +188,7 @@ export function CheckoutPage() {
         setAppliedReferral({ code: stored.toUpperCase(), discount: row.discount_inr });
       }
     });
-  }, [user, originalAmount, appliedReferral, referralAvailable]);
+  }, [user, originalAmount, appliedPromo?.discount, referralAvailable, appliedReferral?.code, referralDismissed]);
 
   const promoDiscount = appliedPromo?.discount || 0;
   const referralDiscount = appliedReferral?.discount || 0;
@@ -225,6 +244,7 @@ export function CheckoutPage() {
       if (error) throw error;
       const row = data?.[0];
       if (row?.valid) {
+        setReferralDismissed(false);
         setAppliedReferral({ code: referralCode.trim().toUpperCase(), discount: row.discount_inr });
         toast.success(`Referral applied — 20% off (₹${row.discount_inr} saved)!`);
       } else {
@@ -238,6 +258,7 @@ export function CheckoutPage() {
   };
 
   const removeReferral = () => {
+    setReferralDismissed(true);
     setAppliedReferral(null);
     setReferralCode('');
   };
@@ -247,7 +268,13 @@ export function CheckoutPage() {
     return new Promise((resolve) => {
       const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
       if (existing) {
-        existing.addEventListener('load', () => { scriptLoadedRef.current = true; resolve(true); });
+        if (window.Razorpay) {
+          scriptLoadedRef.current = true;
+          resolve(true);
+          return;
+        }
+        existing.addEventListener('load', () => { scriptLoadedRef.current = true; resolve(Boolean(window.Razorpay)); });
+        existing.addEventListener('error', () => resolve(false));
         return;
       }
       const script = document.createElement('script');
@@ -436,7 +463,14 @@ export function CheckoutPage() {
   }
 
   const Icon = planIcons[plan.slug] || Sparkles;
-  const periodLabel = plan.billing_period === 'YEARLY' ? '/year' : '/month';
+  const periodLabel = plan.billing_period === 'YEARLY'
+    ? 'year'
+    : plan.billing_period === 'QUARTERLY'
+      ? 'quarter'
+      : plan.billing_period === 'LIFETIME' || plan.billing_period === 'ONE_TIME'
+        ? 'one-time'
+        : 'month';
+  const bankQuota = plan.bank_dpp_monthly_quota ?? fallbackBankQuota(plan.slug, plan.price_inr);
 
   return (
     <StudentLayout>
@@ -487,12 +521,21 @@ export function CheckoutPage() {
             Upgrading from {currentPlan?.name} starts the new plan now and carries unused days from the current period.
           </div>
         )}
+        {webhookMissing && !paymentsOffline && (
+          <div className="flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+            <div>
+              <p className="text-sm font-semibold text-amber-100">Payment confirmation may take a little longer</p>
+              <p className="mt-1 text-sm text-amber-100/80">Checkout can start, but the webhook secret is not saved yet. If you close the payment window, open Billing and refresh before paying again.</p>
+            </div>
+          </div>
+        )}
         {paymentsOffline && (
           <div className="flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
             <div>
-              <p className="text-sm font-semibold text-amber-100">Payment gateway key is not configured</p>
-              <p className="mt-1 text-sm text-amber-100/80">Razorpay key ID and secret are not available on this site yet, so paid plans cannot be purchased. After the key is saved, checkout starts working without another code change.</p>
+              <p className="text-sm font-semibold text-amber-100">Paid checkout is not open yet</p>
+              <p className="mt-1 text-sm text-amber-100/80">Payments will start as soon as Razorpay is connected. Your selected plan and promo stay ready on this page.</p>
             </div>
           </div>
         )}
@@ -647,7 +690,7 @@ export function CheckoutPage() {
 
                 <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={paymentsOffline && totalAmount > 0 || gatewayError && totalAmount > 0 || downgradeBlocked}>
                   <Lock className="h-4 w-4" />
-                  {totalAmount === 0 ? (paying ? 'Activating...' : 'Activate with promo') : gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payment gateway key is not configured' : downgradeBlocked ? 'Available after current plan ends' : paying ? 'Processing...' : renewingSame ? `Renew for ₹${totalAmount}` : `Pay ₹${totalAmount}`}
+                  {totalAmount === 0 ? (paying ? 'Activating...' : 'Activate with promo') : gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payments open after Razorpay is connected' : downgradeBlocked ? 'Available after current plan ends' : paying ? 'Processing...' : renewingSame ? `Renew for ₹${totalAmount}` : `Pay ₹${totalAmount}`}
                 </Button>
 
                 <p className="text-center text-xs text-navy-500">
@@ -663,6 +706,16 @@ export function CheckoutPage() {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
+                  <li className="flex items-start gap-2 text-sm text-navy-200">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-govt-400" />
+                    <span>{bankDppAllowanceLabel(bankQuota)}</span>
+                  </li>
+                  {typeof plan.ai_dpp_monthly_quota === 'number' && (
+                    <li className="flex items-start gap-2 text-sm text-navy-200">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-govt-400" />
+                      <span>{plan.ai_dpp_monthly_quota} AI-generated DPPs each month</span>
+                    </li>
+                  )}
                   {displayPlanFeatures(plan.features_json).map((feat, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm text-navy-200">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-govt-400" />

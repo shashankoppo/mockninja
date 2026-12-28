@@ -199,7 +199,11 @@ export function AdminTransactionsPage() {
 
   const markFailed = async (txn: Transaction) => {
     setActioningId(txn.id);
-    const { error } = await supabase.from('transactions').update({ status: 'FAILED', failure_reason: 'Marked as failed by admin' }).eq('id', txn.id);
+    const { error } = await supabase.rpc('admin_set_transaction_status', {
+      p_transaction_id: txn.id,
+      p_status: 'FAILED',
+      p_reason: 'Marked as failed by admin',
+    });
     setActioningId(null);
     if (error) { toast.error(error.message); return; }
     toast.success('Transaction marked as failed');

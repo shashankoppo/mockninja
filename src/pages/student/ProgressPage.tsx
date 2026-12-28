@@ -174,7 +174,7 @@ export function ProgressPage() {
       <StudentLayout>
         <div className="mx-auto max-w-lg space-y-3 py-16 text-center">
           <h1 className="text-2xl font-bold text-white">Full progress is a paid feature</h1>
-          <p className="text-sm text-navy-300">Upgrade to see mastery, trends, and chapter progress. Free practice results stay available after each test.</p>
+          <p className="text-sm text-navy-300">Upgrade to see trends and full chapter progress. Chapter mastery and free practice results stay available.</p>
           <Link to="/subscription"><Button>View plans</Button></Link>
         </div>
       </StudentLayout>

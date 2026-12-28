@@ -6,6 +6,8 @@ export function sanitizePublicClaim(text: string): string {
   next = next.replace(/3 mock tests/gi, 'published free mock tests');
   next = next.replace(/1 mock tests?/gi, 'published free mock tests');
   next = next.replace(/unpaid full PYQ access/gi, 'viewing published papers');
+  next = next.replace(/full-length proctored mocks are available on a paid plan/gi, 'premium mock papers are available on a paid plan');
+  next = next.replace(/previous year papers without paying/gi, 'published previous-year papers on the site without paying');
   return next;
 }
 

@@ -14,7 +14,7 @@ interface FaqItem { id: string; question: string; answer: string; sort_order: nu
 
 const defaultFaqs: FaqItem[] = [
   { id: 'mock-tests', question: 'What are Mock Ninja mock tests?', answer: 'Mock Ninja provides JEE-style full-length, subject, chapter, and daily practice tests with timed exam flows, detailed solutions, and performance insights.', sort_order: 1 },
-  { id: 'free-tests', question: 'Can I start with free mock tests?', answer: 'Yes. The free test collection lets you practise without a credit card. Create an account to save attempts and continue tracking your progress.', sort_order: 2 },
+  { id: 'free-tests', question: 'Can I start with free mock tests?', answer: 'Yes. Free includes published free mocks, daily practice, chapter mastery, and a monthly DPP allowance. Full analytics, progress trends, premium mocks, and previous-year downloads are on paid plans.', sort_order: 2 },
   { id: 'exam-interface', question: 'Does the test interface feel like the real JEE exam?', answer: 'The exam experience follows an NTA-style CBT layout with subject navigation, timer controls, question palette, review marking, and server-graded results.', sort_order: 3 },
   { id: 'pyqs', question: 'Are previous-year questions available?', answer: 'Published papers can be viewed on the site. Downloading the PDF is available on paid plans. Papers appear after they are published to the library.', sort_order: 4 },
   { id: 'dpp', question: 'What is the Daily Practice Problem set?', answer: 'DPP is a short daily set across Physics, Chemistry, and Mathematics to help you build a consistent practice habit.', sort_order: 5 },

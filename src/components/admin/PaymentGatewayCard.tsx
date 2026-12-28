@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 
-const WEBHOOK_URL = 'https://supabase.mockninja.in/functions/v1/razorpay-webhook';
+const WEBHOOK_URL = `${(import.meta.env.VITE_SUPABASE_URL || 'https://supabase.mockninja.in').replace(/\/$/, '')}/functions/v1/razorpay-webhook`;
 
 interface PaymentStatus {
   key_id: string;

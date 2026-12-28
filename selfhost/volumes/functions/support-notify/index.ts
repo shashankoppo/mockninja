@@ -234,6 +234,20 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === 'notify' && !inquiry.user_id && inquiry.email) {
+      await deliverMail(serviceClient, {
+        to: inquiry.email,
+        subject: 'We received your Mock Ninja message',
+        html: renderProductEmail({
+          title: 'Message received',
+          bodyHtml: `<p>Hello ${boundName || 'there'},</p><p>We received your message and will reply by email.</p>`,
+        }),
+        idempotencyKey: `support-ack:${inquiry.id}`,
+        templateKey: 'SUPPORT_ACK',
+        fromKind: 'support',
+      });
+    }
+
     await dispatchPendingMail(serviceClient, 20);
 
     return new Response(JSON.stringify({ success: true }), {

@@ -99,6 +99,23 @@ export function AdminMailPage() {
     void queryClient.invalidateQueries({ queryKey: ['admin-mail-outbox'] });
   };
 
+  const { data: mailStatus } = useQuery({
+    queryKey: ['admin-mail-dispatch-status'],
+    queryFn: async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mail-dispatch`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${sessionData.session?.access_token || ''}`,
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+        },
+      });
+      const payload = await response.json().catch(() => ({})) as { resend_configured?: boolean; error?: string };
+      if (!response.ok) throw new Error(payload.error || 'Could not read mail status.');
+      return payload;
+    },
+  });
+
   const schemaMissing = isError && isMissingSchemaError(error as { code?: string; message?: string });
 
   return (
@@ -108,6 +125,13 @@ export function AdminMailPage() {
           <div>
             <h1 className="text-2xl font-bold text-navy-900">Mail outbox</h1>
             <p className="text-sm text-navy-500">In-app notifications enqueue here, then Resend delivers them with retries.</p>
+            {mailStatus && (
+              <p className={`mt-2 text-sm font-medium ${mailStatus.resend_configured ? 'text-emerald-700' : 'text-amber-700'}`}>
+                {mailStatus.resend_configured
+                  ? 'Resend is connected. Process the queue to send waiting mail.'
+                  : 'Resend is not connected yet. Save the API key in Billing, then process this queue.'}
+              </p>
+            )}
           </div>
           <Button variant="primary" onClick={() => void dispatch('sweep')} disabled={busy}>
             <RefreshCw className={cn('h-4 w-4', busy && 'animate-spin')} /> Process queue
@@ -128,7 +152,7 @@ export function AdminMailPage() {
           <CardContent className="space-y-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap gap-2">
-                {(['ALL', 'pending', 'sent', 'failed', 'skipped'] as MailStatus[]).map((item) => (
+                {(['ALL', 'pending', 'sending', 'sent', 'failed', 'skipped', 'bounced'] as MailStatus[]).map((item) => (
                   <button
                     key={item}
                     type="button"
@@ -186,7 +210,7 @@ export function AdminMailPage() {
                         <td className="px-4 py-3"><Badge variant={STATUS_VARIANT[row.status] || 'neutral'}>{row.status}</Badge></td>
                         <td className="px-4 py-3">{row.attempts}</td>
                         <td className="px-4 py-3">
-                          {(row.status === 'failed' || row.status === 'skipped') && (
+                          {(row.status === 'failed' || row.status === 'skipped' || row.status === 'sending') && (
                             <Button size="sm" variant="outline" disabled={busy} onClick={() => void dispatch('retry', row.id)}>Retry</Button>
                           )}
                         </td>

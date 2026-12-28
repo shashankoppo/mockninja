@@ -47,12 +47,15 @@ export function CustomPracticePage() {
   const chapterLimit = builder === 'ai' ? aiLimits.max_chapters : MAX_CHAPTERS;
   const countOptions = builder === 'ai' ? questionCountChoices(aiLimits.min_questions, aiLimits.max_questions) : COUNT_OPTIONS;
   const { data: chapters, isLoading, isError, refetch } = useChapters();
-  const { data: quota, isError: quotaUnavailable } = useQuery({
+  const { data: quota, isError: quotaUnavailable, isPending: quotaPending } = useQuery({
     queryKey: ['ai-dpp-quota', user?.id],
     queryFn: async () => {
       const { data, error: quotaError } = await supabase.rpc('student_ai_dpp_quota');
-      if (quotaError) throw quotaError;
-      return data as DppQuota;
+      if (quotaError) {
+        if (isMissingSchemaError(quotaError)) return null;
+        throw quotaError;
+      }
+      return data as DppQuota | null;
     },
     enabled: !!user,
   });
@@ -285,7 +288,7 @@ export function CustomPracticePage() {
               <p>
                 {quota
                   ? `${quota.plan_name}: ${quota.used} used, ${quota.remaining} of ${quota.quota} AI DPPs left this month.`
-                  : quotaUnavailable
+                  : quotaUnavailable || (!quotaPending && quota == null)
                     ? 'AI DPP allowances are not available until the latest database update is applied.'
                     : 'Checking your plan allowance…'}
               </p>

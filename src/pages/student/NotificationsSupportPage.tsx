@@ -178,7 +178,7 @@ export function NotificationsSupportPage() {
       }
     },
     onSuccess: () => {
-      toast.success('Your ticket has been submitted. We aim to resolve it within 2 days.');
+      toast.success('Your ticket has been submitted. Elite tickets are marked priority for the support team.');
       setShowNewTicket(false);
       setTicketSubject('');
       setTicketMessage('');

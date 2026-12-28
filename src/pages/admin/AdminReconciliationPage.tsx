@@ -90,13 +90,11 @@ export function AdminReconciliationPage() {
 
   const forceStatus = async (txn: ReconciliationTxn, newStatus: string) => {
     setActioningId(txn.id);
-    const { error } = await supabase
-      .from('transactions')
-      .update({
-        status: newStatus,
-        failure_reason: newStatus === 'FAILED' ? 'Manually marked as failed during reconciliation' : null,
-      })
-      .eq('id', txn.id);
+    const { error } = await supabase.rpc('admin_set_transaction_status', {
+      p_transaction_id: txn.id,
+      p_status: newStatus,
+      p_reason: newStatus === 'FAILED' ? 'Manually marked as failed during reconciliation' : null,
+    });
     setActioningId(null);
     if (error) {
       toast.error(error.message);

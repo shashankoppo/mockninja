@@ -14,6 +14,7 @@ import { StudentLayout } from '@/layouts/StudentLayout';
 import { isFreePlan } from '@/lib/plans';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
+import { fallbackBankQuota } from '@/lib/plan-features';
 
 interface UserSubscription {
   id: string;
@@ -46,7 +47,10 @@ export function SubscriptionPlansPage() {
         .eq('is_active', true)
         .order('sort_order');
       if (fallback.error) throw fallback.error;
-      return (fallback.data || []) as Plan[];
+      return (fallback.data || []).map((row) => ({
+        ...row,
+        bank_dpp_monthly_quota: fallbackBankQuota(row.slug, row.price_inr),
+      })) as Plan[];
     },
   });
 

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
+import { invoiceBreakdown } from '@/lib/invoice';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -156,14 +157,13 @@ export function PaymentSuccessPage() {
   const knownStates: PaymentState[] = ['SUCCESS', 'PENDING', 'FAILED', 'CANCELLED', 'AMOUNT_MISMATCH', 'REFUND_PENDING', 'REFUNDED'];
   const currentState: PaymentState = txn?.status && knownStates.includes(txn.status as PaymentState)
     ? (txn.status as PaymentState)
-    : txn ? 'UNKNOWN' : 'PENDING';
+    : txn ? 'UNKNOWN' : txnId ? 'PENDING' : 'UNKNOWN';
   const config = stateConfig[currentState] || stateConfig.UNKNOWN;
   const StateIcon = config.icon;
 
   const downloadInvoice = () => {
     if (!txn) return;
-    const gstAmount = Math.round(txn.amount_inr - (txn.amount_inr / 1.18));
-    const baseAmount = txn.amount_inr - gstAmount;
+    const { gst: gstAmount, taxable: baseAmount } = invoiceBreakdown(txn);
     const invoiceText = `MOCK NINJA
 Secured by ELSxGlobal · Technical partner of Mock Ninja.
 ==========================================
@@ -309,6 +309,16 @@ Technical partner of Mock Ninja.`;
                   </Button>
                   <Button variant="primary" onClick={() => navigate('/subscription')}>
                     <RotateCcw className="h-4 w-4" /> Try Again
+                  </Button>
+                </>
+              )}
+              {(currentState === 'AMOUNT_MISMATCH' || currentState === 'REFUND_PENDING' || currentState === 'REFUNDED' || currentState === 'UNKNOWN') && (
+                <>
+                  <Button variant="outline" onClick={() => navigate('/billing')}>
+                    <Receipt className="h-4 w-4" /> View Billing
+                  </Button>
+                  <Button variant="primary" onClick={() => navigate('/contact')}>
+                    <LifeBuoy className="h-4 w-4" /> Contact Support
                   </Button>
                 </>
               )}

@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { corsHeadersFor } from "../_shared/cors.ts";
-import { dispatchPendingMail, isMissingSchema, sweepAndDispatch } from "../_shared/mail.ts";
+import { dispatchPendingMail, isMissingSchema, mailConfigured, sweepAndDispatch } from "../_shared/mail.ts";
 
 Deno.serve(async (req: Request) => {
   const corsHeaders = corsHeadersFor(req, "GET, POST, OPTIONS");
@@ -17,25 +17,44 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace(/^Bearer\s+/i, "");
+    const cronSecret = (Deno.env.get("MAIL_DISPATCH_SECRET") || "").trim();
+    const providedSecret = (req.headers.get("x-mail-dispatch-secret") || "").trim();
     const isService = Boolean(token) && token === serviceRoleKey;
+    const isCron = Boolean(cronSecret) && providedSecret === cronSecret;
 
-    if (!isService) {
+    let staff = false;
+    let studentId: string | null = null;
+    if (!isService && !isCron) {
       if (!authHeader) return json({ error: "Missing authorization" }, 401);
       const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
       const { data: { user } } = await userClient.auth.getUser();
       if (!user) return json({ error: "Unauthorized" }, 401);
       const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-      if (profile?.role !== "ADMIN") return json({ error: "Only staff can dispatch mail" }, 403);
+      staff = profile?.role === "ADMIN";
+      studentId = user.id;
+      if (!staff && req.method === "GET") return json({ error: "Only staff can read mail status" }, 403);
     }
 
-    const body = req.method === "GET" ? {} : await req.json().catch(() => ({})) as { action?: string; id?: string };
+    if (req.method === "GET") {
+      return json({
+        resend_configured: await mailConfigured(admin),
+      });
+    }
+
+    const body = await req.json().catch(() => ({})) as { action?: string; id?: string };
+
+    if (!staff && !isService && !isCron) {
+      const dispatch = await dispatchPendingMail(admin, 15, studentId || undefined);
+      return json({ success: true, dispatch });
+    }
+
     if (body.action === "retry" && body.id) {
       const { error } = await admin.from("mail_outbox").update({
         status: "pending",
         next_attempt_at: new Date().toISOString(),
         last_error: null,
         updated_at: new Date().toISOString(),
-      }).eq("id", body.id).in("status", ["failed", "skipped"]);
+      }).eq("id", body.id).in("status", ["failed", "skipped", "sending"]);
       if (error && !isMissingSchema(error)) return json({ error: error.message }, 400);
     }
 
@@ -43,7 +62,7 @@ Deno.serve(async (req: Request) => {
       ? { sweep: null, dispatch: await dispatchPendingMail(admin, 50) }
       : await sweepAndDispatch(admin);
 
-    return json({ success: true, ...result });
+    return json({ success: true, resend_configured: await mailConfigured(admin), ...result });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : "Unknown error" }, 500);
   }

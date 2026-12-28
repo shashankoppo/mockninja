@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 import { corsHeadersFor } from "../_shared/cors.ts";
-import { allowMailRate, deliverMail, dispatchPendingMail, escapeHtml, renderProductEmail, siteUrl } from '../_shared/mail.ts';
+import { allowMailRate, deliverMail, dispatchPendingMail, escapeHtml, mailConfigured, renderProductEmail, siteUrl } from '../_shared/mail.ts';
 
 interface ConsentRequest {
   guardian_email?: string;
@@ -167,6 +167,14 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const allowed = await allowMailRate(serviceClient, 'guardian-consent', targetUserId, 5, 3600);
+    if (!allowed) {
+      return new Response(JSON.stringify({ error: 'Too many guardian emails. Try again later.' }), {
+        status: 429,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const token = randomToken();
     const tokenHash = await sha256Hex(token);
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -218,13 +226,6 @@ Deno.serve(async (req: Request) => {
 
     const approveUrl = `${siteUrl()}/guardian-consent?token=${token}`;
     const studentName = profile?.full_name || 'A student';
-    const allowed = await allowMailRate(serviceClient, 'guardian-consent', targetUserId, 5, 3600);
-    if (!allowed) {
-      return new Response(JSON.stringify({ error: 'Too many guardian emails. Try again later.' }), {
-        status: 429,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
     const mailed = await deliverMail(serviceClient, {
       to: guardianEmail,
       subject: `Approve Mock Ninja access for ${studentName}`,
@@ -246,7 +247,7 @@ Deno.serve(async (req: Request) => {
       success: true,
       pending: true,
       emailed,
-      email_configured: Boolean(Deno.env.get('RESEND_API_KEY')),
+      email_configured: await mailConfigured(serviceClient),
     }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

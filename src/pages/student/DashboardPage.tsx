@@ -205,7 +205,7 @@ export function DashboardPage() {
         .select('weekly_goal')
         .eq('id', user.id)
         .maybeSingle();
-      if (goalError) throw goalError;
+      if (goalError && !/weekly_goal|schema cache|Could not find/i.test(goalError.message || '')) throw goalError;
       const weeklyGoal = Number(goalRow?.weekly_goal);
       const dailyGoal = Number.isFinite(weeklyGoal) && weeklyGoal >= 1 && weeklyGoal <= 7 ? weeklyGoal : 5;
 

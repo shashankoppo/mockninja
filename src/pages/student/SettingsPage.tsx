@@ -659,7 +659,7 @@ export function SettingsPage() {
               <Bell className="h-5 w-5 text-navy-400" />
               Notification Preferences
             </CardTitle>
-            <CardDescription>Choose which in-app reminders you want. Engagement emails also follow the email nudges switch below.</CardDescription>
+            <CardDescription>These switches control in-app reminders. Billing, support, and guardian emails always send. Practice reminder emails also follow the email nudges switch below.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {prefsLoading ? (

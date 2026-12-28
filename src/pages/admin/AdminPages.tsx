@@ -23,6 +23,7 @@ import {
 import { cn } from '@/lib/utils';
 import { requireCount } from '@/lib/count';
 import { PaymentGatewayCard } from '@/components/admin/PaymentGatewayCard';
+import { MailGatewayCard } from '@/components/admin/MailGatewayCard';
 import { ErrorState } from '@/components/common/ErrorState';
 import { publishMockTest } from '@/lib/admin-mock-publish';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
@@ -987,6 +988,7 @@ export function AdminBillingPage() {
         </div>
 
         <PaymentGatewayCard />
+        <MailGatewayCard />
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-govt-100"><Users className="h-5 w-5 text-govt-700" /></div><div><p className="text-2xl font-bold text-navy-900">{userCounts?.total ?? '—'}</p><p className="text-xs text-navy-500">Total Users</p></div></div></CardContent></Card>

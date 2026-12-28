@@ -123,12 +123,35 @@ Deno.serve(async (req: Request) => {
             refund_amount_inr: refundTxn.amount_inr,
             refunded_at: new Date().toISOString(),
           }).eq("id", refundTxn.id);
-          await supabase
+          const { data: activeRows } = await supabase
             .from("user_subscriptions")
-            .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
+            .select("id, razorpay_payment_id, plan:plan_id(price_inr)")
             .eq("user_id", refundTxn.user_id)
-            .eq("status", "ACTIVE")
-            .eq("razorpay_payment_id", refundPaymentId);
+            .eq("status", "ACTIVE");
+          const currentPaidUsesThisPayment = (activeRows ?? []).some((row: { razorpay_payment_id?: string | null; plan: { price_inr?: number } | { price_inr?: number }[] | null }) => {
+            const plan = Array.isArray(row.plan) ? row.plan[0] : row.plan;
+            return (plan?.price_inr ?? 0) > 0 && row.razorpay_payment_id === refundPaymentId;
+          });
+          if (currentPaidUsesThisPayment) {
+            await supabase
+              .from("user_subscriptions")
+              .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
+              .eq("user_id", refundTxn.user_id)
+              .eq("status", "ACTIVE");
+            const { data: freePlan } = await supabase
+              .from("subscription_plans")
+              .select("id")
+              .eq("slug", "free")
+              .maybeSingle();
+            if (freePlan?.id) {
+              await supabase.from("user_subscriptions").insert({
+                user_id: refundTxn.user_id,
+                plan_id: freePlan.id,
+                status: "ACTIVE",
+                started_at: new Date().toISOString(),
+              });
+            }
+          }
           await notifyBilling(
             supabase,
             refundTxn.user_id,
@@ -169,6 +192,34 @@ Deno.serve(async (req: Request) => {
 
     if (event === "payment.captured" && paymentStatus === "captured") {
       if (txn.status === "SUCCESS") {
+        const { data: alreadyActive } = await supabase
+          .from("user_subscriptions")
+          .select("id")
+          .eq("user_id", txn.user_id)
+          .eq("status", "ACTIVE")
+          .eq("razorpay_payment_id", razorpayPaymentId)
+          .maybeSingle();
+        if (!alreadyActive && txn.plan_id) {
+          const { data: repairPlan } = await supabase
+            .from("subscription_plans")
+            .select("id, name, slug, price_inr, billing_period")
+            .eq("id", txn.plan_id)
+            .maybeSingle();
+          if (repairPlan) {
+            const duration = periodMs(repairPlan.billing_period);
+            const expiresAt = duration === null ? null : new Date(Date.now() + duration).toISOString();
+            const { error: repairExpireError } = await supabase.from("user_subscriptions").update({ status: "EXPIRED" }).eq("user_id", txn.user_id).eq("status", "ACTIVE");
+            if (repairExpireError) throw repairExpireError;
+            const { error: repairInsertError } = await supabase.from("user_subscriptions").insert({
+              user_id: txn.user_id,
+              plan_id: repairPlan.id,
+              status: "ACTIVE",
+              expires_at: expiresAt,
+              razorpay_payment_id: razorpayPaymentId,
+            });
+            if (repairInsertError) throw repairInsertError;
+          }
+        }
         return new Response(JSON.stringify({ received: true, message: "Already processed" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -210,7 +261,7 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      await supabase
+      const { data: claimed } = await supabase
         .from("transactions")
         .update({
           status: "SUCCESS",
@@ -218,7 +269,15 @@ Deno.serve(async (req: Request) => {
           razorpay_signature: razorpaySignature,
           payment_method: paymentMethod?.toUpperCase() || "RAZORPAY",
         })
-        .eq("id", txn.id);
+        .eq("id", txn.id)
+        .in("status", ["PENDING", "FAILED"])
+        .select("id")
+        .maybeSingle();
+      if (!claimed) {
+        return new Response(JSON.stringify({ received: true, message: "Already processed" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
       const { data: plan } = await supabase
         .from("subscription_plans")
@@ -254,7 +313,7 @@ Deno.serve(async (req: Request) => {
           .eq("user_id", txn.user_id)
           .eq("status", "ACTIVE");
 
-        await supabase
+        const { error: insertError } = await supabase
           .from("user_subscriptions")
           .insert({
             user_id: txn.user_id,
@@ -263,6 +322,7 @@ Deno.serve(async (req: Request) => {
             expires_at: expiresAt,
             razorpay_payment_id: razorpayPaymentId,
           });
+        if (insertError) throw insertError;
 
         const eventType = samePlan ? "PLAN_RENEWED" : upgrading ? "PLAN_UPGRADED" : "PAYMENT_SUCCESS";
         const title = samePlan ? "Plan renewed" : upgrading ? "Plan upgraded" : "Payment successful";
@@ -290,14 +350,22 @@ Deno.serve(async (req: Request) => {
         });
       }
       const failReason = paymentEntity.error_description || paymentEntity.error_reason || "Payment failed";
-      await supabase
+      const { data: failed } = await supabase
         .from("transactions")
         .update({
           status: "FAILED",
           razorpay_payment_id: razorpayPaymentId,
           failure_reason: failReason,
         })
-        .eq("id", txn.id);
+        .eq("id", txn.id)
+        .in("status", ["PENDING", "FAILED"])
+        .select("id")
+        .maybeSingle();
+      if (!failed) {
+        return new Response(JSON.stringify({ received: true, message: "Already processed" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
       await notifyBilling(
         supabase,

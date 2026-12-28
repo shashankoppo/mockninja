@@ -72,14 +72,51 @@ export function renderProductEmail(opts: {
   </div>`;
 }
 
-async function sendResend(to: string, subject: string, html: string, fromKind = "product"): Promise<{ ok: boolean; id?: string; error?: string }> {
-  const apiKey = Deno.env.get("RESEND_API_KEY");
-  if (!apiKey) return { ok: false, error: "RESEND_API_KEY is not configured" };
+type ResendConfig = { apiKey: string; fromByKind: Record<string, string> };
+
+async function loadResendConfig(admin?: SupabaseClient): Promise<ResendConfig> {
+  let apiKey = (Deno.env.get("RESEND_API_KEY") || "").trim();
+  let fromEmail = "";
+  if (admin) {
+    const { data } = await admin
+      .from("integration_secrets")
+      .select("key, value")
+      .in("key", ["resend_api_key", "resend_from_email"]);
+    const saved = new Map((data ?? []).map((row: { key: string; value: string }) => [row.key, row.value]));
+    apiKey = (saved.get("resend_api_key") || apiKey).trim();
+    fromEmail = (saved.get("resend_from_email") || "").trim();
+  }
+  const fromByKind = fromEmail
+    ? { support: fromEmail, billing: fromEmail, product: fromEmail }
+    : FROM_BY_KIND;
+  return { apiKey, fromByKind };
+}
+
+export async function mailConfigured(admin: SupabaseClient): Promise<boolean> {
+  const config = await loadResendConfig(admin);
+  return Boolean(config.apiKey);
+}
+
+async function sendResend(
+  to: string,
+  subject: string,
+  html: string,
+  fromKind = "product",
+  admin?: SupabaseClient,
+  idempotencyKey?: string,
+): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const config = await loadResendConfig(admin);
+  if (!config.apiKey) return { ok: false, error: "Resend API key is not configured" };
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${config.apiKey}`,
+    "Content-Type": "application/json",
+  };
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey.slice(0, 256);
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({
-      from: FROM_BY_KIND[fromKind] || FROM_BY_KIND.product,
+      from: config.fromByKind[fromKind] || config.fromByKind.product || FROM_BY_KIND.product,
       to: [to],
       subject: subject.replace(/[<>]/g, ""),
       html,
@@ -110,7 +147,16 @@ export async function enqueueMail(admin: SupabaseClient, message: MailMessage): 
   });
 
   if (!error) return { queued: true, fallback: false };
-  if (/duplicate|unique/i.test(error.message || "")) return { queued: true, fallback: false };
+  if (/duplicate|unique/i.test(error.message || "")) {
+    await admin.from("mail_outbox").update({
+      subject: message.subject,
+      html: message.html,
+      from_kind: message.fromKind || "product",
+      template_key: message.templateKey ?? null,
+      updated_at: new Date().toISOString(),
+    }).eq("idempotency_key", message.idempotencyKey).in("status", ["pending", "failed", "skipped"]);
+    return { queued: true, fallback: false };
+  }
   if (isMissingSchema(error)) return { queued: false, fallback: true };
   return { queued: false, fallback: false, error: error.message };
 }
@@ -118,10 +164,19 @@ export async function enqueueMail(admin: SupabaseClient, message: MailMessage): 
 export async function dispatchPendingMail(admin: SupabaseClient, limit = 25, userId?: string): Promise<DispatchResult> {
   const result: DispatchResult = { sent: 0, failed: 0, skipped: 0, pending: 0 };
   const nowIso = new Date().toISOString();
+  const staleBefore = new Date(Date.now() - 10 * 60_000).toISOString();
+  await admin
+    .from("mail_outbox")
+    .update({ status: "pending", updated_at: nowIso })
+    .eq("status", "sending")
+    .lt("updated_at", staleBefore);
+
+  const configured = await mailConfigured(admin);
+  const statuses = configured ? ["pending", "failed", "skipped"] : ["pending", "failed"];
   let query = admin
     .from("mail_outbox")
     .select("id, to_email, subject, html, from_kind, attempts, status")
-    .in("status", ["pending", "failed"])
+    .in("status", statuses)
     .lte("next_attempt_at", nowIso)
     .order("created_at", { ascending: true })
     .limit(limit);
@@ -138,12 +193,12 @@ export async function dispatchPendingMail(admin: SupabaseClient, limit = 25, use
       .from("mail_outbox")
       .update({ status: "sending", updated_at: nowIso, attempts: (row.attempts || 0) + 1 })
       .eq("id", row.id)
-      .in("status", ["pending", "failed"])
+      .in("status", statuses)
       .select("id")
       .maybeSingle();
     if (!claimed) continue;
 
-    const sent = await sendResend(row.to_email, row.subject, row.html, row.from_kind);
+    const sent = await sendResend(row.to_email, row.subject, row.html, row.from_kind, admin, row.id);
     if (sent.ok) {
       await admin.from("mail_outbox").update({
         status: "sent",
@@ -157,15 +212,16 @@ export async function dispatchPendingMail(admin: SupabaseClient, limit = 25, use
     }
 
     const attempts = (row.attempts || 0) + 1;
-    const giveUp = !Deno.env.get("RESEND_API_KEY") || attempts >= 8;
+    const missingKey = !configured;
+    const giveUp = missingKey || attempts >= 8;
     const waitMinutes = Math.min(60, 2 ** Math.min(attempts, 6));
     await admin.from("mail_outbox").update({
-      status: giveUp && !Deno.env.get("RESEND_API_KEY") ? "skipped" : "failed",
+      status: giveUp ? "skipped" : "failed",
       last_error: sent.error ?? "Send failed",
       next_attempt_at: new Date(Date.now() + waitMinutes * 60_000).toISOString(),
       updated_at: new Date().toISOString(),
     }).eq("id", row.id);
-    if (giveUp && !Deno.env.get("RESEND_API_KEY")) result.skipped += 1;
+    if (giveUp) result.skipped += 1;
     else result.failed += 1;
   }
 
@@ -180,10 +236,15 @@ export async function deliverMail(admin: SupabaseClient, message: MailMessage): 
   const queued = await enqueueMail(admin, message);
   if (queued.queued) {
     await dispatchPendingMail(admin, 10);
-    return { emailed: true, queued: true };
+    const { data } = await admin
+      .from("mail_outbox")
+      .select("status")
+      .eq("idempotency_key", message.idempotencyKey)
+      .maybeSingle();
+    return { emailed: data?.status === "sent", queued: true };
   }
   if (queued.fallback) {
-    const sent = await sendResend(message.to, message.subject, message.html, message.fromKind);
+    const sent = await sendResend(message.to, message.subject, message.html, message.fromKind, admin, message.idempotencyKey);
     return { emailed: sent.ok, queued: false };
   }
   return { emailed: false, queued: false };

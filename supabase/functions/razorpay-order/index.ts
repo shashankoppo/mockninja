@@ -119,18 +119,28 @@ async function activatePaidPlan(
   signature: string,
   method: string | null,
 ) {
-  if (txn.status === "SUCCESS") return;
-
-  const { error: txnError } = await admin
-    .from("transactions")
-    .update({
-      status: "SUCCESS",
-      razorpay_payment_id: paymentId,
-      razorpay_signature: signature,
-      payment_method: method?.toUpperCase() || "RAZORPAY",
-    })
-    .eq("id", txn.id);
-  if (txnError) throw txnError;
+  let claimedNow = false;
+  if (txn.status !== "SUCCESS") {
+    const { data: claimed, error: txnError } = await admin
+      .from("transactions")
+      .update({
+        status: "SUCCESS",
+        razorpay_payment_id: paymentId,
+        razorpay_signature: signature,
+        payment_method: method?.toUpperCase() || "RAZORPAY",
+      })
+      .eq("id", txn.id)
+      .in("status", ["PENDING", "FAILED"])
+      .select("id")
+      .maybeSingle();
+    if (txnError) throw txnError;
+    if (claimed) {
+      claimedNow = true;
+    } else {
+      const { data: latest } = await admin.from("transactions").select("status").eq("id", txn.id).maybeSingle();
+      if (latest?.status !== "SUCCESS") return;
+    }
+  }
 
   if (!txn.plan_id) return;
 
@@ -141,6 +151,15 @@ async function activatePaidPlan(
     .maybeSingle();
   if (planError) throw planError;
   if (!plan) return;
+
+  const { data: alreadyActive } = await admin
+    .from("user_subscriptions")
+    .select("id")
+    .eq("user_id", txn.user_id)
+    .eq("status", "ACTIVE")
+    .eq("razorpay_payment_id", paymentId)
+    .maybeSingle();
+  if (alreadyActive) return;
 
   const { data: current } = await admin
     .from("user_subscriptions")
@@ -179,6 +198,11 @@ async function activatePaidPlan(
     razorpay_payment_id: paymentId,
   });
   if (insertError) throw insertError;
+
+  if (!claimedNow) {
+    await dispatchPendingMail(admin, 10);
+    return;
+  }
 
   const eventType = samePlan ? "PLAN_RENEWED" : upgrading ? "PLAN_UPGRADED" : "PAYMENT_SUCCESS";
   const title = samePlan ? "Plan renewed" : upgrading ? "Plan upgraded" : "Payment successful";
@@ -268,7 +292,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body?.action === "plan_emails") {
-      const dispatch = await dispatchPendingMail(adminClient, 25, user.id);
+      const dispatch = await dispatchPendingMail(adminClient, 25);
       return new Response(JSON.stringify({ emailed: true, dispatch }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -409,33 +433,38 @@ Deno.serve(async (req: Request) => {
       }).eq("id", txn.id);
 
       if (txn.user_id) {
-        if (txn.razorpay_payment_id) {
+        const { data: activeRows } = await adminClient
+          .from("user_subscriptions")
+          .select("id, plan_id, razorpay_payment_id, plan:plan_id(price_inr)")
+          .eq("user_id", txn.user_id)
+          .eq("status", "ACTIVE");
+        const paidActive = (activeRows ?? []).filter((row: { plan: { price_inr?: number } | { price_inr?: number }[] | null }) => {
+          const plan = Array.isArray(row.plan) ? row.plan[0] : row.plan;
+          return (plan?.price_inr ?? 0) > 0;
+        });
+        const refundClosesCurrent = paidActive.some((row: { razorpay_payment_id?: string | null; plan_id?: string | null }) =>
+          (txn.razorpay_payment_id && row.razorpay_payment_id === txn.razorpay_payment_id)
+          || (!row.razorpay_payment_id && txn.plan_id && row.plan_id === txn.plan_id)
+        );
+        if (refundClosesCurrent || paidActive.length === 0) {
           await adminClient
             .from("user_subscriptions")
             .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
             .eq("user_id", txn.user_id)
-            .eq("status", "ACTIVE")
-            .eq("razorpay_payment_id", txn.razorpay_payment_id);
-        } else if (txn.plan_id) {
-          await adminClient
-            .from("user_subscriptions")
-            .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
-            .eq("user_id", txn.user_id)
-            .eq("status", "ACTIVE")
-            .eq("plan_id", txn.plan_id);
-        }
-        const { data: freePlan } = await adminClient
-          .from("subscription_plans")
-          .select("id")
-          .eq("slug", "free")
-          .maybeSingle();
-        if (freePlan?.id) {
-          await adminClient.from("user_subscriptions").insert({
-            user_id: txn.user_id,
-            plan_id: freePlan.id,
-            status: "ACTIVE",
-            started_at: new Date().toISOString(),
-          });
+            .eq("status", "ACTIVE");
+          const { data: freePlan } = await adminClient
+            .from("subscription_plans")
+            .select("id")
+            .eq("slug", "free")
+            .maybeSingle();
+          if (freePlan?.id) {
+            await adminClient.from("user_subscriptions").insert({
+              user_id: txn.user_id,
+              plan_id: freePlan.id,
+              status: "ACTIVE",
+              started_at: new Date().toISOString(),
+            });
+          }
         }
       }
 
@@ -671,6 +700,16 @@ Deno.serve(async (req: Request) => {
     const totalAmount = finalAmount + gstAmount;
 
     const invoiceNumber = `MN-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+    await adminClient
+      .from("transactions")
+      .update({
+        status: "FAILED",
+        failure_reason: "Replaced by a newer checkout",
+      })
+      .eq("user_id", user.id)
+      .eq("status", "PENDING")
+      .is("razorpay_payment_id", null);
 
     if (totalAmount === 0) {
       const { data: freeTxn, error: freeTxnError } = await adminClient

@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
 import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
+import { invoiceBreakdown } from '@/lib/invoice';
 import { ErrorState } from '@/components/common/ErrorState';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
 import { firstRelation } from '@/lib/nested';
@@ -130,8 +131,11 @@ export function BillingPage() {
     queryKey: ['ai-dpp-quota', user?.id],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('student_ai_dpp_quota');
-      if (error) throw error;
-      return data as { quota: number; used: number; remaining: number; plan_name: string };
+      if (error) {
+        if (isMissingSchemaError(error)) return null;
+        throw error;
+      }
+      return data as { quota: number; used: number; remaining: number; plan_name: string } | null;
     },
     enabled: !!user,
   });
@@ -174,8 +178,7 @@ export function BillingPage() {
   const downloadInvoice = (txn: Transaction) => {
     const planName = (txn.plan as { name?: string } | null)?.name || 'Subscription';
     const date = new Date(txn.created_at);
-    const gstAmount = Math.round(txn.amount_inr - (txn.amount_inr / 1.18));
-    const baseAmount = txn.amount_inr - gstAmount;
+    const { gst: gstAmount, taxable: baseAmount } = invoiceBreakdown(txn);
     const text = `MOCK NINJA
 Secured by ELSxGlobal · Technical partner of Mock Ninja.
 ==========================================
