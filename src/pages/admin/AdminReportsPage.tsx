@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { TrendingUp, Users, FileQuestion, Award, Activity, Clock } from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
@@ -10,6 +11,9 @@ import { cn } from '@/lib/utils';
 import { requireCount } from '@/lib/count';
 import { ErrorState } from '@/components/common/ErrorState';
 import { Button } from '@/components/ui/button';
+import { firstRelation } from '@/lib/nested';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
+import { AdminBarChart, AdminPageHeader } from '@/components/admin/AdminUi';
 
 interface ReportStats {
   totalAttempts: number;
@@ -71,41 +75,43 @@ export function AdminReportsPage() {
         };
       });
 
-      const avgScore = attemptData.length > 0
-        ? attemptData.reduce((sum, a) => {
-            const mt = mockMap.get(a.mock_test_id);
-            const total = mt?.total_marks ?? 1;
-            return sum + ((a.score ?? 0) / total) * 100;
-          }, 0) / attemptData.length
-        : 0;
+      const scored = attemptData.flatMap((a) => {
+        const total = mockMap.get(a.mock_test_id)?.total_marks ?? 0;
+        return total > 0 ? [((a.score ?? 0) / total) * 100] : [];
+      });
+      const avgScore = scored.length > 0 ? scored.reduce((sum, pct) => sum + pct, 0) / scored.length : 0;
 
-      // Difficulty breakdown
-      const { data: diffData, error: diffError } = await supabase
-        .from('questions')
-        .select('difficulty')
-        .eq('review_status', 'PUBLISHED');
-      if (diffError) throw new Error(diffError.message);
+      const difficultyCounts = await Promise.all(['EASY', 'MEDIUM', 'HARD'].map(async (difficulty) => {
+        const result = await supabase.from('questions').select('*', { count: 'exact', head: true })
+          .eq('review_status', 'PUBLISHED').eq('difficulty', difficulty);
+        return { difficulty, count: requireCount(result, `${difficulty.toLowerCase()} questions`) };
+      }));
+      const difficultyBreakdown = difficultyCounts.filter((row) => row.count > 0);
 
-      const diffCounts: Record<string, number> = {};
-      for (const q of diffData || []) {
-        diffCounts[q.difficulty] = (diffCounts[q.difficulty] || 0) + 1;
-      }
-      const difficultyBreakdown = Object.entries(diffCounts).map(([difficulty, count]) => ({ difficulty, count }));
-
-      // Subject performance from responses
-      const { data: respData, error: respError } = await supabase
-        .from('responses')
-        .select('is_correct, awarded_marks, question:question_id ( chapter:chapter_id ( subject:subject_id ( name ) ) )')
-        .eq('is_correct', 'not.null');
-      if (respError) throw new Error(respError.message);
-
-      const subjStats: Record<string, { total: number; correct: number; marks: number }> = {};
-      for (const r of respData || []) {
-        const subjName = ((r.question as { chapter?: { subject?: { name?: string } } })?.chapter?.subject?.name) || 'Unknown';
-        if (!subjStats[subjName]) subjStats[subjName] = { total: 0, correct: 0, marks: 0 };
-        subjStats[subjName].total++;
-        subjStats[subjName].marks += r.awarded_marks ?? 0;
-        if (r.is_correct) subjStats[subjName].correct++;
+      const subjStats: Record<string, { total: number; correct: number }> = {};
+      const accuracy = await supabase.rpc('admin_subject_accuracy');
+      if (!accuracy.error) {
+        for (const row of (accuracy.data ?? []) as { subject: string; responses: number; correct: number }[]) {
+          subjStats[row.subject] = { total: Number(row.responses), correct: Number(row.correct) };
+        }
+      } else if (isMissingSchemaError(accuracy.error)) {
+        const { data: respData, error: respError } = await supabase
+          .from('responses')
+          .select('is_correct, question:question_id ( chapter:chapter_id ( subject:subject_id ( name ) ) )')
+          .not('is_correct', 'is', null)
+          .limit(1000);
+        if (respError) throw new Error(respError.message);
+        for (const r of respData || []) {
+          const question = firstRelation(r.question as unknown as { chapter?: unknown } | null);
+          const chapter = firstRelation(question?.chapter as { subject?: unknown } | null);
+          const subject = firstRelation(chapter?.subject as { name?: string } | null);
+          const subjName = subject?.name || 'Unknown';
+          if (!subjStats[subjName]) subjStats[subjName] = { total: 0, correct: 0 };
+          subjStats[subjName].total++;
+          if (r.is_correct) subjStats[subjName].correct++;
+        }
+      } else {
+        throw new Error(accuracy.error.message);
       }
       const subjectPerformance = Object.entries(subjStats).map(([subject, s]) => ({
         subject,
@@ -147,15 +153,10 @@ export function AdminReportsPage() {
     },
   });
 
-  const maxDailyCount = Math.max(...(stats?.dailyAttempts.map((d) => d.count) || [1]), 1);
-
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-navy-900 govt-heading">{t('admin.reportsTitle')}</h1>
-          <p className="text-sm text-navy-500">{t('admin.reportsDesc')}</p>
-        </div>
+        <AdminPageHeader title="Performance reports" description="How students score by subject, and how the question bank is balanced." />
 
         {isLoading ? (
           <div className="space-y-4">
@@ -229,22 +230,7 @@ export function AdminReportsPage() {
               </CardHeader>
               <CardContent>
                 {stats && stats.dailyAttempts.length > 0 ? (
-                  <div className="flex items-end gap-3" style={{ height: '160px' }}>
-                    {stats.dailyAttempts.map((d) => (
-                      <div key={d.date} className="group relative flex flex-1 flex-col items-center justify-end">
-                        <div
-                          className="w-full rounded-t bg-govt-500 transition-[height,background-color] hover:bg-govt-600"
-                          style={{ height: `${Math.max((d.count / maxDailyCount) * 100, 5)}%` }}
-                        />
-                        <div className="absolute -top-6 hidden whitespace-nowrap rounded bg-navy-900 px-2 py-1 text-xs text-white group-hover:block">
-                          {d.count} {t('admin.statAttempts')}
-                        </div>
-                        <span className="mt-2 text-xs text-navy-400">
-                          {new Date(d.date).toLocaleDateString('en', { weekday: 'short' })}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <AdminBarChart data={stats.dailyAttempts} unit="attempts" />
                 ) : (
                   <p className="py-8 text-center text-sm text-navy-400">{t('admin.noData')}</p>
                 )}
@@ -350,7 +336,9 @@ export function AdminReportsPage() {
                           const pct = a.total_marks > 0 ? Math.round((a.score / a.total_marks) * 100) : 0;
                           return (
                             <tr key={a.id} className="border-b border-navy-100 last:border-0">
-                              <td className="py-3 pr-4 font-medium text-navy-700">{a.student_name}</td>
+                              <td className="py-3 pr-4 font-medium text-navy-700">
+                                <Link to={`/admin/attempts/${a.id}`} className="hover:underline">{a.student_name}</Link>
+                              </td>
                               <td className="py-3 pr-4 text-navy-600">{a.title}</td>
                               <td className="py-3 pr-4">
                                 <span className="font-bold text-navy-900">{a.score}</span>

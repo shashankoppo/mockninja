@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { ADMIN_NAV_ITEMS, filterAdminNavGroups } from '@/lib/admin-nav';
+import { ADMIN_KIND_LABEL, ADMIN_NAV_ITEMS, filterAdminNavGroups } from '@/lib/admin-nav';
 import { cn } from '@/lib/utils';
 
 export function AdminCommandPalette({
@@ -94,7 +94,7 @@ export function AdminCommandPalette({
                     <span className="block truncate text-sm font-medium">{item.label}</span>
                     <span className="block truncate text-xs text-zinc-500">{item.group} · {item.hint}</span>
                   </span>
-                  <span className="hidden font-mono text-[11px] text-zinc-600 sm:inline">{item.to}</span>
+                  <span className="hidden text-[11px] text-zinc-500 sm:inline">{ADMIN_KIND_LABEL[item.kind]}</span>
                 </button>
               </li>
             );

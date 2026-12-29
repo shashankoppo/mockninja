@@ -557,7 +557,7 @@ export function AdminQuestionsPage() {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-white">{t('admin.questionBank')}</h1>
+            <h1 className="text-2xl font-bold text-white">Question bank</h1>
             <p className="text-sm text-navy-400">{t('admin.questionBankDesc')}</p>
             {filters.status === 'REVIEW' && (
               <p className="mt-2 rounded-lg border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">

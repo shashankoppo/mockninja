@@ -140,7 +140,7 @@ export function AdminSubscriptionPlansPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-navy-900">Subscription Plans</h1>
+            <h1 className="text-2xl font-bold text-navy-900">Plans and pricing</h1>
             <p className="text-sm text-navy-500">Choose which pricing model students see, and manage its plans.</p>
           </div>
           <Button variant="primary" size="sm" onClick={() => setCreating(true)}>

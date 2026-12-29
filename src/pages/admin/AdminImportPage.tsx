@@ -232,7 +232,7 @@ export function AdminImportPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">Import Questions</h1>
+          <h1 className="text-2xl font-bold text-white">Import questions</h1>
           <p className="text-sm text-navy-400">
             Upload questions in bulk via CSV or JSON. Max {MAX_ROWS} rows / 5MB. All imports start as DRAFTS.
           </p>

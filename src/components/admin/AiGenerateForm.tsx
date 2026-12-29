@@ -172,6 +172,7 @@ export function AiGenerateForm() {
     queryClient.invalidateQueries({ queryKey: ['ai-usage-ledger'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-ops-stats'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-review-badge'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-queue'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-review-queue'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-draft-tests'] });
     queryClient.invalidateQueries({ queryKey: ['mock-tests'] });

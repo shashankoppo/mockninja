@@ -99,7 +99,7 @@ export function AdminIntegrityPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">Integrity Review</h1>
+          <h1 className="text-2xl font-bold text-navy-900">Integrity review</h1>
           <p className="text-sm text-navy-500">
             Review logged exam events. Events are records to look at, not findings. No penalty is applied automatically.
           </p>

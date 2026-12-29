@@ -51,6 +51,7 @@ export function AiReviewQueue() {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['admin-ai-review-queue'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-review-badge'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-queue'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-ops-stats'] });
   };
 

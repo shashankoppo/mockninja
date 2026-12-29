@@ -348,7 +348,7 @@ export function AdminMocksPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-white">{t('admin.mockBuilder')}</h1>
+            <h1 className="text-2xl font-bold text-white">Mock tests</h1>
             <p className="text-sm text-navy-400">{t('admin.mockBuilderDesc')}</p>
           </div>
           <div className="flex flex-wrap gap-2">

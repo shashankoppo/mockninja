@@ -77,7 +77,7 @@ export function AdminAnnouncementPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">Announcement Bar</h1>
+          <h1 className="text-2xl font-bold text-navy-900">Announcement bar</h1>
           <p className="text-sm text-navy-500">Edit, schedule, and preview the banner shown at the top of every page.</p>
         </div>
         {isError ? (

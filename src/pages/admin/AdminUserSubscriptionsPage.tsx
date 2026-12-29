@@ -255,7 +255,7 @@ export function AdminUserSubscriptionsPage() {
       <div className="space-y-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-govt-300">Admin</p>
-          <h1 className="mt-1 text-2xl font-bold govt-heading">User subscriptions</h1>
+          <h1 className="mt-1 text-2xl font-bold govt-heading">Student plans</h1>
           <p className="mt-1 text-sm text-navy-300">Grant a plan, extend expiry, or cancel an active grant when needed.</p>
         </div>
 

@@ -68,6 +68,7 @@ const PricingPage = lazy(() => import('@/pages/public/PricingPage').then((m) => 
 const FaqPage = lazy(() => import('@/pages/public/FaqPage').then((m) => ({ default: m.FaqPage })));
 const ContactPage = lazy(() => import('@/pages/public/ContactPage').then((m) => ({ default: m.ContactPage })));
 
+const AdminWorkflowsPage = lazy(() => import('@/pages/admin/AdminWorkflowsPage').then((m) => ({ default: m.AdminWorkflowsPage })));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })));
 const AdminQuestionsPage = lazy(() => import('@/pages/admin/AdminQuestionsPage').then((m) => ({ default: m.AdminQuestionsPage })));
 const AdminMocksPage = lazy(() => import('@/pages/admin/AdminMocksPage').then((m) => ({ default: m.AdminMocksPage })));
@@ -83,7 +84,7 @@ const AdminAttemptReviewPage = lazy(() => import('@/pages/admin/AdminAttemptRevi
 const AdminRankingsPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminRankingsPage })));
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminUsersPage })));
 const AdminDeletionRequestsPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminDeletionRequestsPage })));
-const AdminBillingPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminBillingPage })));
+const AdminBillingPage = lazy(() => import('@/pages/admin/AdminBillingPage').then((m) => ({ default: m.AdminBillingPage })));
 const AdminResourcesPage = lazy(() => import('@/pages/admin/AdminFormulaCardsPage').then((m) => ({ default: m.AdminFormulaCardsPage })));
 const AdminContentPage = lazy(() => import('@/pages/admin/AdminRevisionNotesPage').then((m) => ({ default: m.AdminRevisionNotesPage })));
 const AdminSupportPage = lazy(() => import('@/pages/admin/AdminPages').then((m) => ({ default: m.AdminSupportPage })));
@@ -200,6 +201,7 @@ export const appRoutes: AppRoute[] = [
 
   // Admin
   { path: '/admin', element: withAdmin(<AdminDashboardPage />) },
+  { path: '/admin/workflows', element: withAdmin(<AdminWorkflowsPage />) },
   { path: '/admin/topics', element: withAdmin(<AdminTopicsPage />) },
   { path: '/admin/questions', element: withAdmin(<AdminQuestionsPage />) },
   { path: '/admin/questions/import', element: withAdmin(<AdminImportPage />) },

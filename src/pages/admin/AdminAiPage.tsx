@@ -101,7 +101,7 @@ export function AdminAiPage() {
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="space-y-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold text-white">AI Question Studio</h1>
+            <h1 className="text-2xl font-bold text-white">AI studio</h1>
             <p className="text-sm text-navy-300">
               Generate a draft, review the questions on this page, then publish the test.
             </p>

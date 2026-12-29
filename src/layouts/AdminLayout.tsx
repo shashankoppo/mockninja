@@ -1,16 +1,14 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Bell, ChevronDown, Globe, Menu, Search, X } from 'lucide-react';
+import { Bell, ChevronDown, Globe, GraduationCap, Menu, Search, X } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { ProfileMenu } from '@/layouts/StudentLayout';
 import { AdminCommandPalette } from '@/components/admin/AdminCommandPalette';
 import { AdminPageGuide } from '@/components/admin/AdminPageGuide';
-import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
-import { countExpiringPaidSubscriptions } from '@/lib/subscription-expiry';
+import { ADMIN_QUEUE_LABEL, useAdminQueue, useMaintenanceMode } from '@/lib/admin-status';
 import {
-  filterAdminNavGroups,
+  ADMIN_NAV_GROUPS,
   isAdminNavActive,
   matchAdminNavGroup,
   matchAdminNavItem,
@@ -19,14 +17,18 @@ import {
 } from '@/lib/admin-nav';
 import { cn } from '@/lib/utils';
 
-const GROUP_STATE_KEY = 'mockninja-admin-nav-groups';
+let savedScroll = 0;
 
-function readGroupState(): Record<string, boolean> {
-  try {
-    return JSON.parse(localStorage.getItem(GROUP_STATE_KEY) || '{}') as Record<string, boolean>;
-  } catch {
-    return {};
-  }
+function CountBadge({ count, urgent }: { count: number; urgent?: boolean }) {
+  if (count <= 0) return null;
+  return (
+    <span className={cn(
+      'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums',
+      urgent ? 'bg-amber-400 text-zinc-950' : 'bg-white/15 text-zinc-100',
+    )}>
+      {count > 99 ? '99+' : count}
+    </span>
+  );
 }
 
 export function AdminLayout({ children }: { children: ReactNode }) {
@@ -35,18 +37,24 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const { profile, user, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => readGroupState());
-  const sidebarScrollRef = useRef<HTMLElement>(null);
-  const savedScrollRef = useRef(0);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const current = matchAdminNavItem(location.pathname);
   const currentGroup = matchAdminNavGroup(location.pathname);
-  const groups = useMemo(() => filterAdminNavGroups(''), []);
+  const [openGroup, setOpenGroup] = useState<string | null>(currentGroup?.id ?? null);
+  const sidebarScrollRef = useRef<HTMLElement>(null);
+  const alertsRef = useRef<HTMLDivElement>(null);
+  const { data: queue } = useAdminQueue();
+  const { data: maintenanceMode } = useMaintenanceMode();
 
-  useLayoutEffect(() => {
-    if (sidebarScrollRef.current) {
-      sidebarScrollRef.current.scrollTop = savedScrollRef.current;
-    }
-  }, [location.pathname]);
+  useEffect(() => {
+    setOpenGroup(currentGroup?.id ?? null);
+    setMobileOpen(false);
+    setAlertsOpen(false);
+  }, [currentGroup?.id, location.pathname]);
+
+  useEffect(() => {
+    if (sidebarScrollRef.current) sidebarScrollRef.current.scrollTop = savedScroll;
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -54,133 +62,57 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         event.preventDefault();
         setPaletteOpen(true);
       }
-      if (event.key === 'Escape') setPaletteOpen(false);
+      if (event.key === 'Escape') {
+        setPaletteOpen(false);
+        setAlertsOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const handleNavClick = () => {
-    if (sidebarScrollRef.current) {
-      savedScrollRef.current = sidebarScrollRef.current.scrollTop;
-    }
-    setMobileOpen(false);
-  };
+  useEffect(() => {
+    if (!alertsOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!alertsRef.current?.contains(event.target as Node)) setAlertsOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [alertsOpen]);
 
-  const toggleGroup = (id: string) => {
-    setCollapsed((currentState) => {
-      const next = { ...currentState, [id]: !currentState[id] };
-      localStorage.setItem(GROUP_STATE_KEY, JSON.stringify(next));
-      return next;
-    });
-  };
-
-  const { data: openInquiries } = useQuery({
-    queryKey: ['admin-open-inquiries-badge'],
-    queryFn: async () => {
-      const result = await supabase
-        .from('support_inquiries')
-        .select('*', { count: 'exact', head: true })
-        .in('status', ['OPEN', 'IN_PROGRESS']);
-      if (result.error) throw new Error(result.error.message);
-      return result.count ?? 0;
-    },
-    refetchInterval: 60_000,
-  });
-
-  const { data: reviewQueue } = useQuery({
-    queryKey: ['admin-ai-review-badge'],
-    queryFn: async () => {
-      const result = await supabase
-        .from('questions')
-        .select('*', { count: 'exact', head: true })
-        .eq('source', 'AI_GENERATED')
-        .eq('review_status', 'REVIEW');
-      if (result.error) throw new Error(result.error.message);
-      return result.count ?? 0;
-    },
-    refetchInterval: 60_000,
-  });
-
-  const { data: expiringSubscriptions } = useQuery({
-    queryKey: ['admin-expiring-subscriptions-badge'],
-    queryFn: countExpiringPaidSubscriptions,
-    refetchInterval: 60_000,
-  });
-
-  const { data: maintenanceMode } = useQuery({
-    queryKey: ['admin-dashboard-maintenance'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('platform_settings')
-        .select('value')
-        .eq('key', 'maintenance_mode')
-        .maybeSingle();
-      if (error) throw error;
-      return data?.value?.enabled === true;
-    },
-    refetchInterval: 60_000,
-  });
-
-  const badgeCount = (badge?: AdminNavBadge) => {
-    if (badge === 'open-inquiries') return openInquiries ?? 0;
-    if (badge === 'ai-review') return reviewQueue ?? 0;
-    if (badge === 'expiring-subscriptions') return expiringSubscriptions ?? 0;
-    return 0;
-  };
+  const badgeCount = (badge?: AdminNavBadge) => (badge ? queue?.badges[badge] ?? 0 : 0);
+  const alerts = (Object.keys(ADMIN_QUEUE_LABEL) as AdminNavBadge[])
+    .map((key) => ({ key, count: badgeCount(key), ...ADMIN_QUEUE_LABEL[key] }))
+    .filter((alert) => alert.count > 0);
+  const urgentCount = alerts.filter((a) => a.urgent).reduce((sum, a) => sum + a.count, 0);
 
   const handleSignOut = async () => {
     await signOut();
     navigate('/', { replace: true });
   };
 
-  const renderItem = (item: AdminNavItem, mobile: boolean) => {
+  const renderItem = (item: AdminNavItem, nested: boolean) => {
     const Icon = item.icon;
     const active = isAdminNavActive(location.pathname, item);
-    const badge = badgeCount(item.badge);
     return (
       <NavLink
         key={item.to}
         to={item.to}
         end={item.end}
         title={item.hint}
-        onClick={mobile ? () => setMobileOpen(false) : handleNavClick}
+        onClick={() => { savedScroll = sidebarScrollRef.current?.scrollTop ?? 0; }}
         className={cn(
-          'flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium transition-colors',
-          active ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-white',
+          'relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium transition-colors',
+          active ? 'bg-sky-500/15 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-white',
         )}
       >
-        <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-white' : 'text-zinc-500')} aria-hidden />
+        {active && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-sky-400" aria-hidden />}
+        {!nested && <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-sky-300' : 'text-zinc-500')} aria-hidden />}
         <span className="min-w-0 flex-1 truncate">{item.label}</span>
-        {badge > 0 && (
-          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-100 px-1 text-[10px] font-semibold text-zinc-900">
-            {badge}
-          </span>
-        )}
+        <CountBadge count={badgeCount(item.badge)} urgent={item.badge ? ADMIN_QUEUE_LABEL[item.badge].urgent : false} />
       </NavLink>
     );
   };
-
-  const renderNavGroups = (mobile: boolean) => (
-    <>
-      {groups.map((group) => {
-        const closed = collapsed[group.id];
-        return (
-          <div key={group.id} className="space-y-0.5">
-            <button
-              type="button"
-              onClick={() => toggleGroup(group.id)}
-              className="flex h-7 w-full items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-300"
-            >
-              {group.label}
-              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', closed && '-rotate-90')} />
-            </button>
-            {!closed && group.items.map((item) => renderItem(item, mobile))}
-          </div>
-        );
-      })}
-    </>
-  );
 
   const sidebar = (mobile: boolean) => (
     <>
@@ -192,27 +124,59 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </button>
         )}
       </div>
-      <div className="border-b border-white/10 p-2">
+      <div className="p-2">
         <button
           type="button"
-          onClick={() => setPaletteOpen(true)}
+          onClick={() => { setMobileOpen(false); setPaletteOpen(true); }}
           className="flex h-8 w-full items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-2 text-left text-[13px] text-zinc-500 hover:border-white/20 hover:text-zinc-300"
         >
           <Search className="h-3.5 w-3.5" aria-hidden />
-          <span className="flex-1">Search</span>
+          <span className="flex-1">Find a page</span>
           <kbd className="rounded border border-white/10 px-1 text-[10px]">Ctrl K</kbd>
         </button>
       </div>
-      <nav ref={mobile ? undefined : sidebarScrollRef} className="flex-1 space-y-3 overflow-y-auto p-2 [overscroll-behavior:contain]">
-        {renderNavGroups(mobile)}
+      <nav ref={mobile ? undefined : sidebarScrollRef} aria-label="Admin" className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-3 [overscroll-behavior:contain]">
+        {ADMIN_NAV_GROUPS.map((group) => {
+          if (group.id === 'overview') {
+            return <div key={group.id} className="mb-2 space-y-0.5 border-b border-white/[0.06] pb-2">{group.items.map((item) => renderItem(item, false))}</div>;
+          }
+          const Icon = group.icon;
+          const open = openGroup === group.id;
+          const here = currentGroup?.id === group.id;
+          const total = group.items.reduce((sum, item) => sum + badgeCount(item.badge), 0);
+          const urgent = group.items.some((item) => item.badge && ADMIN_QUEUE_LABEL[item.badge].urgent && badgeCount(item.badge) > 0);
+          return (
+            <div key={group.id}>
+              <button
+                type="button"
+                aria-expanded={open}
+                title={group.description}
+                onClick={() => setOpenGroup(open ? null : group.id)}
+                className={cn(
+                  'flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-[13px] font-medium transition-colors hover:bg-white/5 hover:text-white',
+                  here || open ? 'text-white' : 'text-zinc-400',
+                )}
+              >
+                <Icon className={cn('h-4 w-4 shrink-0', here ? 'text-sky-300' : 'text-zinc-500')} aria-hidden />
+                <span className="flex-1 text-left">{group.label}</span>
+                {!open && <CountBadge count={total} urgent={urgent} />}
+                <ChevronDown className={cn('h-3.5 w-3.5 text-zinc-600 transition-transform', !open && '-rotate-90')} aria-hidden />
+              </button>
+              {open && (
+                <div className="mb-1 ml-4 mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
+                  {group.items.map((item) => renderItem(item, true))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
-      <div className="space-y-1 border-t border-white/10 p-2">
-        <Link to="/" className="flex h-8 items-center gap-2 rounded-md px-2 text-[13px] font-medium text-zinc-400 hover:bg-white/5 hover:text-white">
-          <Globe className="h-4 w-4" />
-          View website
+      <div className="grid grid-cols-2 gap-1 border-t border-white/10 p-2">
+        <Link to="/" className="flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium text-zinc-400 hover:bg-white/5 hover:text-white">
+          <Globe className="h-3.5 w-3.5" aria-hidden /> Website
         </Link>
-        <Link to="/dashboard" className="flex h-8 items-center gap-2 rounded-md px-2 text-[13px] font-medium text-zinc-400 hover:bg-white/5 hover:text-white">
-          Student portal
+        <Link to="/dashboard" className="flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium text-zinc-400 hover:bg-white/5 hover:text-white">
+          <GraduationCap className="h-3.5 w-3.5" aria-hidden /> Student view
         </Link>
       </div>
     </>
@@ -220,7 +184,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="admin-console workspace-surface fixed inset-0 flex overflow-hidden bg-[#09090b] text-zinc-100">
-      <aside className="relative z-30 hidden h-full w-[240px] shrink-0 flex-col border-r border-white/10 bg-[#0c0c0e] md:flex">
+      <aside className="relative z-30 hidden h-full w-[232px] shrink-0 flex-col border-r border-white/10 bg-[#0c0c0e] md:flex">
         {sidebar(false)}
       </aside>
 
@@ -260,31 +224,50 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             </nav>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <span className={cn(
-              'hidden rounded-full px-2 py-0.5 text-[11px] font-semibold sm:inline',
-              maintenanceMode ? 'bg-amber-500/15 text-amber-200' : 'bg-emerald-500/15 text-emerald-200',
-            )}>
-              {maintenanceMode ? 'Maintenance' : 'Live'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="hidden h-8 items-center gap-2 rounded-md border border-white/10 px-2 text-[12px] text-zinc-400 hover:bg-white/5 hover:text-white sm:inline-flex"
-            >
-              <Search className="h-3.5 w-3.5" />
-              Search
-            </button>
             <Link
-              to="/admin/user-subscriptions"
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-white"
-              aria-label={`Subscription expiry alerts: ${expiringSubscriptions ?? 0} expiring soon`}
-              title="Paid plans expiring soon"
-            >
-              <Bell className="h-4 w-4" aria-hidden />
-              {(expiringSubscriptions ?? 0) > 0 && (
-                <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-400" />
+              to="/admin/settings?tab=platform"
+              title="Change site availability"
+              className={cn(
+                'hidden items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold sm:inline-flex',
+                maintenanceMode ? 'bg-amber-500/15 text-amber-200' : 'bg-emerald-500/15 text-emerald-200',
               )}
+            >
+              <span className={cn('h-1.5 w-1.5 rounded-full', maintenanceMode ? 'bg-amber-400' : 'bg-emerald-400')} aria-hidden />
+              {maintenanceMode ? 'Maintenance' : 'Live'}
             </Link>
+            <div className="relative" ref={alertsRef}>
+              <button
+                type="button"
+                onClick={() => setAlertsOpen((value) => !value)}
+                aria-expanded={alertsOpen}
+                className="relative inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-white"
+                aria-label={`Needs attention: ${alerts.length} queues`}
+              >
+                <Bell className="h-4 w-4" aria-hidden />
+                {alerts.length > 0 && (
+                  <span className={cn('absolute right-1 top-1 h-2 w-2 rounded-full', urgentCount > 0 ? 'bg-amber-400' : 'bg-sky-400')} />
+                )}
+              </button>
+              {alertsOpen && (
+                <div className="absolute right-0 top-10 z-40 w-72 overflow-hidden rounded-xl border border-white/10 bg-[#111113] shadow-2xl">
+                  <p className="border-b border-white/10 px-3 py-2 text-xs font-semibold text-white">Needs attention</p>
+                  {alerts.length === 0 ? (
+                    <p className="px-3 py-4 text-xs text-zinc-400">Nothing is waiting right now.</p>
+                  ) : (
+                    <ul className="divide-y divide-white/[0.06]">
+                      {alerts.map((alert) => (
+                        <li key={alert.key}>
+                          <Link to={alert.to} className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5">
+                            {alert.label}
+                            <CountBadge count={alert.count} urgent={alert.urgent} />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
             {(profile || user) && (
               <ProfileMenu
                 fullName={profile?.full_name || user?.email || ''}

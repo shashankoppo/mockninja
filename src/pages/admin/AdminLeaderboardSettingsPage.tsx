@@ -97,7 +97,7 @@ export function AdminLeaderboardSettingsPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">Leaderboard Settings</h1>
+          <h1 className="text-2xl font-bold text-navy-900">Leaderboard settings</h1>
           <p className="text-sm text-navy-500">Decide when the public leaderboard shows rankings and which subjects it covers.</p>
         </div>
 

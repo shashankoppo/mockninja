@@ -73,7 +73,7 @@ export function AdminWatermarkSettingsPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">Watermark Policy</h1>
+          <h1 className="text-2xl font-bold text-navy-900">Watermarks</h1>
           <p className="text-sm text-navy-500">
             A watermark is a deterrent. It discourages screenshots and photos but does not prevent copying.
           </p>

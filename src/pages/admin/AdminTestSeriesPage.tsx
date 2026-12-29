@@ -178,7 +178,7 @@ export function AdminTestSeriesPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-white">Test Series</h1>
+            <h1 className="text-2xl font-bold text-white">Test series</h1>
             <p className="text-sm text-navy-400">Create curated series that group published mock tests together.</p>
           </div>
           <Button variant="primary" size="sm" onClick={() => setShowCreate((v) => !v)}>

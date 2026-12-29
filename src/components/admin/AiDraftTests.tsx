@@ -50,6 +50,7 @@ export function AiDraftTests() {
     queryClient.invalidateQueries({ queryKey: ['mock-tests'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-review-queue'] });
     queryClient.invalidateQueries({ queryKey: ['admin-ai-review-badge'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-queue'] });
   };
 
   const publish = async (test: DraftTest) => {

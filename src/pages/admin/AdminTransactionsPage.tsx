@@ -222,7 +222,7 @@ export function AdminTransactionsPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">Transactions & Refunds</h1>
+          <h1 className="text-2xl font-bold text-white">Payments and refunds</h1>
           <p className="text-sm text-navy-400">Full visibility into payments, coupon redemptions, revenue, and refund requests.</p>
         </div>
 

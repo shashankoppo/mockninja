@@ -104,7 +104,7 @@ export function AdminQuestionReportsPage() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[.16em] text-govt-300">Quality control</p>
-            <h1 className="mt-2 text-2xl font-bold text-white">Question reports</h1>
+            <h1 className="mt-2 text-2xl font-bold text-white">Reported questions</h1>
             <p className="mt-1 text-sm text-navy-300">Review student feedback about incorrect, ambiguous, or broken questions.</p>
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className="h-4 w-4" /> Refresh</Button>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
@@ -14,16 +14,12 @@ import { toast } from '@/lib/toast';
 import { isAllowedSocialUrl } from '@/lib/social-platforms';
 import { DEFAULT_SUPPORT_EMAIL } from '@/lib/site-settings';
 import {
-  Clock, RefreshCw, Save, Search, Users, Trophy, ShieldCheck,
-  CreditCard, FolderOpen, LayoutTemplate,
-  AlertTriangle, Eye, Activity, DollarSign, FileText,
-  Bell, Lock, Database, BarChart3, X, Plus, Trash2, Shield,
+  RefreshCw, Save, Search, Trophy, ShieldCheck, LayoutTemplate,
+  AlertTriangle, Eye, FileText, Bell, BarChart3, X, Plus, Trash2, Shield,
   Loader2, Upload,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { requireCount } from '@/lib/count';
-import { PaymentGatewayCard } from '@/components/admin/PaymentGatewayCard';
-import { MailGatewayCard } from '@/components/admin/MailGatewayCard';
+import { AdminPageHeader, AdminTabs, AdminTag } from '@/components/admin/AdminUi';
 import { ErrorState } from '@/components/common/ErrorState';
 import { publishMockTest } from '@/lib/admin-mock-publish';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
@@ -96,7 +92,7 @@ export function AdminExamSettingsPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">{t('admin.examSettingsTitle' as string) || 'Exam Settings'}</h1>
+          <h1 className="text-2xl font-bold text-navy-900">Exam rules</h1>
           <p className="text-sm text-navy-500">This page changes timing and marking. Create and publish the papers themselves in Mock tests.</p>
           <Link to="/admin/mocks" className="mt-2 inline-flex text-sm font-semibold text-govt-700 underline">Open mock tests</Link>
         </div>
@@ -388,7 +384,7 @@ export function AdminUsersPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">{t('admin.usersTitle' as string) || 'Users'}</h1>
+          <h1 className="text-2xl font-bold text-navy-900">Students</h1>
           <p className="text-sm text-navy-500">Search users, manage roles, suspend accounts, and remove users with complete data deletion. <Link to="/admin/users/deletions" className="font-semibold text-govt-300 underline">Open deletion requests</Link>.</p>
         </div>
 
@@ -725,7 +721,7 @@ export function AdminDeletionRequestsPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">Deletion Requests</h1>
+          <h1 className="text-2xl font-bold text-navy-900">Deletion requests</h1>
           <p className="text-sm text-navy-500">Track student and admin-initiated account deletion requests.</p>
         </div>
         {isError ? <ErrorState title="Could not load deletion requests" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
@@ -928,105 +924,6 @@ export function AdminRankingsPage() {
 /* ──────────────────────────── Proctoring ──────────────────────────── */
 
 /* ──────────────────────────── Billing ──────────────────────────── */
-
-export function AdminBillingPage() {
-  const { t } = useTranslation();
-  const { data: usage, isLoading: usageLoading, isError: usageError, error: usageLoadError, refetch: refetchUsage } = useQuery({
-    queryKey: ['admin-ai-usage'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('ai_usage_ledger')
-        .select('id, purpose, tokens_in, tokens_out, cost_paise, created_at, created_by')
-        .order('created_at', { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return data || [];
-    },
-  });
-
-  const { data: userCounts } = useQuery({
-    queryKey: ['admin-billing-users'],
-    queryFn: async () => {
-      const { count: total, error: totalError } = await supabase.from('profiles').select('*', { count: 'exact', head: true });
-      if (totalError) throw totalError;
-      const { count: students, error: studentError } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'STUDENT');
-      if (studentError) throw studentError;
-      return { total: total ?? 0, students: students ?? 0 };
-    },
-  });
-
-  const { data: sales } = useQuery({
-    queryKey: ['admin-billing-sales'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('transactions')
-        .select('amount_inr, status, created_at')
-        .eq('status', 'SUCCESS');
-      if (error) throw error;
-      const rows = data || [];
-      const monthStart = new Date();
-      monthStart.setDate(1);
-      monthStart.setHours(0, 0, 0, 0);
-      return {
-        total: rows.reduce((sum, row) => sum + Number(row.amount_inr || 0), 0),
-        month: rows
-          .filter((row) => new Date(row.created_at).getTime() >= monthStart.getTime())
-          .reduce((sum, row) => sum + Number(row.amount_inr || 0), 0),
-        count: rows.length,
-      };
-    },
-  });
-
-  const totalCost = (usage || []).reduce((sum: number, u: Record<string, unknown>) => sum + Number(u.cost_paise || 0), 0);
-
-  return (
-    <AdminLayout>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-navy-900">{t('admin.billingTitle' as string) || 'Billing'}</h1>
-          <p className="text-sm text-navy-500">Razorpay keys, plan sales, and AI usage. Prices and students are managed on their own pages.</p>
-        </div>
-
-        <PaymentGatewayCard />
-        <MailGatewayCard />
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-govt-100"><Users className="h-5 w-5 text-govt-700" /></div><div><p className="text-2xl font-bold text-navy-900">{userCounts?.total ?? '—'}</p><p className="text-xs text-navy-500">Total Users</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100"><CreditCard className="h-5 w-5 text-blue-700" /></div><div><p className="text-2xl font-bold text-navy-900">{userCounts?.students ?? '—'}</p><p className="text-xs text-navy-500">Students</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100"><DollarSign className="h-5 w-5 text-amber-700" /></div><div><p className="text-2xl font-bold text-navy-900">₹{(totalCost / 100).toFixed(2)}</p><p className="text-xs text-navy-500">AI Cost (Total)</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100"><DollarSign className="h-5 w-5 text-emerald-700" /></div><div><p className="text-2xl font-bold text-navy-900">₹{sales?.total ?? 0}</p><p className="text-xs text-navy-500">Successful sales</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100"><CreditCard className="h-5 w-5 text-emerald-700" /></div><div><p className="text-2xl font-bold text-navy-900">₹{sales?.month ?? 0}</p><p className="text-xs text-navy-500">Sales this month</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy-100"><CreditCard className="h-5 w-5 text-navy-700" /></div><div><p className="text-2xl font-bold text-navy-900">{sales?.count ?? 0}</p><p className="text-xs text-navy-500">Paid transactions · <Link to="/admin/transactions" className="underline">Open ledger</Link></p></div></div></CardContent></Card>
-        </div>
-
-        {usageError ? <ErrorState title="Could not load AI usage" description={usageLoadError instanceof Error ? usageLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchUsage(); }}>Try again</Button>} /> : usageLoading ? <Skeleton className="h-48 w-full" /> : (
-          <Card>
-            <CardHeader><CardTitle className="text-base">AI Usage Ledger</CardTitle></CardHeader>
-            <CardContent className="overflow-x-auto p-0">
-              <table className="w-full text-sm">
-                <thead className="bg-navy-50 text-left text-xs uppercase text-navy-500">
-                  <tr><th className="px-4 py-3">Purpose</th><th className="px-4 py-3">Tokens In</th><th className="px-4 py-3">Tokens Out</th><th className="px-4 py-3">Cost</th><th className="px-4 py-3">Date</th></tr>
-                </thead>
-                <tbody className="divide-y divide-navy-100">
-                  {(usage || []).map((u: Record<string, unknown>) => (
-                    <tr key={u.id as string}>
-                      <td className="px-4 py-3 font-medium text-navy-800">{u.purpose as string}</td>
-                      <td className="px-4 py-3 tabular-nums text-navy-600">{u.tokens_in as number}</td>
-                      <td className="px-4 py-3 tabular-nums text-navy-600">{u.tokens_out as number}</td>
-                      <td className="px-4 py-3 font-semibold text-navy-800">₹{(Number(u.cost_paise) / 100).toFixed(2)}</td>
-                      <td className="px-4 py-3 text-xs text-navy-500">{new Date(u.created_at as string).toLocaleString()}</td>
-                    </tr>
-                  ))}
-                  {(!usage || usage.length === 0) && <tr><td colSpan={5} className="px-4 py-6 text-center text-navy-400">No AI usage recorded yet.</td></tr>}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </AdminLayout>
-  );
-}
 
 /* ──────────────────────────── Resources ──────────────────────────── */
 
@@ -1277,7 +1174,7 @@ export function AdminSupportPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">{t('admin.supportTitle' as string) || 'Support'}</h1>
+          <h1 className="text-2xl font-bold text-navy-900">Support inbox</h1>
           <p className="text-sm text-navy-500">Review contact-form messages and logged-in student tickets, including follow-ups. Notification log is shown below.</p>
         </div>
 
@@ -1473,8 +1370,12 @@ const FEATURE_TOGGLES: { key: string; label: string; desc: string; icon: typeof 
   { key: 'feature_email_otp', label: 'Email OTP Verification', desc: 'Require 6-digit email code after signup', icon: ShieldCheck },
 ];
 
+type SettingsTab = 'features' | 'platform' | 'account';
+
 export function AdminSettingsPage() {
-  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('tab');
+  const tab: SettingsTab = requested === 'platform' || requested === 'account' ? requested : 'features';
   const queryClient = useQueryClient();
   const { profile, user, refreshProfile } = useAuth();
   const [fullName, setFullName] = useState<string>(profile?.full_name || '');
@@ -1483,28 +1384,6 @@ export function AdminSettingsPage() {
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [textEdits, setTextEdits] = useState<Record<string, string>>({});
   const [savingText, setSavingText] = useState<string | null>(null);
-
-  const { data: stats } = useQuery({
-    queryKey: ['admin-settings-stats'],
-    queryFn: async () => {
-      const [profiles, chapters] = await Promise.all([
-        supabase.from('profiles').select('*', { count: 'exact', head: true }),
-        supabase.from('chapters').select('*', { count: 'exact', head: true }),
-      ]);
-      return {
-        profiles: requireCount(profiles, 'profiles'),
-        chapters: requireCount(chapters, 'chapters'),
-      };
-    },
-  });
-
-  const { data: migrations } = useQuery({
-    queryKey: ['admin-migrations'],
-    queryFn: async () => {
-      const { error } = await supabase.rpc('get_mock_leaderboard', { p_mock_test_id: '00000000-0000-0000-0000-000000000000', p_limit: 1 });
-      return { rpcOk: !error };
-    },
-  });
 
   const { data: settings, isLoading: settingsLoading, isError: settingsError, error: settingsLoadError, refetch: refetchSettings } = useQuery<PlatformSetting[]>({
     queryKey: ['platform-settings'],
@@ -1529,6 +1408,7 @@ export function AdminSettingsPage() {
       toast.success(`${key.replace('feature_', '').replace(/_/g, ' ')} ${enabled ? 'enabled' : 'disabled'}`);
       queryClient.invalidateQueries({ queryKey: ['platform-settings'] });
       queryClient.invalidateQueries({ queryKey: ['site-settings'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-maintenance'] });
     }
   };
 
@@ -1569,7 +1449,6 @@ export function AdminSettingsPage() {
     } else {
       toast.success('Your details have been updated.');
       queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
-      queryClient.invalidateQueries({ queryKey: ['admin-settings-stats'] });
       await refreshProfile();
     }
   };
@@ -1581,19 +1460,19 @@ export function AdminSettingsPage() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-navy-900">{t('admin.settingsTitle' as string) || 'Settings'}</h1>
-          <p className="text-sm text-navy-500">System overview, admin info, and platform health.</p>
-        </div>
+        <AdminPageHeader title="Platform settings" description="Control student features, site availability, and your admin account." />
+        <AdminTabs
+          label="Settings sections"
+          value={tab}
+          onChange={(next) => setParams(next === 'features' ? {} : { tab: next }, { replace: true })}
+          tabs={[
+            { id: 'features', label: 'Student features' },
+            { id: 'platform', label: 'Platform', mark: maintenanceMode ? <AdminTag tone="warn">Maintenance</AdminTag> : undefined },
+            { id: 'account', label: 'My account' },
+          ]}
+        />
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-govt-100"><Database className="h-5 w-5 text-govt-700" /></div><div><p className="text-2xl font-bold text-navy-900">{stats?.profiles ?? '—'}</p><p className="text-xs text-navy-500">Profiles</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100"><FolderOpen className="h-5 w-5 text-blue-700" /></div><div><p className="text-2xl font-bold text-navy-900">{stats?.chapters ?? '—'}</p><p className="text-xs text-navy-500">Chapters</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100"><Lock className="h-5 w-5 text-emerald-700" /></div><div><p className="text-2xl font-bold text-navy-900">RLS</p><p className="text-xs text-navy-500">All tables enabled</p></div></div></CardContent></Card>
-          <Card><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100"><Activity className="h-5 w-5 text-amber-700" /></div><div><p className="text-2xl font-bold text-navy-900">{migrations?.rpcOk ? 'OK' : '—'}</p><p className="text-xs text-navy-500">RPC Health</p></div></div></CardContent></Card>
-        </div>
-
-        {/* Admin Account */}
+        {tab === 'account' && (
         <Card>
           <CardHeader><CardTitle className="text-base">Admin Account</CardTitle><CardDescription>Edit your personal details. Changes apply across the admin panel and dashboard.</CardDescription></CardHeader>
           <CardContent className="space-y-4">
@@ -1633,8 +1512,9 @@ export function AdminSettingsPage() {
             </div>
           </CardContent>
         </Card>
+        )}
 
-        {/* Platform Configuration */}
+        {tab === 'platform' && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Platform Configuration</CardTitle>
@@ -1677,8 +1557,9 @@ export function AdminSettingsPage() {
             )}
           </CardContent>
         </Card>
+        )}
 
-        {/* Feature Toggles */}
+        {tab === 'features' && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Feature Toggles</CardTitle>
@@ -1703,20 +1584,24 @@ export function AdminSettingsPage() {
                         <p className="text-xs text-navy-300">{feat.desc}</p>
                       </div>
                     </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                    <AdminTag tone={enabled ? 'good' : 'neutral'} dot>{enabled ? 'On' : 'Off'}</AdminTag>
                     <Switch
                       checked={enabled}
                       onClick={() => toggleFeature(feat.key, !enabled)}
                       disabled={isSaving}
                       label={`${enabled ? 'Disable' : 'Enable'} ${feat.label}`}
                     />
+                    </div>
                   </div>
                 );
               })
             )}
           </CardContent>
         </Card>
+        )}
 
-        {/* Maintenance Mode */}
+        {tab === 'platform' && (
         <Card className={cn(maintenanceMode ? 'border-amber-400/40 bg-amber-500/10' : 'border-white/10')}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base text-white">
@@ -1737,7 +1622,10 @@ export function AdminSettingsPage() {
               </div>
               <Switch
                 checked={maintenanceMode}
-                onClick={() => toggleFeature('maintenance_mode', !maintenanceMode)}
+                onClick={() => {
+                  if (!maintenanceMode && !window.confirm('Turn on maintenance mode? Students will not be able to use the site.')) return;
+                  void toggleFeature('maintenance_mode', !maintenanceMode);
+                }}
                 disabled={savingKey === 'maintenance_mode'}
                 label="Toggle maintenance mode"
                 tone="amber"
@@ -1745,31 +1633,7 @@ export function AdminSettingsPage() {
             </div>
           </CardContent>
         </Card>
-
-        {/* Platform Features (static info) */}
-        <Card>
-          <CardHeader><CardTitle className="text-base">System Information</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            {[
-              { label: 'Row Level Security', value: 'Enabled on all tables', icon: Lock, color: 'text-emerald-600' },
-              { label: 'Server-side Grading', value: 'Edge function (exam)', icon: ShieldCheck, color: 'text-emerald-600' },
-              { label: 'Timer Preferences', value: 'Standard / Custom / Untimed', icon: Clock, color: 'text-blue-600' },
-              { label: 'National Leaderboard', value: 'Per-mock + per-subject', icon: Trophy, color: 'text-amber-600' },
-              { label: 'Notification System', value: 'Inactive nudges + guardian consent', icon: Bell, color: 'text-navy-600' },
-            ].map((f) => {
-              const Icon = f.icon;
-              return (
-                <div key={f.label} className="flex items-center gap-3 rounded-lg border border-navy-200 p-3">
-                  <Icon className={cn('h-5 w-5', f.color)} />
-                  <div>
-                    <p className="text-sm font-medium text-navy-900">{f.label}</p>
-                    <p className="text-xs text-navy-500">{f.value}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
+        )}
       </div>
     </AdminLayout>
   );
@@ -1943,7 +1807,7 @@ export function AdminSiteSettingsPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">Site Settings</h1>
+          <h1 className="text-2xl font-bold text-navy-900">Site details</h1>
           <p className="text-sm text-navy-500">Contact desks, social links, and global site settings. Edit a draft, then publish.</p>
         </div>
 
