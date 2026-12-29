@@ -1791,6 +1791,8 @@ export function AdminSiteSettingsPage() {
     seo_description: 'Master JEE Main with NTA-style mock tests and practice questions.',
     share_image: '',
     legal_entity_name: '',
+    gstin: '',
+    billing_address: '',
     copyright_line: '© 2026 Mock Ninja. All rights reserved.',
     grievance_officer_name: '',
     grievance_officer_email: '',
@@ -1844,6 +1846,9 @@ export function AdminSiteSettingsPage() {
   const getSettingsError = (): string | null => {
     if (!validateEmail(global.support_email)) return 'Support email is invalid.';
     if (global.grievance_officer_email && !validateEmail(global.grievance_officer_email)) return 'Grievance officer email is invalid.';
+    if (global.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(global.gstin.trim().toUpperCase())) {
+      return 'GSTIN must be a valid 15-character Indian GST number.';
+    }
     for (const link of socialLinks) {
       if (!isAllowedSocialUrl(link.platform, link.url)) {
         return `Social link for ${link.platform} must be an https link on that platform's domain.`;
@@ -2032,6 +2037,25 @@ export function AdminSiteSettingsPage() {
                   type="text"
                   value={global.legal_entity_name}
                   onChange={(e) => setGlobal({ ...global, legal_entity_name: e.target.value })}
+                  className="w-full rounded-lg border border-navy-300 bg-white px-3 py-2.5 text-sm text-navy-900 focus:border-govt-500 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-navy-700">GSTIN</label>
+                <input
+                  type="text"
+                  value={global.gstin || ''}
+                  onChange={(e) => setGlobal({ ...global, gstin: e.target.value.toUpperCase() })}
+                  placeholder="22AAAAA0000A1Z5"
+                  className="w-full rounded-lg border border-navy-300 bg-white px-3 py-2.5 text-sm text-navy-900 focus:border-govt-500 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-navy-700">Billing address</label>
+                <textarea
+                  value={global.billing_address || ''}
+                  onChange={(e) => setGlobal({ ...global, billing_address: e.target.value })}
+                  rows={3}
                   className="w-full rounded-lg border border-navy-300 bg-white px-3 py-2.5 text-sm text-navy-900 focus:border-govt-500 focus:outline-none"
                 />
               </div>

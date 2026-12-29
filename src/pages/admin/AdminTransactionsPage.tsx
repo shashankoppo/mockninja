@@ -12,9 +12,12 @@ import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { firstRelation } from '@/lib/nested';
+import { buildInvoiceHtml, downloadInvoiceHtml, invoiceBreakdown } from '@/lib/invoice';
+import { usePublicSettings } from '@/lib/queries';
+import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
 import {
   Search, CheckCircle2, XCircle, AlertCircle,
-  RotateCcw, TrendingUp, DollarSign, Receipt, X, Eye, RefreshCw,
+  RotateCcw, TrendingUp, DollarSign, Receipt, X, Eye, RefreshCw, Download,
 } from 'lucide-react';
 
 interface Transaction {
@@ -25,6 +28,7 @@ interface Transaction {
   amount_inr: number;
   original_amount_inr: number;
   discount_inr: number;
+  referral_discount_inr?: number;
   status: string;
   payment_method: string | null;
   failure_reason: string | null;
@@ -64,6 +68,8 @@ const statusConfig: Record<string, { label: string; variant: 'success' | 'error'
 export function AdminTransactionsPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const { data: supportEmail = DEFAULT_SUPPORT_EMAIL } = useSupportEmail();
+  const { data: publicSettings } = usePublicSettings();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [search, setSearch] = useState('');
   const [selectedTxn, setSelectedTxn] = useState<Transaction | null>(null);
@@ -78,7 +84,7 @@ export function AdminTransactionsPage() {
       const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
       let q = supabase
         .from('transactions')
-        .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, refund_amount_inr, refund_reason, refunded_at, created_at, razorpay_payment_id, plan:plan_id(name), user:user_id(email, full_name), promo:promo_code_id(code)')
+        .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, referral_discount_inr, status, payment_method, failure_reason, refund_amount_inr, refund_reason, refunded_at, created_at, razorpay_payment_id, plan:plan_id(name), user:user_id(email, full_name), promo:promo_code_id(code)')
         .order('created_at', { ascending: false })
         .range(page * 50, page * 50 + 49);
       if (statusFilter !== 'ALL') q = q.eq('status', statusFilter);
@@ -401,6 +407,39 @@ export function AdminTransactionsPage() {
                 {selectedTxn.refund_reason && <DetailRow label="Refund Reason" value={selectedTxn.refund_reason} />}
                 {selectedTxn.refunded_at && <DetailRow label="Refunded At" value={new Date(selectedTxn.refunded_at).toLocaleString()} />}
                 <DetailRow label="Date" value={new Date(selectedTxn.created_at).toLocaleString()} />
+                {(selectedTxn.status === 'SUCCESS' || selectedTxn.status === 'REFUND_PENDING' || selectedTxn.status === 'REFUNDED') && (
+                  <div className="pt-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const { gst, taxable } = invoiceBreakdown(selectedTxn);
+                        downloadInvoiceHtml(selectedTxn.invoice_number, buildInvoiceHtml({
+                          invoiceNumber: selectedTxn.invoice_number,
+                          createdAt: selectedTxn.created_at,
+                          status: selectedTxn.status,
+                          billedTo: selectedTxn.user?.email || 'Customer',
+                          planName: selectedTxn.plan?.name || 'Subscription',
+                          originalAmount: selectedTxn.original_amount_inr,
+                          discount: selectedTxn.discount_inr,
+                          referralDiscount: selectedTxn.referral_discount_inr ?? 0,
+                          paymentMethod: selectedTxn.payment_method,
+                          amountInr: selectedTxn.amount_inr,
+                          taxable,
+                          gst,
+                          seller: {
+                            legal_entity_name: publicSettings?.legal_entity_name,
+                            gstin: publicSettings?.gstin,
+                            billing_address: publicSettings?.billing_address,
+                            support_email: supportEmail,
+                          },
+                        }));
+                      }}
+                    >
+                      <Download className="h-4 w-4" /> Download invoice
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

@@ -58,7 +58,14 @@ const NOTIF_TYPE_LABELS: Record<string, { title: string; icon: typeof Bell; colo
   PLAN_EXPIRING: { title: 'Plan ending soon', icon: Bell, color: 'text-amber-300 bg-amber-500/15' },
   PLAN_EXPIRED: { title: 'Paid plan ended', icon: Bell, color: 'text-amber-300 bg-amber-500/15' },
   REFUND_APPROVED: { title: 'Refund approved', icon: Bell, color: 'text-govt-300 bg-govt-500/15' },
+  REFUND_REJECTED: { title: 'Refund declined', icon: Bell, color: 'text-amber-300 bg-amber-500/15' },
   DAILY_PRACTICE: { title: 'Daily practice', icon: Bell, color: 'text-saffron-300 bg-saffron-500/15' },
+  AMOUNT_MISMATCH: { title: 'Payment amount mismatch', icon: Bell, color: 'text-red-300 bg-red-500/15' },
+  WEEKLY_REPORT: { title: 'Weekly performance report', icon: Bell, color: 'text-govt-300 bg-govt-500/15' },
+  NEW_TEST: { title: 'New mock test', icon: Bell, color: 'text-saffron-300 bg-saffron-500/15' },
+  NEW_MOCK: { title: 'New mock test', icon: Bell, color: 'text-saffron-300 bg-saffron-500/15' },
+  LEADERBOARD_RANK: { title: 'Leaderboard rank', icon: TrendingUp, color: 'text-emerald-300 bg-emerald-500/15' },
+  LEADERBOARD_OVERTAKE: { title: 'Leaderboard rank changed', icon: TrendingUp, color: 'text-amber-300 bg-amber-500/15' },
 };
 
 function NotificationDropdown({ onClose }: { onClose: () => void }) {

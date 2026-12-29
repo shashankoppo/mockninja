@@ -7,10 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 interface MailStatus {
   resend_key_set: boolean;
   from_email: string;
+  webhook_secret_set?: boolean;
+  dispatch_secret_set?: boolean;
+  dispatch_url?: string;
+  webhook_url?: string;
 }
 
 const inputClass =
@@ -20,6 +25,9 @@ export function MailGatewayCard() {
   const queryClient = useQueryClient();
   const [apiKey, setApiKey] = useState('');
   const [fromEmail, setFromEmail] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState('');
+  const [dispatchSecret, setDispatchSecret] = useState('');
+  const [dispatchUrl, setDispatchUrl] = useState('');
   const [saving, setSaving] = useState(false);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -33,16 +41,28 @@ export function MailGatewayCard() {
 
   const save = async () => {
     setSaving(true);
-    const { error: saveError } = await supabase.rpc('admin_save_mail_settings', {
+    const payload = {
       p_resend_api_key: apiKey,
       p_from_email: fromEmail.trim() || data?.from_email || '',
-    });
+      p_resend_webhook_secret: webhookSecret,
+      p_dispatch_secret: dispatchSecret,
+      p_dispatch_url: dispatchUrl.trim() || data?.dispatch_url || '',
+    };
+    let { error: saveError } = await supabase.rpc('admin_save_mail_settings', payload);
+    if (saveError && isMissingSchemaError(saveError)) {
+      ({ error: saveError } = await supabase.rpc('admin_save_mail_settings', {
+        p_resend_api_key: apiKey,
+        p_from_email: fromEmail.trim() || data?.from_email || '',
+      }));
+    }
     setSaving(false);
     if (saveError) {
       toast.error(saveError.message);
       return;
     }
     setApiKey('');
+    setWebhookSecret('');
+    setDispatchSecret('');
     toast.success(apiKey.trim() || data?.resend_key_set
       ? 'Mail settings saved. Product emails can send after the queue is processed.'
       : 'From address saved. Add the Resend API key before mail can leave.');
@@ -56,7 +76,7 @@ export function MailGatewayCard() {
           <Mail className="h-4 w-4" aria-hidden /> Resend mail
         </CardTitle>
         <CardDescription>
-          Paste the Resend API key used for billing, support, and guardian emails. The key is stored on the server and never shown again.
+          Paste the Resend API key used for billing, support, and guardian emails. Secrets stay on the server and are never shown again.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -74,9 +94,17 @@ export function MailGatewayCard() {
         )}
         {data && (
           <>
-            <span className={data.resend_key_set ? 'rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800' : 'rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800'}>
-              {data.resend_key_set ? 'Resend key saved' : 'Resend key missing'}
-            </span>
+            <div className="flex flex-wrap gap-2">
+              <span className={data.resend_key_set ? 'rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800' : 'rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800'}>
+                {data.resend_key_set ? 'Resend key saved' : 'Resend key missing'}
+              </span>
+              <span className={data.webhook_secret_set ? 'rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800' : 'rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800'}>
+                {data.webhook_secret_set ? 'Bounce webhook saved' : 'Bounce webhook missing'}
+              </span>
+              <span className={data.dispatch_secret_set ? 'rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800' : 'rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800'}>
+                {data.dispatch_secret_set ? 'Dispatch secret saved' : 'Dispatch secret missing'}
+              </span>
+            </div>
             <label className="block text-xs text-navy-500">
               Resend API key
               <input
@@ -98,6 +126,44 @@ export function MailGatewayCard() {
                 placeholder="Mock Ninja <noreply@mockninja.in>"
               />
             </label>
+            <label className="block text-xs text-navy-500">
+              Resend webhook secret
+              <input
+                className={inputClass}
+                type="password"
+                value={webhookSecret}
+                onChange={(event) => setWebhookSecret(event.target.value)}
+                autoComplete="new-password"
+                placeholder={data.webhook_secret_set ? 'Leave blank to keep the saved secret' : 'Paste the Resend signing secret'}
+              />
+            </label>
+            <p className="text-xs text-navy-500">
+              In Resend, point the webhook to {data.webhook_url || 'https://supabase.mockninja.in/functions/v1/resend-webhook'} and subscribe to bounced, complained, and delivered events.
+            </p>
+            <label className="block text-xs text-navy-500">
+              Mail dispatch secret
+              <input
+                className={inputClass}
+                type="password"
+                value={dispatchSecret}
+                onChange={(event) => setDispatchSecret(event.target.value)}
+                autoComplete="new-password"
+                placeholder={data.dispatch_secret_set ? 'Leave blank to keep the saved secret' : 'At least 16 characters'}
+              />
+            </label>
+            <label className="block text-xs text-navy-500">
+              Mail dispatch URL
+              <input
+                className={inputClass}
+                value={dispatchUrl || data.dispatch_url || ''}
+                onChange={(event) => setDispatchUrl(event.target.value)}
+                autoComplete="off"
+                placeholder="https://supabase.mockninja.in/functions/v1/mail-dispatch"
+              />
+            </label>
+            <p className="text-xs text-navy-500">
+              The dispatch secret lets the database flush the outbox every 15 minutes without waiting for a student or admin page visit.
+            </p>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Link className="text-sm font-medium text-govt-700 underline" to="/admin/mail">Open mail outbox</Link>
               <Button variant="primary" size="sm" onClick={() => void save()} disabled={saving}>

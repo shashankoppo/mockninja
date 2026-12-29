@@ -14,7 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
 import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
-import { invoiceBreakdown } from '@/lib/invoice';
+import { buildInvoiceHtml, downloadInvoiceHtml, invoiceBreakdown } from '@/lib/invoice';
+import { usePublicSettings } from '@/lib/queries';
 import { ErrorState } from '@/components/common/ErrorState';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
 import { firstRelation } from '@/lib/nested';
@@ -54,6 +55,7 @@ const statusConfig: Record<string, { label: string; variant: 'success' | 'error'
 
 export function BillingPage() {
   const { data: supportEmail = DEFAULT_SUPPORT_EMAIL } = useSupportEmail();
+  const { data: publicSettings } = usePublicSettings();
   const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -177,51 +179,27 @@ export function BillingPage() {
 
   const downloadInvoice = (txn: Transaction) => {
     const planName = (txn.plan as { name?: string } | null)?.name || 'Subscription';
-    const date = new Date(txn.created_at);
     const { gst: gstAmount, taxable: baseAmount } = invoiceBreakdown(txn);
-    const text = `MOCK NINJA
-Secured by ELSxGlobal · Technical partner of Mock Ninja.
-==========================================
-
-INVOICE
-
-Invoice No:  ${txn.invoice_number}
-Date:        ${date.toLocaleDateString('en-IN')}
-Time:        ${date.toLocaleTimeString('en-IN')}
-Status:      ${txn.status}
-
-------------------------------------------
-BILLED TO: ${user?.email || 'Customer'}
-------------------------------------------
-
-ITEM:
-  ${planName}
-  Plan Price:                    Rs. ${txn.original_amount_inr}
-
-${txn.discount_inr > 0 ? `Promo Discount:                 -Rs. ${txn.discount_inr}
-` : ''}${(txn.referral_discount_inr ?? 0) > 0 ? `Referral Discount:              -Rs. ${txn.referral_discount_inr}
-` : ''}SUBTOTAL:                       Rs. ${baseAmount}
-GST (18%):                       Rs. ${gstAmount}
-------------------------------------------
-TOTAL PAID:                      Rs. ${txn.amount_inr}
-==========================================
-
-Payment Method: ${txn.payment_method || 'N/A'}
-
-This is a computer-generated invoice and does not
-require a physical signature.
-
-For billing queries: ${supportEmail}
-
-Mock Ninja · Secured by ELSxGlobal
-Technical partner of Mock Ninja.`;
-    const blob = new Blob([text], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${txn.invoice_number}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadInvoiceHtml(txn.invoice_number, buildInvoiceHtml({
+      invoiceNumber: txn.invoice_number,
+      createdAt: txn.created_at,
+      status: txn.status,
+      billedTo: user?.email || 'Customer',
+      planName,
+      originalAmount: txn.original_amount_inr,
+      discount: txn.discount_inr,
+      referralDiscount: txn.referral_discount_inr ?? 0,
+      paymentMethod: txn.payment_method,
+      amountInr: txn.amount_inr,
+      taxable: baseAmount,
+      gst: gstAmount,
+      seller: {
+        legal_entity_name: publicSettings?.legal_entity_name,
+        gstin: publicSettings?.gstin,
+        billing_address: publicSettings?.billing_address,
+        support_email: supportEmail,
+      },
+    }));
   };
 
   const totalSpent = (transactions || []).filter((t) => t.status === 'SUCCESS').reduce((sum, t) => sum + t.amount_inr, 0);
@@ -391,9 +369,11 @@ Technical partner of Mock Ninja.`;
                           <td className="px-4 py-3 text-xs text-navy-400">{new Date(txn.created_at).toLocaleDateString()}</td>
                           <td className="px-4 py-3 text-right">
                             <div className="flex justify-end gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => downloadInvoice(txn)} title="Download invoice">
-                                <Download className="h-4 w-4" />
-                              </Button>
+                              {(txn.status === 'SUCCESS' || txn.status === 'REFUND_PENDING' || txn.status === 'REFUNDED') && (
+                                <Button variant="ghost" size="sm" onClick={() => downloadInvoice(txn)} title="Download invoice">
+                                  <Download className="h-4 w-4" />
+                                </Button>
+                              )}
                               {canRefund && (
                                 <Button variant="ghost" size="sm" onClick={() => setRefundTxnId(txn.id)} title="Request refund">
                                   <RotateCcw className="h-4 w-4" />

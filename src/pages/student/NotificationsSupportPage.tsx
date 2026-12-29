@@ -50,6 +50,7 @@ const notifTypeLabels: Record<string, string> = {
   INACTIVE_2D: 'Inactivity reminder',
   INACTIVE_3D: 'Final inactivity reminder',
   GUARDIAN_CONSENT: 'Guardian consent',
+  GUARDIAN_DECLINED: 'Guardian declined',
   UNSUBSCRIBE: 'Unsubscribe confirmation',
   SUPPORT_INQUIRY: 'Support ticket received',
   SUPPORT_REPLY: 'Support reply',
@@ -60,7 +61,15 @@ const notifTypeLabels: Record<string, string> = {
   PLAN_EXPIRING: 'Plan ending soon',
   PLAN_EXPIRED: 'Paid plan ended',
   REFUND_APPROVED: 'Refund approved',
+  REFUND_REJECTED: 'Refund declined',
   DAILY_PRACTICE: 'Daily practice',
+  AMOUNT_MISMATCH: 'Payment amount mismatch',
+  QUESTION_REPORT: 'Question report update',
+  WEEKLY_REPORT: 'Weekly performance report',
+  NEW_TEST: 'New mock test',
+  NEW_MOCK: 'New mock test',
+  LEADERBOARD_RANK: 'Leaderboard rank',
+  LEADERBOARD_OVERTAKE: 'Leaderboard rank changed',
 };
 
 export function NotificationsSupportPage() {
@@ -113,7 +122,7 @@ export function NotificationsSupportPage() {
       const allowed = (type: string) => {
         if (type === 'DAILY_PRACTICE') return prefs.data?.notif_mock_reminders !== false;
         if (type === 'INACTIVE_2D' || type === 'INACTIVE_3D') return prefs.data?.notif_streak_alerts !== false;
-        if (type.startsWith('PLAN_')) return prefs.data?.notif_weekly_report !== false;
+        if (type === 'WEEKLY_REPORT') return prefs.data?.notif_weekly_report !== false;
         if (type.startsWith('LEADERBOARD')) return prefs.data?.notif_leaderboard_updates !== false;
         if (type === 'NEW_TEST' || type === 'NEW_MOCK') return prefs.data?.notif_new_tests !== false;
         return true;

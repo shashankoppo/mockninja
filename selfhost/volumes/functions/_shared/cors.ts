@@ -16,6 +16,6 @@ export function corsHeadersFor(
     "Access-Control-Allow-Origin": allowOrigin,
     "Vary": "Origin",
     "Access-Control-Allow-Methods": methods,
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey, x-mail-dispatch-secret, svix-id, svix-timestamp, svix-signature",
   };
 }

@@ -164,7 +164,7 @@ async function isValidHybridJWT(jwt: string): Promise<AuthFailure | null> {
   }
 }
 
-const PUBLIC_FUNCTIONS = new Set(['razorpay-webhook', 'pyq-access', 'mail-dispatch'])
+const PUBLIC_FUNCTIONS = new Set(['razorpay-webhook', 'pyq-access', 'mail-dispatch', 'resend-webhook'])
 
 Deno.serve(async (req: Request) => {
   const url = new URL(req.url)
@@ -172,7 +172,7 @@ Deno.serve(async (req: Request) => {
   const path_parts = pathname.split('/')
   const service_name = path_parts[1]
   // Razorpay cannot send a Supabase JWT. The webhook verifies HMAC itself.
-  const skipJwt = PUBLIC_FUNCTIONS.has(service_name) || pathname.endsWith('/razorpay-webhook')
+  const skipJwt = PUBLIC_FUNCTIONS.has(service_name) || pathname.endsWith('/razorpay-webhook') || pathname.endsWith('/resend-webhook') || pathname.endsWith('/mail-dispatch')
 
   if (req.method !== 'OPTIONS' && VERIFY_JWT && !skipJwt) {
     try {

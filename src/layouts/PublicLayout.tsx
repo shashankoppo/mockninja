@@ -228,6 +228,12 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <p>© {new Date().getFullYear()} {settings?.copyright_line || t('app.name')}. All rights reserved.</p>
             <p className="text-center sm:text-right">Secured by ELSxGlobal · Technical partner of Mock Ninja.</p>
           </div>
+          {(settings?.legal_entity_name || settings?.gstin) && (
+            <div className="mt-2 text-center text-xs text-navy-500">
+              {settings?.legal_entity_name && <p>{settings.legal_entity_name}</p>}
+              {settings?.gstin && <p>GSTIN {settings.gstin}</p>}
+            </div>
+          )}
           <div className="mt-3 flex flex-col items-center gap-1 text-xs text-navy-500">
             <p>Technical Partner <a href="https://evolucentsphere.com/" target="_blank" rel="noopener noreferrer" className="font-medium text-navy-300 transition-colors hover:text-white">ELSxGlobal</a> <span className="text-navy-600">|</span> Div of Evolucentsphere Private Limited</p>
           </div>

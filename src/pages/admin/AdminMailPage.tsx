@@ -73,7 +73,7 @@ export function AdminMailPage() {
     return {
       pending: list.filter((row) => row.status === 'pending' || row.status === 'sending').length,
       sent: list.filter((row) => row.status === 'sent').length,
-      failed: list.filter((row) => row.status === 'failed').length,
+      failed: list.filter((row) => row.status === 'failed' || row.status === 'bounced').length,
     };
   }, [rows]);
 
@@ -141,7 +141,7 @@ export function AdminMailPage() {
         <div className="grid gap-4 sm:grid-cols-3">
           <Card><CardContent className="p-5"><p className="text-xs text-navy-400">Waiting</p><p className="text-2xl font-bold text-navy-900">{counts.pending}</p></CardContent></Card>
           <Card><CardContent className="p-5"><p className="text-xs text-navy-400">Sent in this view</p><p className="text-2xl font-bold text-navy-900">{counts.sent}</p></CardContent></Card>
-          <Card><CardContent className="p-5"><p className="text-xs text-navy-400">Failed in this view</p><p className="text-2xl font-bold text-navy-900">{counts.failed}</p></CardContent></Card>
+          <Card><CardContent className="p-5"><p className="text-xs text-navy-400">Failed or bounced in this view</p><p className="text-2xl font-bold text-navy-900">{counts.failed}</p></CardContent></Card>
         </div>
 
         <Card>

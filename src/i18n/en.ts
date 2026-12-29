@@ -639,7 +639,7 @@ export default {
   'plans.savePercent': 'Save 20%',
   'plans.freeForever': 'Free forever',
   'plans.noCardRequired': 'No credit card required',
-  'plans.cancelAnytime': 'Cancel anytime',
+  'plans.cancelAnytime': 'One-time payment. Renew before expiry.',
   'plans.included': 'Included',
   'plans.notIncluded': 'Not included',
   'plans.comparePlans': 'Compare plans',

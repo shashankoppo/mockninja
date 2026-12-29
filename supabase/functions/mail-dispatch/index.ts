@@ -17,7 +17,13 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace(/^Bearer\s+/i, "");
-    const cronSecret = (Deno.env.get("MAIL_DISPATCH_SECRET") || "").trim();
+    const envSecret = (Deno.env.get("MAIL_DISPATCH_SECRET") || "").trim();
+    const { data: storedSecretRow } = await admin
+      .from("integration_secrets")
+      .select("value")
+      .eq("key", "mail_dispatch_secret")
+      .maybeSingle();
+    const cronSecret = (storedSecretRow?.value || envSecret || "").trim();
     const providedSecret = (req.headers.get("x-mail-dispatch-secret") || "").trim();
     const isService = Boolean(token) && token === serviceRoleKey;
     const isCron = Boolean(cronSecret) && providedSecret === cronSecret;

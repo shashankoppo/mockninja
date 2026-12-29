@@ -7,7 +7,10 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
-import { invoiceBreakdown } from '@/lib/invoice';
+import { buildInvoiceHtml, downloadInvoiceHtml, invoiceBreakdown } from '@/lib/invoice';
+import { useAuth } from '@/lib/auth';
+import { usePublicSettings } from '@/lib/queries';
+import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -103,6 +106,9 @@ export function PaymentSuccessPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { data: supportEmail = DEFAULT_SUPPORT_EMAIL } = useSupportEmail();
+  const { data: publicSettings } = usePublicSettings();
   const txnId = searchParams.get('txn') || '';
   const [pollCount, setPollCount] = useState(0);
 
@@ -164,44 +170,26 @@ export function PaymentSuccessPage() {
   const downloadInvoice = () => {
     if (!txn) return;
     const { gst: gstAmount, taxable: baseAmount } = invoiceBreakdown(txn);
-    const invoiceText = `MOCK NINJA
-Secured by ELSxGlobal · Technical partner of Mock Ninja.
-==========================================
-
-INVOICE
-
-Invoice No:  ${txn.invoice_number}
-Date:        ${new Date(txn.created_at).toLocaleDateString('en-IN')}
-Time:        ${new Date(txn.created_at).toLocaleTimeString('en-IN')}
-Status:      ${txn.status}
-
-------------------------------------------
-ITEM:
-  ${plan?.name || 'Subscription'}
-  Plan Price:                    Rs. ${txn.original_amount_inr}
-
-${txn.discount_inr > 0 ? `Promo Discount:                 -Rs. ${txn.discount_inr}
-` : ''}${(txn.referral_discount_inr ?? 0) > 0 ? `Referral Discount:              -Rs. ${txn.referral_discount_inr}
-` : ''}SUBTOTAL:                       Rs. ${baseAmount}
-GST (18%):                       Rs. ${gstAmount}
-------------------------------------------
-TOTAL PAID:                      Rs. ${txn.amount_inr}
-==========================================
-
-Payment Method: ${txn.payment_method || 'N/A'}
-
-This is a computer-generated invoice and does not
-require a physical signature.
-
-Mock Ninja · Secured by ELSxGlobal
-Technical partner of Mock Ninja.`;
-    const blob = new Blob([invoiceText], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${txn.invoice_number}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadInvoiceHtml(txn.invoice_number, buildInvoiceHtml({
+      invoiceNumber: txn.invoice_number,
+      createdAt: txn.created_at,
+      status: txn.status,
+      billedTo: user?.email || 'Customer',
+      planName: plan?.name || 'Subscription',
+      originalAmount: txn.original_amount_inr,
+      discount: txn.discount_inr,
+      referralDiscount: txn.referral_discount_inr ?? 0,
+      paymentMethod: txn.payment_method,
+      amountInr: txn.amount_inr,
+      taxable: baseAmount,
+      gst: gstAmount,
+      seller: {
+        legal_entity_name: publicSettings?.legal_entity_name,
+        gstin: publicSettings?.gstin,
+        billing_address: publicSettings?.billing_address,
+        support_email: supportEmail,
+      },
+    }));
   };
 
   if (isLoading) {

@@ -388,6 +388,8 @@ export interface PublicSettings {
   seo_description?: string;
   share_image?: string;
   legal_entity_name?: string;
+  gstin?: string;
+  billing_address?: string;
   copyright_line?: string;
   grievance_officer_name?: string;
   grievance_officer_email?: string;
