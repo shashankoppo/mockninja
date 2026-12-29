@@ -70,6 +70,9 @@ const notifTypeLabels: Record<string, string> = {
   NEW_MOCK: 'New mock test',
   LEADERBOARD_RANK: 'Leaderboard rank',
   LEADERBOARD_OVERTAKE: 'Leaderboard rank changed',
+  ADMIN_NOTICE: 'Notice from Mock Ninja',
+  ADMIN_BROADCAST: 'Notice from Mock Ninja',
+  ADMIN_MESSAGE: 'Message from Mock Ninja',
 };
 
 export function NotificationsSupportPage() {

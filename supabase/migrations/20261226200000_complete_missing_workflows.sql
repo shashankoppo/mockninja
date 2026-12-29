@@ -87,7 +87,7 @@ ALTER TABLE public.notification_log
     'SUPPORT_INQUIRY','SUPPORT_REPLY','PAYMENT_SUCCESS','PAYMENT_FAILED',
     'PLAN_RENEWED','PLAN_UPGRADED','PLAN_EXPIRING','PLAN_EXPIRED',
     'REFUND_APPROVED','REFUND_REJECTED','DAILY_PRACTICE','AMOUNT_MISMATCH','QUESTION_REPORT'
-  ));
+  )) NOT VALID;
 
 -- ─── profile guards ────────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.guard_profile_columns()
@@ -446,6 +446,16 @@ REVOKE EXECUTE ON FUNCTION public.next_mock_question_position(uuid) FROM PUBLIC,
 GRANT EXECUTE ON FUNCTION public.next_mock_question_position(uuid) TO authenticated;
 
 -- ─── refunds ───────────────────────────────────────────────────────────
+UPDATE public.refund_requests r
+SET status = 'REJECTED',
+    admin_note = COALESCE(r.admin_note, 'Duplicate open refund request closed automatically')
+WHERE r.status = 'OPEN'
+  AND EXISTS (
+    SELECT 1 FROM public.refund_requests o
+    WHERE o.transaction_id = r.transaction_id AND o.status = 'OPEN'
+      AND (o.created_at, o.id) < (r.created_at, r.id)
+  );
+
 CREATE UNIQUE INDEX IF NOT EXISTS refund_requests_one_open_per_txn
   ON public.refund_requests (transaction_id)
   WHERE status = 'OPEN';

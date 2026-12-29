@@ -1,12 +1,20 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
+import { readdirSync } from 'node:fs';
+
+const migrations = readdirSync(fileURLToPath(new URL('./supabase/migrations', import.meta.url)))
+  .filter((name) => name.endsWith('.sql'))
+  .sort();
 
 const port = Number(process.env.PORT) || 5173;
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  define: {
+    __MIGRATIONS__: JSON.stringify(migrations),
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

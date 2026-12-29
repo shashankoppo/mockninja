@@ -90,7 +90,7 @@ GRANT EXECUTE ON FUNCTION public.public_homepage_content() TO anon, authenticate
 CREATE OR REPLACE FUNCTION public.public_featured_tests(p_limit int DEFAULT 9)
 RETURNS TABLE (id uuid, title text, category text, duration_min int, total_marks int, access text, mode text, kind text, question_count bigint, is_featured boolean, featured_order int)
 LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public AS $$
-  SELECT mt.id, mt.title, mt.category, mt.duration_min, mt.total_marks, mt.access, mt.mode, mt.kind, COALESCE(cnt.qcount,0), COALESCE((mt.meta_json->>'is_featured')::boolean,false), COALESCE((mt.meta_json->>'featured_order')::int,999) FROM public.mock_tests mt LEFT JOIN (SELECT mock_test_id, count(*) AS qcount FROM public.mock_test_questions GROUP BY mock_test_id) cnt ON cnt.mock_test_id=mt.id WHERE mt.status='PUBLISHED' AND mt.visibility='PUBLIC' AND mt.kind='STANDARD' ORDER BY is_featured DESC, featured_order ASC, mt.created_at DESC LIMIT p_limit;
+  SELECT mt.id, mt.title, mt.category, mt.duration_min, mt.total_marks, mt.access, mt.mode, mt.kind, COALESCE(cnt.qcount,0), COALESCE((mt.meta_json->>'is_featured')::boolean,false) AS is_featured, COALESCE((mt.meta_json->>'featured_order')::int,999) AS featured_order FROM public.mock_tests mt LEFT JOIN (SELECT mock_test_id, count(*) AS qcount FROM public.mock_test_questions GROUP BY mock_test_id) cnt ON cnt.mock_test_id=mt.id WHERE mt.status='PUBLISHED' AND mt.visibility='PUBLIC' AND mt.kind='STANDARD' ORDER BY is_featured DESC, featured_order ASC, mt.created_at DESC LIMIT p_limit;
 $$;
 REVOKE EXECUTE ON FUNCTION public.public_featured_tests(int) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.public_featured_tests(int) TO anon, authenticated;

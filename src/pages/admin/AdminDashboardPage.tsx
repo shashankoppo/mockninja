@@ -9,6 +9,7 @@ import { firstRelation } from '@/lib/nested';
 import { ADMIN_WORKFLOWS, type AdminNavBadge, type AdminWorkflowCheck } from '@/lib/admin-nav';
 import { ADMIN_QUEUE_LABEL, useAdminQueue, useMaintenanceMode, useWorkflowChecks } from '@/lib/admin-status';
 import { setActiveWorkflow } from '@/lib/admin-guide-state';
+import { pendingMigrations } from '@/lib/admin-data';
 import {
   AdminInlineError, AdminLink, AdminMetric, AdminPageHeader, AdminPanel, AdminStepNumber, AdminTag,
   errorMessage, humanizeStatus,
@@ -24,6 +25,7 @@ interface RecentAttempt {
 }
 
 const LAUNCH: { key: AdminWorkflowCheck; label: string; to: string; workflow: string }[] = [
+  { key: 'schema', label: 'Database up to date', to: '/admin/system?tab=migrations', workflow: 'platform-health' },
   { key: 'chapters', label: 'Syllabus chapters', to: '/admin/topics', workflow: 'publish-test' },
   { key: 'questions', label: 'Published questions', to: '/admin/questions', workflow: 'publish-test' },
   { key: 'mocks', label: 'Published mock tests', to: '/admin/mocks', workflow: 'publish-test' },
@@ -36,7 +38,8 @@ const LAUNCH: { key: AdminWorkflowCheck; label: string; to: string; workflow: st
 ];
 
 export function AdminDashboardPage() {
-  const { checks, content } = useWorkflowChecks();
+  const { checks, content, schema } = useWorkflowChecks();
+  const failedJobs = schema.data?.jobs.filter((job) => job.active && job.last_status === 'failed').length ?? 0;
   const queueQuery = useAdminQueue();
   const { data: maintenanceMode } = useMaintenanceMode();
   const stats = content.data;
@@ -80,6 +83,19 @@ export function AdminDashboardPage() {
           description="Handle what is waiting, then pick up a workflow."
           actions={<AdminTag tone="info" dot>{show(stats?.today)} submitted in the last 24 hours</AdminTag>}
         />
+
+        {checks.schema === false && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+            <span>{schema.data ? `${pendingMigrations(schema.data).length} database updates are missing. Some features will not work until they are applied.` : 'The database is behind this version of the site. Redeploy the full stack, including the database.'}</span>
+            <Link to="/admin/system?tab=migrations" className="text-xs font-semibold underline">Review</Link>
+          </div>
+        )}
+        {failedJobs > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+            <span>{failedJobs} background {failedJobs === 1 ? 'job' : 'jobs'} failed on the last run.</span>
+            <Link to="/admin/system?tab=jobs" className="text-xs font-semibold underline">Review</Link>
+          </div>
+        )}
 
         {maintenanceMode && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">

@@ -26,7 +26,7 @@ ALTER TABLE public.notification_log
     'SUPPORT_INQUIRY','SUPPORT_REPLY','PAYMENT_SUCCESS','PAYMENT_FAILED',
     'PLAN_RENEWED','PLAN_UPGRADED','PLAN_EXPIRING','PLAN_EXPIRED',
     'REFUND_APPROVED','DAILY_PRACTICE'
-  ));
+  )) NOT VALID;
 
 UPDATE public.subscription_plans
 SET features_json = '["Daily practice set","5 question-bank DPPs each month","Chapter practice within the monthly DPP allowance","Free mock tests","2 AI DPPs each month"]'::jsonb,

@@ -66,6 +66,9 @@ const NOTIF_TYPE_LABELS: Record<string, { title: string; icon: typeof Bell; colo
   NEW_MOCK: { title: 'New mock test', icon: Bell, color: 'text-saffron-300 bg-saffron-500/15' },
   LEADERBOARD_RANK: { title: 'Leaderboard rank', icon: TrendingUp, color: 'text-emerald-300 bg-emerald-500/15' },
   LEADERBOARD_OVERTAKE: { title: 'Leaderboard rank changed', icon: TrendingUp, color: 'text-amber-300 bg-amber-500/15' },
+  ADMIN_NOTICE: { title: 'Notice from Mock Ninja', icon: Bell, color: 'text-saffron-300 bg-saffron-500/15' },
+  ADMIN_BROADCAST: { title: 'Notice from Mock Ninja', icon: Bell, color: 'text-saffron-300 bg-saffron-500/15' },
+  ADMIN_MESSAGE: { title: 'Message from Mock Ninja', icon: Bell, color: 'text-saffron-300 bg-saffron-500/15' },
 };
 
 function NotificationDropdown({ onClose }: { onClose: () => void }) {

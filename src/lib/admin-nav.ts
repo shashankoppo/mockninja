@@ -4,6 +4,7 @@ import {
   Droplet, Eye, FileQuestion, FileText, Flag, FolderOpen, Globe, Layers, LayoutDashboard,
   LayoutTemplate, LifeBuoy, ListChecks, Mail, Megaphone, MessageSquareText, PieChart, Receipt,
   Route, Settings2, ShieldCheck, Sparkles, Tag, Trophy, Upload, UserMinus, UserCheck, Users, Wallet,
+  Bell, Database, Gift, History, ShieldAlert, Target,
 } from 'lucide-react';
 
 export type AdminNavBadge =
@@ -196,7 +197,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         hint: 'Previous-year paper PDFs.',
         guide: 'Upload previous-year PDFs. Viewing is on the site and downloading is a paid feature.',
         steps: ['Upload a PDF and fill in year, exam, and title.', 'Check the details.', 'Publish the paper.'],
-        next: [{ label: 'View public PYQ page', to: '/previous-year-papers' }],
+        next: [{ label: 'View public PYQ page', to: '/previous-year-papers' }, { label: 'Recent downloads', to: '/admin/practice' }],
         icon: FileText,
         keywords: ['pyq', 'pdf', 'previous year', 'papers'],
       },
@@ -243,12 +244,11 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         label: 'Students',
         kind: 'monitor',
         hint: 'Find accounts and manage access.',
-        guide: 'Search for an account by name or email to see or change its access.',
-        steps: ['Search by name or email.', 'Confirm you have the right account before changing anything.'],
+        guide: 'Search for an account by name or email and open its profile to see everything about that student.',
+        steps: ['Search by name or email.', 'Open the student’s profile.', 'Confirm you have the right account before changing anything.'],
         caution: 'Changing a role to Admin gives full control of this panel.',
         next: [{ label: 'Student plans', to: '/admin/user-subscriptions' }, { label: 'Attempts', to: '/admin/attempts' }],
         icon: Users,
-        end: true,
         keywords: ['users', 'accounts', 'roles'],
       },
       {
@@ -264,6 +264,18 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         keywords: ['support', 'inbox', 'tickets', 'help'],
       },
       {
+        to: '/admin/notifications',
+        label: 'Notifications',
+        kind: 'create',
+        hint: 'Message one student or a group.',
+        guide: 'Send an in-app notice, optionally with an email, and review what has been sent.',
+        steps: ['Choose the audience.', 'Write a short title and message.', 'Send and check the sent list.'],
+        caution: 'A group notification reaches every matching student at once.',
+        next: [{ label: 'Email delivery', to: '/admin/mail' }],
+        icon: Bell,
+        keywords: ['notifications', 'broadcast', 'message', 'notice', 'push'],
+      },
+      {
         to: '/admin/mail',
         label: 'Email delivery',
         kind: 'monitor',
@@ -273,7 +285,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         next: [{ label: 'Email setup', to: '/admin/mail?tab=setup' }],
         icon: Mail,
         badge: 'failed-mail',
-        keywords: ['email', 'outbox', 'resend', 'notifications', 'mail'],
+        keywords: ['email', 'outbox', 'resend', 'mail'],
       },
       {
         to: '/admin/users/deletions',
@@ -318,6 +330,17 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         keywords: ['reports', 'performance', 'scores'],
       },
       {
+        to: '/admin/practice',
+        label: 'Practice and mastery',
+        kind: 'monitor',
+        hint: 'Daily practice, custom sets, and weak chapters.',
+        guide: 'See what students practise and which chapters need better content.',
+        steps: ['Choose a period.', 'Find the weakest and most chosen chapters.', 'Add notes or questions for those chapters.'],
+        next: [{ label: 'Chapter notes', to: '/admin/content' }, { label: 'AI studio', to: '/admin/ai' }],
+        icon: Target,
+        keywords: ['practice', 'dpp', 'daily', 'mastery', 'belts', 'focus', 'study plan', 'downloads'],
+      },
+      {
         to: '/admin/attempts',
         label: 'Attempts',
         kind: 'monitor',
@@ -335,9 +358,20 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         hint: 'Leaderboard positions.',
         guide: 'Rankings show students who opted in with a public handle.',
         steps: ['Review the latest ranks.', 'If a score looks wrong, check Attempts.'],
-        next: [{ label: 'Leaderboard settings', to: '/admin/settings/leaderboard' }],
+        next: [{ label: 'Moderate handles', to: '/admin/moderation' }, { label: 'Leaderboard settings', to: '/admin/settings/leaderboard' }],
         icon: Trophy,
         keywords: ['leaderboard', 'rank', 'top'],
+      },
+      {
+        to: '/admin/moderation',
+        label: 'Leaderboard moderation',
+        kind: 'review',
+        hint: 'Hide handles and block names.',
+        guide: 'Keep public rankings clean by hiding unsuitable handles.',
+        steps: ['Find the handle.', 'Hide it from the leaderboard.', 'Block names that should never be used.'],
+        next: [{ label: 'Rankings', to: '/admin/rankings' }],
+        icon: ShieldAlert,
+        keywords: ['moderation', 'handles', 'blocklist', 'hide', 'abuse'],
       },
       {
         to: '/admin/test-feedback',
@@ -449,6 +483,17 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: Tag,
         keywords: ['promo', 'coupon', 'discount'],
       },
+      {
+        to: '/admin/referrals',
+        label: 'Referrals',
+        kind: 'monitor',
+        hint: 'Invitations and referred revenue.',
+        guide: 'See which students bring in others and how many become paying students.',
+        steps: ['Check referred sign-ups and revenue.', 'Open a referrer to see their account.'],
+        next: [{ label: 'Payments', to: '/admin/transactions' }],
+        icon: Gift,
+        keywords: ['referral', 'invite', 'growth'],
+      },
     ],
   },
   {
@@ -529,6 +574,27 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: Droplet,
         keywords: ['watermark', 'overlay', 'leak'],
       },
+      {
+        to: '/admin/audit',
+        label: 'Audit log',
+        kind: 'monitor',
+        hint: 'Who changed what and when.',
+        guide: 'Every recorded admin change is listed here with its before and after values.',
+        steps: ['Search for an action or target.', 'Open an entry to see what changed.'],
+        icon: History,
+        keywords: ['audit', 'history', 'log', 'changes', 'activity'],
+      },
+      {
+        to: '/admin/system',
+        label: 'Database and system',
+        kind: 'monitor',
+        hint: 'Tables, functions, migrations, and jobs.',
+        guide: 'Check that the database is up to date and inspect how data is stored and protected.',
+        steps: ['Confirm migrations are up to date.', 'Check that background jobs succeeded.', 'Open a table to see its columns and access rules.'],
+        next: [{ label: 'Migrations', to: '/admin/system?tab=migrations' }, { label: 'Background jobs', to: '/admin/system?tab=jobs' }],
+        icon: Database,
+        keywords: ['database', 'schema', 'tables', 'migrations', 'cron', 'jobs', 'storage', 'system', 'sql'],
+      },
     ],
   },
 ];
@@ -545,7 +611,7 @@ export interface AdminWorkflowStep {
 
 export type AdminWorkflowCheck =
   | 'chapters' | 'questions' | 'review' | 'mocks' | 'premium' | 'series' | 'pyq'
-  | 'ai' | 'payments' | 'mail' | 'mailDispatch' | 'invoice' | 'site';
+  | 'ai' | 'payments' | 'mail' | 'mailDispatch' | 'invoice' | 'site' | 'schema';
 
 export interface AdminWorkflow {
   id: string;
@@ -613,7 +679,7 @@ export const ADMIN_WORKFLOWS: AdminWorkflow[] = [
     icon: LifeBuoy,
     steps: [
       { title: 'Read the ticket', detail: 'Open the support inbox.', to: '/admin/support' },
-      { title: 'Find the account', detail: 'Look up the student.', to: '/admin/users' },
+      { title: 'Find the account', detail: 'Open the student’s profile to see plans, payments, and scores.', to: '/admin/users' },
       { title: 'Check payment or score', detail: 'Review payments or attempts.', to: '/admin/reconciliation' },
       { title: 'Reply and close', detail: 'Answer the student and resolve the ticket.', to: '/admin/support' },
     ],
@@ -639,6 +705,32 @@ export const ADMIN_WORKFLOWS: AdminWorkflow[] = [
       { title: 'Homepage', detail: 'Edit landing page content.', to: '/admin/homepage' },
       { title: 'Announcement', detail: 'Post a short notice.', to: '/admin/announcement' },
       { title: 'PYQ library', detail: 'Publish previous-year papers.', to: '/admin/pyq', check: 'pyq' },
+    ],
+  },
+  {
+    id: 'platform-health',
+    title: 'Check platform health',
+    summary: 'Make sure the database, jobs, and email are working.',
+    icon: Database,
+    steps: [
+      { title: 'Database updates', detail: 'Confirm every migration is applied.', to: '/admin/system?tab=migrations', check: 'schema' },
+      { title: 'Background jobs', detail: 'Check that scheduled jobs succeeded.', to: '/admin/system?tab=jobs' },
+      { title: 'Email delivery', detail: 'Retry failed emails.', to: '/admin/mail' },
+      { title: 'Payment issues', detail: 'Resolve stuck payments.', to: '/admin/reconciliation' },
+      { title: 'Audit log', detail: 'Review recent admin changes.', to: '/admin/audit' },
+    ],
+  },
+  {
+    id: 'engage-students',
+    title: 'Engage students',
+    summary: 'Find learning gaps and reach out to students.',
+    icon: Bell,
+    steps: [
+      { title: 'Review practice', detail: 'Find weak chapters and popular topics.', to: '/admin/practice' },
+      { title: 'Fill content gaps', detail: 'Add revision notes for weak chapters.', to: '/admin/content' },
+      { title: 'Notify students', detail: 'Send a notice to the right group.', to: '/admin/notifications' },
+      { title: 'Moderate rankings', detail: 'Hide unsuitable leaderboard handles.', to: '/admin/moderation' },
+      { title: 'Track referrals', detail: 'See who is inviting new students.', to: '/admin/referrals' },
     ],
   },
 ];

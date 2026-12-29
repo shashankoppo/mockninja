@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Save, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -68,6 +69,14 @@ export function MailGatewayCard() {
   };
 
   if (isLoading) return <Skeleton className="h-48 w-full" />;
+  if (isError && isMissingSchemaError(error as { code?: string; message?: string })) {
+    return (
+      <div role="alert" className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-100">
+        Email settings need a database update that has not been applied yet.{' '}
+        <Link to="/admin/system?tab=migrations" className="font-semibold underline">Check database migrations</Link>
+      </div>
+    );
+  }
   if (isError || !data) {
     return <AdminInlineError message={`Email settings are unavailable. ${errorMessage(error)}`} onRetry={() => { void refetch(); }} />;
   }

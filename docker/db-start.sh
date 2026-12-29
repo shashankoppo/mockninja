@@ -62,6 +62,17 @@ if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
       exit 0
     fi
     psql -U postgres -h 127.0.0.1 -d postgres -c "CREATE TABLE IF NOT EXISTS public.mockninja_schema_migrations (filename text PRIMARY KEY, applied_at timestamptz DEFAULT now())" || exit 0
+    psql -U postgres -h 127.0.0.1 -d postgres -c "
+      ALTER TABLE public.mockninja_schema_migrations ADD COLUMN IF NOT EXISTS note text;
+      CREATE TABLE IF NOT EXISTS public.mockninja_schema_failures (
+        filename text PRIMARY KEY, error text NOT NULL, failed_at timestamptz NOT NULL DEFAULT now());
+      ALTER TABLE public.mockninja_schema_migrations ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.mockninja_schema_failures ENABLE ROW LEVEL SECURITY;
+      REVOKE ALL ON public.mockninja_schema_migrations FROM PUBLIC, anon, authenticated;
+      REVOKE ALL ON public.mockninja_schema_failures FROM PUBLIC, anon, authenticated;
+      DELETE FROM public.mockninja_schema_failures;" >/dev/null || true
+
+    latest=$(psql -U postgres -h 127.0.0.1 -d postgres -tAc "SELECT COALESCE(max(filename COLLATE \"C\"), '') FROM public.mockninja_schema_migrations" 2>/dev/null | tr -d '[:space:]' || true)
     mig_failed=0
     for f in /migrations/*.sql; do
       [ -f "$f" ] || continue
@@ -71,18 +82,34 @@ if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
       if [ "$applied" = "1" ]; then
         continue
       fi
+      # An older file that never succeeded while later files did is superseded.
+      # Re-running it now would overwrite newer policies and functions.
+      if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$name" "$latest" | LC_ALL=C sort | head -1)" = "$name" ] && [ "$name" != "$latest" ]; then
+        psql -U postgres -h 127.0.0.1 -d postgres -c "INSERT INTO public.mockninja_schema_migrations (filename, note) VALUES ('$name', 'superseded') ON CONFLICT DO NOTHING" >/dev/null
+        echo "migration superseded: $name"
+        continue
+      fi
       if psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 -f "$f" >/tmp/mn-mig.log 2>&1; then
         psql -U postgres -h 127.0.0.1 -d postgres -c "INSERT INTO public.mockninja_schema_migrations (filename) VALUES ('$name') ON CONFLICT DO NOTHING" >/dev/null
         echo "migration ok: $name"
       else
         echo "migration failed: $name"
         tail -20 /tmp/mn-mig.log
+        detail=$(grep -E 'ERROR|FATAL|DETAIL|CONTEXT' /tmp/mn-mig.log | head -8 | cut -c1-400 || true)
+        [ -n "$detail" ] || detail=$(tail -5 /tmp/mn-mig.log | cut -c1-400)
+        echo "INSERT INTO public.mockninja_schema_failures (filename, error) VALUES (:'name', :'detail') ON CONFLICT (filename) DO UPDATE SET error = EXCLUDED.error, failed_at = now();" \
+          | psql -U postgres -h 127.0.0.1 -d postgres -v name="$name" -v detail="$detail" >/dev/null 2>&1 || true
         mig_failed=1
         break
       fi
     done
     if [ "$mig_failed" = "1" ]; then
       echo "app migrations stopped after a failure"
+    fi
+    # Schema inspection is installed on every boot, even when a migration failed.
+    if [ -f /db-inspect.sql ]; then
+      psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 -f /db-inspect.sql >/tmp/mn-inspect.log 2>&1 \
+        || { echo "schema inspection setup failed"; tail -10 /tmp/mn-inspect.log; }
     fi
     psql -U postgres -h 127.0.0.1 -d postgres -c "NOTIFY pgrst, 'reload schema'" >/dev/null 2>&1 || true
     if psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 -f /ensure-admin.sql; then

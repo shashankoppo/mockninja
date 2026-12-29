@@ -3,6 +3,8 @@ import { supabase } from '@/lib/supabase';
 import { countExpiringPaidSubscriptions } from '@/lib/subscription-expiry';
 import { isLegacyGeminiModelId, useAdminAiRuntime } from '@/lib/use-admin-ai-runtime';
 import type { AdminNavBadge, AdminWorkflowCheck } from '@/lib/admin-nav';
+import { pendingMigrations, useSchemaOverview } from '@/lib/admin-data';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 type CountResult = { count: number | null; error: { message: string } | null };
 
@@ -155,12 +157,16 @@ export function useWorkflowChecks() {
   const payments = useAdminPaymentStatus();
   const mail = useAdminMailStatus();
   const runtime = useAdminAiRuntime();
+  const schema = useSchemaOverview();
   const c = content.data;
   const p = payments.data;
   const m = mail.data;
   const r = runtime.data;
   const has = (value: number | null | undefined) => (value == null ? undefined : value > 0);
   const checks: WorkflowChecks = {
+    schema: schema.data
+      ? schema.data.failures.length === 0 && pendingMigrations(schema.data).length === 0
+      : isMissingSchemaError(schema.error as { code?: string; message?: string } | null) ? false : undefined,
     chapters: has(c?.chapters),
     questions: has(c?.publishedQuestions),
     review: c?.review == null ? undefined : c.review === 0 && (c.publishedQuestions ?? 0) > 0,
@@ -175,5 +181,5 @@ export function useWorkflowChecks() {
     mailDispatch: m ? Boolean(m.dispatch_secret_set) : undefined,
     ai: r ? Boolean(r.ready_provider && r.ready_model && !isLegacyGeminiModelId(r.ready_model)) : undefined,
   };
-  return { checks, content, payments, mail };
+  return { checks, content, payments, mail, schema };
 }

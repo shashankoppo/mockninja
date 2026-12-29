@@ -60,7 +60,7 @@ ALTER TABLE public.notification_log
   CHECK (type IN (
     'INACTIVE_2D','INACTIVE_3D','GUARDIAN_CONSENT','UNSUBSCRIBE',
     'SUPPORT_INQUIRY','SUPPORT_REPLY','PAYMENT_SUCCESS','DAILY_PRACTICE'
-  ));
+  )) NOT VALID;
 
 CREATE OR REPLACE FUNCTION public.preview_guardian_consent(p_token text)
 RETURNS TABLE (

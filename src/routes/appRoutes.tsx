@@ -101,6 +101,13 @@ const AdminPromoCodesPage = lazy(() => import('@/pages/admin/AdminPromoCodesPage
 const AdminTestSeriesPage = lazy(() => import('@/pages/admin/AdminTestSeriesPage').then((m) => ({ default: m.AdminTestSeriesPage })));
 const AdminPyqPage = lazy(() => import('@/pages/admin/AdminPyqPage').then((m) => ({ default: m.AdminPyqPage })));
 const AdminTestFeedbackPage = lazy(() => import('@/pages/admin/AdminTestFeedbackPage').then((m) => ({ default: m.AdminTestFeedbackPage })));
+const AdminSystemPage = lazy(() => import('@/pages/admin/AdminSystemPage').then((m) => ({ default: m.AdminSystemPage })));
+const AdminAuditPage = lazy(() => import('@/pages/admin/AdminAuditPage').then((m) => ({ default: m.AdminAuditPage })));
+const AdminNotificationsPage = lazy(() => import('@/pages/admin/AdminNotificationsPage').then((m) => ({ default: m.AdminNotificationsPage })));
+const AdminStudentPage = lazy(() => import('@/pages/admin/AdminStudentPage').then((m) => ({ default: m.AdminStudentPage })));
+const AdminPracticePage = lazy(() => import('@/pages/admin/AdminPracticePage').then((m) => ({ default: m.AdminPracticePage })));
+const AdminReferralsPage = lazy(() => import('@/pages/admin/AdminReferralsPage').then((m) => ({ default: m.AdminReferralsPage })));
+const AdminModerationPage = lazy(() => import('@/pages/admin/AdminModerationPage').then((m) => ({ default: m.AdminModerationPage })));
 const AdminMailPage = lazy(() => import('@/pages/admin/AdminMailPage').then((m) => ({ default: m.AdminMailPage })));
 const AdminLeaderboardSettingsPage = lazy(() => import('@/pages/admin/AdminLeaderboardSettingsPage').then((m) => ({ default: m.AdminLeaderboardSettingsPage })));
 const AdminIntegrityPage = lazy(() => import('@/pages/admin/AdminIntegrityPage').then((m) => ({ default: m.AdminIntegrityPage })));
@@ -224,6 +231,13 @@ export const appRoutes: AppRoute[] = [
   { path: '/admin/content', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminContentPage /></Suspense>) },
   { path: '/admin/support', element: withAdmin(<Suspense fallback={<LoadingScreen />}><AdminSupportPage /></Suspense>) },
   { path: '/admin/mail', element: withAdmin(<AdminMailPage />) },
+  { path: '/admin/users/:id', element: withAdmin(<AdminStudentPage />) },
+  { path: '/admin/notifications', element: withAdmin(<AdminNotificationsPage />) },
+  { path: '/admin/practice', element: withAdmin(<AdminPracticePage />) },
+  { path: '/admin/moderation', element: withAdmin(<AdminModerationPage />) },
+  { path: '/admin/referrals', element: withAdmin(<AdminReferralsPage />) },
+  { path: '/admin/audit', element: withAdmin(<AdminAuditPage />) },
+  { path: '/admin/system', element: withAdmin(<AdminSystemPage />) },
   { path: '/admin/ai', element: withAdmin(<AdminAiPage />) },
   { path: '/admin/reports', element: withAdmin(<AdminReportsPage />) },
   { path: '/admin/question-reports', element: withAdmin(<AdminQuestionReportsPage />) },

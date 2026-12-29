@@ -421,7 +421,7 @@ export function AdminUsersPage() {
                     {(u.full_name as string || '?').charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-navy-900">{u.full_name as string || 'No name'}</p>
+                    <Link to={`/admin/users/${u.id as string}`} className="block truncate text-sm font-semibold text-navy-900 hover:underline">{u.full_name as string || 'No name'}</Link>
                     <p className="truncate text-xs text-navy-500">{u.email as string}</p>
                     <div className="mt-1 flex flex-wrap gap-2 text-xs text-navy-400">
                       {Boolean(u.entry_source) && <span>Source: {String(u.entry_source)}</span>}
@@ -431,6 +431,7 @@ export function AdminUsersPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <Link to={`/admin/users/${u.id as string}`} className="flex h-8 items-center rounded-lg border border-sky-400/30 px-2.5 text-xs font-medium text-sky-300 hover:bg-sky-500/10">Open profile</Link>
                     <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', statusColors[u.status as string] || statusColors.ACTIVE)}>{u.status as string || 'ACTIVE'}</span>
                     <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', roleColors[u.role as string] || roleColors.STUDENT)}>{u.role as string}</span>
                     <select
@@ -834,17 +835,30 @@ export function AdminRankingsPage() {
     },
   });
 
-  const { data: topAttempts } = useQuery({
+  const { data: topAttempts, isError: topError } = useQuery({
     queryKey: ['admin-top-attempts'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('attempts')
-        .select('id, score, user_id, mock_test:mock_test_id(title, total_marks), public_profiles:user_id(handle, opt_in_leaderboard, hidden_by_admin)')
+        .select('id, score, user_id, mock_test:mock_test_id(title, total_marks)')
         .eq('status', 'SUBMITTED')
-        .order('score', { ascending: false })
-        .limit(20);
+        .order('score', { ascending: false, nullsFirst: false })
+        .limit(200);
       if (error) throw error;
-      return data || [];
+      const rows = data || [];
+      const ids = [...new Set(rows.map((row) => row.user_id as string).filter(Boolean))];
+      if (ids.length === 0) return [];
+      const { data: handles, error: handleError } = await supabase
+        .from('public_profiles')
+        .select('user_id, handle, opt_in_leaderboard, hidden_by_admin')
+        .in('user_id', ids)
+        .eq('opt_in_leaderboard', true);
+      if (handleError) throw handleError;
+      const byUser = new Map((handles || []).filter((h) => !h.hidden_by_admin).map((h) => [h.user_id as string, h]));
+      return rows
+        .filter((row) => byUser.has(row.user_id as string))
+        .slice(0, 20)
+        .map((row) => ({ ...row, public_profiles: byUser.get(row.user_id as string) }));
     },
   });
 
@@ -853,7 +867,7 @@ export function AdminRankingsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">{t('admin.rankingsTitle' as string) || 'Rankings'}</h1>
-          <p className="text-sm text-navy-500">View top performers across subjects and mock tests.</p>
+          <p className="text-sm text-navy-500">View top performers across subjects and mock tests. <Link to="/admin/moderation" className="font-semibold text-govt-300 underline">Moderate handles</Link>.</p>
         </div>
 
         <Card>
@@ -878,13 +892,13 @@ export function AdminRankingsPage() {
                   return (
                     <tr key={att.id as string}>
                       <td className="px-4 py-3"><span className={cn('flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold', idx < 3 ? 'bg-amber-100 text-amber-700' : 'bg-navy-100 text-navy-500')}>{idx + 1}</span></td>
-                      <td className="px-4 py-3 font-medium text-navy-800">{profile?.handle as string || 'Hidden'}</td>
+                      <td className="px-4 py-3 font-medium text-navy-800"><Link to={`/admin/users/${att.user_id as string}`} className="hover:underline">{profile?.handle as string || 'Hidden'}</Link></td>
                       <td className="px-4 py-3 text-navy-600">{mock?.title as string || '—'}</td>
                       <td className="px-4 py-3"><span className="font-bold text-navy-900">{score}</span><span className="text-navy-400">/{total} ({pct}%)</span></td>
                     </tr>
                   );
                 })}
-                {(!topAttempts || topAttempts.length === 0) && <tr><td colSpan={4} className="px-4 py-6 text-center text-navy-400">No submitted attempts yet.</td></tr>}
+                {(!topAttempts || topAttempts.length === 0) && <tr><td colSpan={4} className="px-4 py-6 text-center text-navy-400">{topError ? 'Could not load top scorers.' : 'No submitted attempts from students on the leaderboard yet.'}</td></tr>}
               </tbody>
             </table>
           </CardContent>
