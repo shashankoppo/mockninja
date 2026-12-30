@@ -125,7 +125,7 @@ function HeroVisual() {
             {['A', 'B', 'C', 'D'].map((opt, i) => (
               <div key={opt} className={`flex items-center gap-2 rounded border-2 p-2 text-xs ${i === 0 ? 'border-emerald-400 bg-emerald-50' : 'border-navy-200 bg-white'}`}>
                 <span className={`flex h-5 w-5 items-center justify-center rounded text-2xs font-bold ${i === 0 ? 'bg-emerald-500 text-white' : 'bg-navy-100 text-navy-600'}`}>{opt}</span>
-                <span className="text-navy-700">{t('landing.ntaSampleOpt')}</span>
+                <span className="text-navy-700">{t((['landing.ntaSampleOpt', 'landing.ntaSampleOptB', 'landing.ntaSampleOptC', 'landing.ntaSampleOptD'] as const)[i])}</span>
               </div>
             ))}
           </div>

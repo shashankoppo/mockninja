@@ -213,14 +213,22 @@ export function NotificationsSupportPage() {
 
   const markRead = async (id: string) => {
     if (!user) return;
-    await supabase.from('notification_log').update({ read_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id);
+    const { error } = await supabase.from('notification_log').update({ read_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id);
+    if (error) {
+      toast.error('Could not mark this notification as read.');
+      return;
+    }
     void queryClient.invalidateQueries({ queryKey: ['my-notifications', user.id] });
     void queryClient.invalidateQueries({ queryKey: ['notification-unread-count', user.id] });
   };
 
   const markAllRead = async () => {
     if (!user) return;
-    await supabase.from('notification_log').update({ read_at: new Date().toISOString() }).eq('user_id', user.id).is('read_at', null);
+    const { error } = await supabase.from('notification_log').update({ read_at: new Date().toISOString() }).eq('user_id', user.id).is('read_at', null);
+    if (error) {
+      toast.error('Could not mark notifications as read.');
+      return;
+    }
     void queryClient.invalidateQueries({ queryKey: ['my-notifications', user.id] });
     void queryClient.invalidateQueries({ queryKey: ['notification-unread-count', user.id] });
   };

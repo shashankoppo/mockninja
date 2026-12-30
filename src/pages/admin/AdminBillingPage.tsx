@@ -59,12 +59,21 @@ export function AdminBillingPage() {
   const aiCost = useQuery({
     queryKey: ['admin-billing-ai-cost'],
     queryFn: async () => {
+      const summary = await supabase.rpc('admin_report_summary');
+      if (!summary.error && summary.data && typeof summary.data === 'object') {
+        return Number((summary.data as { ai_cost_paise_month?: number }).ai_cost_paise_month ?? 0) / 100;
+      }
       const monthStart = new Date();
       monthStart.setDate(1);
       monthStart.setHours(0, 0, 0, 0);
-      const { data, error } = await supabase.from('ai_usage_ledger').select('cost_paise').gte('created_at', monthStart.toISOString()).limit(1000);
-      if (error) throw new Error(error.message);
-      return (data ?? []).reduce((sum, row) => sum + Number(row.cost_paise || 0), 0) / 100;
+      let total = 0;
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from('ai_usage_ledger').select('cost_paise').gte('created_at', monthStart.toISOString()).order('id').range(from, from + 999);
+        if (error) throw new Error(error.message);
+        total += (data ?? []).reduce((sum, row) => sum + Number(row.cost_paise || 0), 0);
+        if ((data ?? []).length < 1000) break;
+      }
+      return total / 100;
     },
   });
 

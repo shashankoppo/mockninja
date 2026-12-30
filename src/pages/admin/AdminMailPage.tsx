@@ -29,6 +29,7 @@ interface MailRow {
   created_at: string;
   sent_at: string | null;
   resend_id: string | null;
+  html: string | null;
 }
 
 const STATUS_TONE: Record<string, AdminTone> = {
@@ -62,13 +63,14 @@ export function AdminMailPage() {
   const [status, setStatus] = useState<MailStatus>('ALL');
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
   const { data: rows, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-mail-outbox', status],
     queryFn: async () => {
       let query = supabase
         .from('mail_outbox')
-        .select('id, to_email, subject, template_key, kind, status, attempts, last_error, created_at, sent_at, resend_id')
+        .select('id, to_email, subject, template_key, kind, status, attempts, last_error, created_at, sent_at, resend_id, html')
         .order('created_at', { ascending: false })
         .limit(100);
       if (status !== 'ALL') query = query.eq('status', status);
@@ -224,9 +226,12 @@ export function AdminMailPage() {
                           <td className="px-4 py-2.5"><AdminTag tone={STATUS_TONE[row.status] || 'neutral'} dot>{humanizeStatus(row.status)}</AdminTag></td>
                           <td className="px-4 py-2.5 tabular-nums text-zinc-300">{row.attempts}</td>
                           <td className="px-4 py-2.5 text-right">
-                            {(row.status === 'failed' || row.status === 'skipped' || row.status === 'sending') && (
-                              <Button size="sm" variant="outline" disabled={busy} onClick={() => void dispatch('retry', row.id)}>Retry</Button>
-                            )}
+                            <div className="flex justify-end gap-2">
+                              <Button size="sm" variant="outline" onClick={() => setPreviewId(previewId === row.id ? null : row.id)}>{previewId === row.id ? 'Hide' : 'Preview'}</Button>
+                              {(row.status === 'failed' || row.status === 'skipped' || row.status === 'sending') && (
+                                <Button size="sm" variant="outline" disabled={busy} onClick={() => void dispatch('retry', row.id)}>Retry</Button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -235,6 +240,14 @@ export function AdminMailPage() {
                       )}
                     </tbody>
                   </table>
+                  {previewId && (
+                    <div className="border-t border-white/[0.06] p-4">
+                      <p className="mb-2 text-xs text-zinc-500">Email body</p>
+                      <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-black/20 p-3 text-xs text-zinc-200">
+                        {(filtered.find((row) => row.id === previewId)?.html || 'No body stored.').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}
+                      </pre>
+                    </div>
+                  )}
                 </div>
               )}
             </AdminPanel>

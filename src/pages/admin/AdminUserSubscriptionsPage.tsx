@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
 import { EXPIRY_ALERT_DAYS } from '@/lib/subscription-expiry';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 import { RefreshCw, Search, XCircle } from 'lucide-react';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'CANCELLED' | 'EXPIRED';
@@ -172,24 +173,34 @@ export function AdminUserSubscriptionsPage() {
       toast.error(profileError?.message || 'No student matches that email.');
       return;
     }
-    const plan = plans.find((item) => item.id === grantPlanId);
-    const { error: expireError } = await supabase.from('user_subscriptions').update({ status: 'EXPIRED' }).eq('user_id', profile.id).eq('status', 'ACTIVE');
-    if (expireError) {
+    const granted = await supabase.rpc('admin_grant_plan', { p_email: email, p_plan_id: grantPlanId });
+    if (granted.error && !isMissingSchemaError(granted.error)) {
       setGranting(false);
-      toast.error(expireError.message);
+      toast.error(granted.error.message);
       return;
     }
-    const { error } = await supabase.from('user_subscriptions').insert({
-      user_id: profile.id,
-      plan_id: grantPlanId,
-      status: 'ACTIVE',
-      started_at: new Date().toISOString(),
-      expires_at: expiryForPeriod(plan?.billing_period),
-    });
-    setGranting(false);
-    if (error) {
-      toast.error(error.message);
-      return;
+    if (granted.error) {
+      const plan = plans.find((item) => item.id === grantPlanId);
+      const { error: expireError } = await supabase.from('user_subscriptions').update({ status: 'EXPIRED' }).eq('user_id', profile.id).eq('status', 'ACTIVE');
+      if (expireError) {
+        setGranting(false);
+        toast.error(expireError.message);
+        return;
+      }
+      const { error } = await supabase.from('user_subscriptions').insert({
+        user_id: profile.id,
+        plan_id: grantPlanId,
+        status: 'ACTIVE',
+        started_at: new Date().toISOString(),
+        expires_at: expiryForPeriod(plan?.billing_period),
+      });
+      setGranting(false);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+    } else {
+      setGranting(false);
     }
     toast.success('Plan granted.');
     setGrantEmail('');
@@ -208,14 +219,24 @@ export function AdminUserSubscriptionsPage() {
       ? new Date(row.expires_at).getTime()
       : Date.now();
     const extra = period === 'YEARLY' ? 365 : period === 'QUARTERLY' ? 90 : 30;
-    const { error } = await supabase
-      .from('user_subscriptions')
-      .update({ status: 'ACTIVE', expires_at: new Date(base + extra * DAY_MS).toISOString() })
-      .eq('id', row.id);
-    setExtendingId(null);
-    if (error) {
-      toast.error(error.message);
+    const extended = await supabase.rpc('admin_extend_plan', { p_subscription_id: row.id });
+    if (extended.error && !isMissingSchemaError(extended.error)) {
+      setExtendingId(null);
+      toast.error(extended.error.message);
       return;
+    }
+    if (extended.error) {
+      const { error } = await supabase
+        .from('user_subscriptions')
+        .update({ status: 'ACTIVE', expires_at: new Date(base + extra * DAY_MS).toISOString() })
+        .eq('id', row.id);
+      setExtendingId(null);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+    } else {
+      setExtendingId(null);
     }
     toast.success(`Subscription extended by ${extra} days.`);
     await queryClient.invalidateQueries({ queryKey: ['admin-user-subscriptions'] });

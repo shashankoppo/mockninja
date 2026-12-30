@@ -348,7 +348,9 @@ function NotifBadge() {
       .update({ read_at: new Date().toISOString() })
       .eq('user_id', user.id)
       .is('read_at', null);
-    if (!error) queryClient.invalidateQueries({ queryKey: ['notification-unread-count', user.id] });
+    if (error) return;
+    queryClient.invalidateQueries({ queryKey: ['notification-unread-count', user.id] });
+    queryClient.invalidateQueries({ queryKey: ['notification-log-recent', user.id] });
   };
   if (isError) {
     return <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-400" title="Notification count unavailable" />;

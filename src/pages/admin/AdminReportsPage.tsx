@@ -34,7 +34,7 @@ export function AdminReportsPage() {
     queryKey: ['admin-reports'],
     queryFn: async () => {
       const [attempts, students, questions, publishedQ] = await Promise.all([
-        supabase.from('attempts').select('id, score, submitted_at, mock_test_id, user_id', { count: 'exact' }).eq('status', 'SUBMITTED').order('submitted_at', { ascending: false }),
+        supabase.from('attempts').select('id, score, submitted_at, mock_test_id, user_id', { count: 'exact' }).eq('status', 'SUBMITTED').order('submitted_at', { ascending: false }).limit(10),
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'STUDENT'),
         supabase.from('questions').select('*', { count: 'exact', head: true }),
         supabase.from('questions').select('*', { count: 'exact', head: true }).eq('review_status', 'PUBLISHED'),
@@ -75,11 +75,24 @@ export function AdminReportsPage() {
         };
       });
 
-      const scored = attemptData.flatMap((a) => {
-        const total = mockMap.get(a.mock_test_id)?.total_marks ?? 0;
-        return total > 0 ? [((a.score ?? 0) / total) * 100] : [];
-      });
-      const avgScore = scored.length > 0 ? scored.reduce((sum, pct) => sum + pct, 0) / scored.length : 0;
+      const summary = await supabase.rpc('admin_report_summary');
+      let avgScore = 0;
+      if (!summary.error && summary.data && typeof summary.data === 'object') {
+        avgScore = Number((summary.data as { avg_score?: number }).avg_score ?? 0);
+      } else {
+        const scored: number[] = [];
+        for (let from = 0; ; from += 1000) {
+          const page = await supabase.from('attempts').select('score, mock_test:mock_test_id(total_marks)').eq('status', 'SUBMITTED').order('id').range(from, from + 999);
+          if (page.error) throw new Error(page.error.message);
+          for (const row of page.data || []) {
+            const mock = firstRelation(row.mock_test as { total_marks?: number } | { total_marks?: number }[] | null);
+            const total = mock?.total_marks ?? 0;
+            if (total > 0) scored.push(((row.score ?? 0) / total) * 100);
+          }
+          if ((page.data || []).length < 1000) break;
+        }
+        avgScore = scored.length > 0 ? scored.reduce((sum, pct) => sum + pct, 0) / scored.length : 0;
+      }
 
       const difficultyCounts = await Promise.all(['EASY', 'MEDIUM', 'HARD'].map(async (difficulty) => {
         const result = await supabase.from('questions').select('*', { count: 'exact', head: true })

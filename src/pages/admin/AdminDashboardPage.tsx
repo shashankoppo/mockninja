@@ -97,6 +97,19 @@ export function AdminDashboardPage() {
           </div>
         )}
 
+        {(stats?.premium === 0 || stats?.pyq === 0 || stats?.series === 0) && (
+          <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+            <p className="font-medium">Published catalog gaps</p>
+            <p className="mt-1 text-xs text-amber-100/80">
+              {[
+                stats?.premium === 0 ? 'No premium mock tests' : null,
+                stats?.pyq === 0 ? 'No PYQ papers' : null,
+                stats?.series === 0 ? 'No test series' : null,
+              ].filter(Boolean).join(' · ')}. Students only see what is published.
+            </p>
+          </div>
+        )}
+
         {maintenanceMode && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
             <span>Maintenance mode is on. Students cannot use the site.</span>

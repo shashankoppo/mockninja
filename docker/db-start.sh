@@ -59,6 +59,7 @@ if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
     done
     if [ "$ok" != "1" ]; then
       echo "app migrations skipped: auth schema is not ready"
+      psql -U postgres -h 127.0.0.1 -d postgres -c "CREATE TABLE IF NOT EXISTS public.mockninja_schema_failures (filename text PRIMARY KEY, error text NOT NULL, failed_at timestamptz NOT NULL DEFAULT now()); INSERT INTO public.mockninja_schema_failures (filename, error) VALUES ('db-start', 'Auth schema was not ready, so migrations did not run') ON CONFLICT (filename) DO UPDATE SET error = EXCLUDED.error, failed_at = now();" >/dev/null 2>&1 || true
       exit 0
     fi
     psql -U postgres -h 127.0.0.1 -d postgres -c "CREATE TABLE IF NOT EXISTS public.mockninja_schema_migrations (filename text PRIMARY KEY, applied_at timestamptz DEFAULT now())" || exit 0
@@ -69,8 +70,7 @@ if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
       ALTER TABLE public.mockninja_schema_migrations ENABLE ROW LEVEL SECURITY;
       ALTER TABLE public.mockninja_schema_failures ENABLE ROW LEVEL SECURITY;
       REVOKE ALL ON public.mockninja_schema_migrations FROM PUBLIC, anon, authenticated;
-      REVOKE ALL ON public.mockninja_schema_failures FROM PUBLIC, anon, authenticated;
-      DELETE FROM public.mockninja_schema_failures;" >/dev/null || true
+      REVOKE ALL ON public.mockninja_schema_failures FROM PUBLIC, anon, authenticated;" >/dev/null || true
 
     latest=$(psql -U postgres -h 127.0.0.1 -d postgres -tAc "SELECT COALESCE(max(filename COLLATE \"C\"), '') FROM public.mockninja_schema_migrations" 2>/dev/null | tr -d '[:space:]' || true)
     mig_failed=0
@@ -91,6 +91,7 @@ if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
       fi
       if psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 -f "$f" >/tmp/mn-mig.log 2>&1; then
         psql -U postgres -h 127.0.0.1 -d postgres -c "INSERT INTO public.mockninja_schema_migrations (filename) VALUES ('$name') ON CONFLICT DO NOTHING" >/dev/null
+        psql -U postgres -h 127.0.0.1 -d postgres -c "DELETE FROM public.mockninja_schema_failures WHERE filename = '$name'" >/dev/null || true
         echo "migration ok: $name"
       else
         echo "migration failed: $name"
@@ -105,6 +106,8 @@ if [ -n "${POSTGRES_PASSWORD:-}" ] && [ -d /migrations ]; then
     done
     if [ "$mig_failed" = "1" ]; then
       echo "app migrations stopped after a failure"
+    else
+      psql -U postgres -h 127.0.0.1 -d postgres -c "DELETE FROM public.mockninja_schema_failures WHERE filename IN (SELECT filename FROM public.mockninja_schema_migrations)" >/dev/null || true
     fi
     # Schema inspection is installed on every boot, even when a migration failed.
     if [ -f /db-inspect.sql ]; then

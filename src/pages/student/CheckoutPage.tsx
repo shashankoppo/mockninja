@@ -246,7 +246,7 @@ export function CheckoutPage() {
       if (row?.valid) {
         setReferralDismissed(false);
         setAppliedReferral({ code: referralCode.trim().toUpperCase(), discount: row.discount_inr });
-        toast.success(`Referral applied — 20% off (₹${row.discount_inr} saved)!`);
+        toast.success(`Referral applied. You save ₹${row.discount_inr}.`);
       } else {
         setAppliedReferral(null);
         toast.error('Invalid or expired referral code');
@@ -385,13 +385,13 @@ export function CheckoutPage() {
             if (!verifyResponse.ok) {
               const errData = await verifyResponse.json().catch(() => ({})) as { error?: string };
               toast.error(errData.error || 'Payment was received but could not be verified yet. Check billing in a minute.');
-              window.location.href = `/payment/success?txn=${order.txnId}`;
+              window.location.href = `/payment/pending?txn=${order.txnId}`;
               return;
             }
             window.location.href = `/payment/success?txn=${order.txnId}`;
           } catch {
             toast.error('Payment was received but verification failed. Check billing shortly.');
-            window.location.href = `/payment/success?txn=${order.txnId}`;
+            window.location.href = `/payment/pending?txn=${order.txnId}`;
           }
         },
         modal: {

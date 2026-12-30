@@ -54,7 +54,7 @@ export function useAdminQueue() {
         },
         reviewQuestions: review ?? 0,
         draftTests: drafts ?? 0,
-        failed: [support, ai, reports, refunds, deletions, recon, review, drafts, expiring].some((value) => value === null),
+        failed: [support, ai, reports, refunds, deletions, recon, mail, review, drafts, expiring].some((value) => value === null),
       };
     },
   });

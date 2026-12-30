@@ -42,9 +42,22 @@ export function NotificationComposer({ student }: { student?: PersonRef }) {
 
   const ready = title.trim().length >= 3 && body.trim().length >= 3 && (audience !== 'ONE' || Boolean(picked));
   const target = audience === 'ONE' ? personLabel(picked ?? undefined) ?? 'this student' : AUDIENCES.find((a) => a.id === audience)!.label.toLowerCase();
+  const audienceCount = useQuery({
+    queryKey: ['admin-notification-audience', audience, picked?.id ?? null],
+    enabled: audience !== 'ONE' || Boolean(picked),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_notification_audience_count', {
+        p_audience: audience,
+        p_user_id: audience === 'ONE' ? picked?.id : null,
+      });
+      if (error) throw error;
+      return Number(data ?? 0);
+    },
+  });
 
   const send = async () => {
-    if (!window.confirm(`Send “${title.trim()}” to ${target}${email ? ' in the app and by email' : ' in the app'}?`)) return;
+    const countLabel = audienceCount.data == null ? target : `${audienceCount.data} ${audienceCount.data === 1 ? 'student' : 'students'}`;
+    if (!window.confirm(`Send “${title.trim()}” to ${countLabel}${email ? ' in the app and by email' : ' in the app'}?`)) return;
     setSending(true);
     const { data, error } = await supabase.rpc('admin_send_notification', {
       p_audience: audience, p_title: title.trim(), p_body: body.trim(), p_email: email,
@@ -110,6 +123,10 @@ export function NotificationComposer({ student }: { student?: PersonRef }) {
             <span className="block text-xs text-zinc-500">{audience === 'ONE' ? 'Delivered as an account message.' : 'Only students who allow engagement emails receive it.'}</span>
           </span>
         </label>
+        {audienceCount.data != null && (
+          <p className="text-xs text-zinc-400">This will reach {audienceCount.data} {audienceCount.data === 1 ? 'student' : 'students'}.</p>
+        )}
+        {audienceCount.isError && <p className="text-xs text-amber-300">Could not count the audience. Sending still checks who matches.</p>}
         <Button size="sm" disabled={!ready || sending} onClick={() => void send()}>
           <Send className="h-4 w-4" /> {sending ? 'Sending…' : 'Send notification'}
         </Button>

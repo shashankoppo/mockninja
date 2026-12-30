@@ -13,7 +13,6 @@ import { usePublishedMocks } from '@/lib/queries';
 import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
-import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 const CATEGORY_ICONS: Record<string, typeof Layers> = {
   'FULL_SYLLABUS': Layers,
@@ -60,13 +59,12 @@ export function MocksPage() {
     [chapters, focusChapterId],
   );
 
-  const { data: chapterMockIds } = useQuery({
+  const { data: chapterMockIds, isError: chapterFilterError, refetch: refetchChapterFilter } = useQuery({
     queryKey: ['chapter-mock-ids', focusChapterId],
     enabled: !!focusChapterId,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('published_mocks_for_chapter', { p_chapter_id: focusChapterId });
       if (error) {
-        if (isMissingSchemaError(error)) return null;
         throw error;
       }
       return new Set(((data || []) as { mock_test_id: string }[]).map((row) => row.mock_test_id));
@@ -261,12 +259,12 @@ export function MocksPage() {
             </div>
 
             {/* Mock cards */}
-            {isLoading ? (
+            {isLoading || (Boolean(focusChapterId) && !chapterMockIds && !chapterFilterError) ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-52 w-full" />)}
               </div>
-            ) : isError ? (
-              <ErrorState title={t('mocks.loadError')} action={<Button variant="outline" size="sm" onClick={() => refetch()}>{t('common.loading')}</Button>} />
+            ) : isError || chapterFilterError ? (
+              <ErrorState title={t('mocks.loadError')} action={<Button variant="outline" size="sm" onClick={() => { void refetch(); void refetchChapterFilter(); }}>{t('common.loading')}</Button>} />
             ) : filtered.length === 0 ? (
               <EmptyState title={t('mocks.noMocks')} description={t('mocks.noMocksDesc')} />
             ) : (

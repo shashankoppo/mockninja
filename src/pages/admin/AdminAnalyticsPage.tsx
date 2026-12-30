@@ -122,6 +122,7 @@ export function AdminAnalyticsPage() {
         return await rpcRows<ScoreByType>('admin_avg_score_by_type', { p_days: range });
       } catch (error) {
         if (/admin access/i.test(errorMessage(error))) throw error;
+        if (!/Could not find the function|schema cache|PGRST202/i.test(errorMessage(error))) throw error;
         return scoreByTypeFallback(range);
       }
     },
@@ -133,7 +134,7 @@ export function AdminAnalyticsPage() {
   const completionRate = started > 0 ? Math.round((submitted / started) * 100) : 0;
   const peakActive = Math.max(0, ...(active.data ?? []).map((d) => Number(d.count) || 0));
 
-  const metric = (query: UseQueryResult<unknown>, value: ReactNode) => (query.isError ? '—' : query.isLoading ? '…' : value);
+  const metric = (query: UseQueryResult<unknown>, value: ReactNode) => (query.isError ? 'Unavailable' : query.isLoading ? '…' : value);
 
   const charts = [
     { title: 'Sign-ups', query: signups, file: 'signups.csv', color: 'bg-emerald-400', unit: 'sign-ups' },
@@ -163,6 +164,10 @@ export function AdminAnalyticsPage() {
             </div>
           )}
         />
+
+        {(signups.isError || active.isError || attempts.isError || completion.isError) && (
+          <AdminInlineError message="Some analytics numbers could not be loaded." onRetry={() => { void signups.refetch(); void active.refetch(); void attempts.refetch(); void completion.refetch(); }} />
+        )}
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <AdminMetric icon={UserPlus} label="New sign-ups" value={metric(signups, sum(signups.data))} hint={`Last ${range} days`} to="/admin/users" />

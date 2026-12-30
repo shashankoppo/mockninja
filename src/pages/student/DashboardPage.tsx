@@ -41,6 +41,7 @@ interface StudyStreak {
   last_active: string | null;
   total_attempts_this_week: number;
   daily_goal: number;
+  weekly_goal?: number;
   goal_progress: number;
 }
 
@@ -241,6 +242,7 @@ export function DashboardPage() {
           streak_days: streak,
           last_active: recentAttempts?.[0]?.submitted_at || null,
           total_attempts_this_week: weekAttempts.length,
+          weekly_goal: dailyGoal,
           daily_goal: dailyGoal,
           goal_progress: Math.min(1, weekAttempts.length / dailyGoal),
         },
@@ -728,19 +730,19 @@ export function DashboardPage() {
                       <p className="text-xs text-navy-400">mocks this week</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold text-govt-300">Target: {dashboardData?.streak.daily_goal ?? 5}</p>
+                      <p className="text-sm font-semibold text-govt-300">Weekly target: {dashboardData?.streak.weekly_goal ?? dashboardData?.streak.daily_goal ?? 5}</p>
                       <p className="text-xs text-navy-400">Keep going!</p>
                     </div>
                   </div>
                   <Progress
                     value={dashboardData?.streak.total_attempts_this_week ?? 0}
-                    max={dashboardData?.streak.daily_goal ?? 5}
+                    max={dashboardData?.streak.weekly_goal ?? dashboardData?.streak.daily_goal ?? 5}
                     className="mt-3 h-2"
                     indicatorClassName="bg-govt-500"
                   />
                   <div className="mt-2 flex justify-between text-xs text-navy-400">
-                    <span>{Math.min(dashboardData?.streak.total_attempts_this_week ?? 0, dashboardData?.streak.daily_goal ?? 5)}/{dashboardData?.streak.daily_goal ?? 5} done</span>
-                    <span>{Math.max(0, (dashboardData?.streak.daily_goal ?? 5) - (dashboardData?.streak.total_attempts_this_week ?? 0))} to go</span>
+                    <span>{Math.min(dashboardData?.streak.total_attempts_this_week ?? 0, dashboardData?.streak.weekly_goal ?? dashboardData?.streak.daily_goal ?? 5)}/{dashboardData?.streak.weekly_goal ?? dashboardData?.streak.daily_goal ?? 5} done</span>
+                    <span>{Math.max(0, (dashboardData?.streak.weekly_goal ?? dashboardData?.streak.daily_goal ?? 5) - (dashboardData?.streak.total_attempts_this_week ?? 0))} to go</span>
                   </div>
                 </CardContent>
               </Card>

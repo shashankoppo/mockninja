@@ -594,26 +594,52 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      // Verify ownership and status
-      const { data: attempt } = await serviceClient
+      // Claim the attempt first so a double submit cannot grade twice.
+      const { data: attempt, error: claimError } = await serviceClient
         .from('attempts')
-        .select('id, status, mock_test_id, blueprint_snapshot, clock_started_at, duration_min, is_untimed')
+        .update({ status: 'SUBMITTED', submitted_at: new Date().toISOString() })
         .eq('id', attempt_id)
         .eq('user_id', user.id)
+        .eq('status', 'IN_PROGRESS')
+        .select('id, status, mock_test_id, blueprint_snapshot, clock_started_at, duration_min, is_untimed, score')
         .maybeSingle();
-
-      if (!attempt) {
-        return new Response(JSON.stringify({ error: 'Attempt not found' }), {
-          status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      if (claimError) {
+        return new Response(JSON.stringify({ error: claimError.message }), {
+          status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 
-      if (attempt.status !== 'IN_PROGRESS') {
+      if (!attempt) {
+        const { data: existing } = await serviceClient
+          .from('attempts')
+          .select('id, status, score')
+          .eq('id', attempt_id)
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (!existing) {
+          return new Response(JSON.stringify({ error: 'Attempt not found' }), {
+            status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+        if (existing.status === 'SUBMITTED' && existing.score == null) {
+          return new Response(JSON.stringify({ error: 'This attempt is still being graded. Wait a moment and refresh.' }), {
+            status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+        if (existing.status === 'SUBMITTED') {
+          return new Response(JSON.stringify({
+            success: true,
+            attempt_id,
+            score: existing.score ?? 0,
+            already_submitted: true,
+          }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
         return new Response(JSON.stringify({ error: 'Attempt already submitted' }), {
           status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 
+      try {
       let clockStartedAt = attempt.clock_started_at as string | null;
       if (!attempt.is_untimed && attempt.duration_min && !clockStartedAt) {
         clockStartedAt = new Date().toISOString();
@@ -724,21 +750,20 @@ Deno.serve(async (req: Request) => {
         gradedResults.push({ question_id: questionId, is_correct: isCorrect, awarded_marks: awardedMarks });
       }
 
-      // Mark attempt as submitted with the server-calculated score.
       const { error: attemptUpdateError } = await serviceClient
         .from('attempts')
-        .update({
-          status: 'SUBMITTED',
-          submitted_at: new Date().toISOString(),
-          score: totalScore,
-        })
-        .eq('id', attempt_id);
+        .update({ score: totalScore })
+        .eq('id', attempt_id)
+        .eq('status', 'SUBMITTED');
       if (attemptUpdateError) throw attemptUpdateError;
 
       // Refresh mastery scores for this user. A mastery refresh failure
       // must not undo a successful grade.
       const { error: masteryError } = await serviceClient.rpc('refresh_mastery', { p_user: user.id });
-      if (masteryError) console.error('refresh_mastery failed', masteryError);
+      if (masteryError) {
+        const retry = await serviceClient.rpc('refresh_mastery', { p_user: user.id });
+        if (retry.error) console.error('refresh_mastery failed', retry.error);
+      }
 
       return new Response(JSON.stringify({
         success: true,
@@ -746,6 +771,10 @@ Deno.serve(async (req: Request) => {
         score: totalScore,
         graded: gradedResults,
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      } catch (gradeError) {
+        await serviceClient.from('attempts').update({ status: 'IN_PROGRESS', submitted_at: null, score: null }).eq('id', attempt_id).eq('user_id', user.id).eq('status', 'SUBMITTED');
+        throw gradeError;
+      }
     }
 
     // ─── RESULTS: fetch graded attempt with questions + answers + solutions ───

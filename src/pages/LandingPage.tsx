@@ -59,11 +59,15 @@ function formatStatValue(n: number): string {
   return n.toLocaleString('en-IN');
 }
 
-function cmsStatsAreCustom(stats?: { value?: string }[]): boolean {
-  return Boolean(stats && stats.length > 0 && stats.some((s) => {
+function cmsStatsAreCustom(stats?: { value?: string; label?: string }[]): boolean {
+  if (!stats || stats.length === 0) return false;
+  const seeded = stats.some((s) => (s.value || '').trim() === '75' && /question/i.test(s.label || ''))
+    && stats.some((s) => (s.value || '').trim() === '300');
+  if (seeded) return false;
+  return stats.some((s) => {
     const value = (s.value || '').trim();
     return value !== '' && value !== '—' && value !== '-';
-  }));
+  });
 }
 
 const iconMap: Record<string, typeof Monitor> = {
@@ -318,7 +322,7 @@ export function LandingPage() {
                   {['A', 'B', 'C', 'D'].map((opt, i) => (
                     <div key={opt} className={`flex items-center gap-2 rounded border-2 p-2 text-xs ${i === 0 ? 'border-teal-500/50 bg-teal-500/10' : 'border-white/10 bg-white/5'}`}>
                       <span className={`flex h-5 w-5 items-center justify-center rounded text-2xs font-bold ${i === 0 ? 'bg-teal-500 text-white' : 'bg-white/10 text-navy-300'}`}>{opt}</span>
-                      <span className="text-navy-200">{t('landing.ntaSampleOpt')}</span>
+                      <span className="text-navy-200">{t((['landing.ntaSampleOpt', 'landing.ntaSampleOptB', 'landing.ntaSampleOptC', 'landing.ntaSampleOptD'] as const)[i])}</span>
                     </div>
                   ))}
                 </div>

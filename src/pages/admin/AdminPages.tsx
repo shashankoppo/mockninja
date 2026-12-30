@@ -480,7 +480,8 @@ export function AdminUsersPage() {
                                 if (error) toast.error(error.message);
                                 else {
                                   toast.success('Guardian approval recorded');
-                                  void supabase.functions.invoke('guardian-consent', { body: { action: 'notify_student', user_id: u.id, approved: true } });
+                                  const notify = await supabase.functions.invoke('guardian-consent', { body: { action: 'notify_student', user_id: u.id, approved: true } });
+                                  if (notify.error || notify.data?.error) toast.error(notify.data?.error || notify.error?.message || 'Approval saved, but the student was not notified.');
                                   queryClient.invalidateQueries({ queryKey: ['admin-users'] });
                                 }
                               }}
@@ -494,7 +495,8 @@ export function AdminUsersPage() {
                                 if (error) toast.error(error.message);
                                 else {
                                   toast.success('Guardian decline recorded');
-                                  void supabase.functions.invoke('guardian-consent', { body: { action: 'notify_student', user_id: u.id, approved: false } });
+                                  const notify = await supabase.functions.invoke('guardian-consent', { body: { action: 'notify_student', user_id: u.id, approved: false } });
+                                  if (notify.error || notify.data?.error) toast.error(notify.data?.error || notify.error?.message || 'Decline saved, but the student was not notified.');
                                   queryClient.invalidateQueries({ queryKey: ['admin-users'] });
                                 }
                               }}
@@ -1162,11 +1164,17 @@ export function AdminSupportPage() {
       toast.error(error.message);
     } else {
       if (patch.public_reply) {
-        void supabase.functions.invoke('support-notify', {
+        const notify = await supabase.functions.invoke('support-notify', {
           body: { action: 'reply', inquiry_id: id, reply: patch.public_reply },
         });
+        if (notify.error || notify.data?.error) {
+          toast.error(notify.data?.error || notify.error?.message || 'Reply saved, but the email was not sent.');
+        } else {
+          toast.success('Inquiry updated');
+        }
+      } else {
+        toast.success('Inquiry updated');
       }
-      toast.success('Inquiry updated');
       queryClient.invalidateQueries({ queryKey: ['admin-support-inquiries'] });
     }
   };
