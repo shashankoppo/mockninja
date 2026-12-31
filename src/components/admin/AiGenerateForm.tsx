@@ -57,6 +57,7 @@ export function AiGenerateForm() {
   const [error, setError] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [createdCount, setCreatedCount] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
 
   const { data: policyQuery } = useAiGenerationPolicy();
   const policy = { ...DEFAULT_AI_POLICY, ...coerceAiPolicyQuery(policyQuery).policy };
@@ -84,6 +85,13 @@ export function AiGenerateForm() {
   const maxCount = mode === 'questions' ? (policy.admin_questions_only_max ?? 10) : (policy.admin_max_questions ?? 15);
   const ready = Boolean(runtime?.ready_provider && runtime.ready_model && !isLegacyGeminiModelId(runtime.ready_model));
   const studioOn = Boolean(policy?.admin_studio_enabled);
+
+  useEffect(() => {
+    if (!submitting) return;
+    setElapsed(0);
+    const timer = window.setInterval(() => setElapsed((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [submitting]);
 
   useEffect(() => {
     if (kinds.length > 0 && !kinds.some((item) => item.value === kind)) {
@@ -381,7 +389,15 @@ export function AiGenerateForm() {
         <section className="space-y-3">
           <h3 className="text-sm font-semibold text-white">4. Generate, then review</h3>
           {submitting && (
-            <p className="text-sm text-navy-300">Generating can take a couple of minutes. Keep this page open.</p>
+            <div className="space-y-2">
+              <p className="text-sm text-navy-300">
+                {elapsed < 10 ? 'Starting the LiteLLM job.' : elapsed < 50 ? 'Writing questions. This can take up to a couple of minutes.' : 'Still generating. Keep this page open.'}
+              </p>
+              <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-govt-400 transition-all" style={{ width: `${Math.min(92, 8 + elapsed)}%` }} />
+              </div>
+              <p className="text-xs text-navy-500">{elapsed}s · waiting for the full JSON result</p>
+            </div>
           )}
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           {createdCount !== null && (

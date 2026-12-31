@@ -46,6 +46,27 @@ function geminiText(body: Record<string, unknown>): string {
     .trim();
 }
 
+function messageText(content: unknown): string {
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) {
+    return content.map((part) => {
+      if (typeof part === "string") return part;
+      if (part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string") {
+        return String((part as { text: string }).text);
+      }
+      return "";
+    }).join("").trim();
+  }
+  if (content && typeof content === "object") {
+    try {
+      return JSON.stringify(content);
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
 async function readError(response: Response, label: string): Promise<never> {
   const raw = await response.text().catch(() => "");
   let detail = raw.slice(0, 240);
@@ -96,30 +117,49 @@ function openAiCompatibleUrl(baseUrl: string): string {
   return trimmed.endsWith("/v1") ? `${trimmed}/chat/completions` : `${trimmed}/v1/chat/completions`;
 }
 
+function jsonModeRejected(status: number, detail: string): boolean {
+  return status === 400 || status === 422
+    ? /response_format|json_object|json mode|json_schema/i.test(detail)
+    : false;
+}
+
 async function callOpenAiCompatible(
   baseUrl: string,
   model: string,
   prompt: string,
   apiKey: string,
   label: string,
+  jsonMode = true,
 ): Promise<ProviderResult> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const trimmedKey = apiKey.trim();
   if (trimmedKey) headers.Authorization = `Bearer ${trimmedKey}`;
+  const payload: Record<string, unknown> = {
+    model,
+    temperature: 0.3,
+    messages: [
+      { role: "system", content: "Return only valid JSON for the requested questions. Do not add markdown or commentary." },
+      { role: "user", content: prompt },
+    ],
+  };
+  if (jsonMode) payload.response_format = { type: "json_object" };
   const response = await fetch(openAiCompatibleUrl(baseUrl), {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      model,
-      response_format: { type: "json_object" },
-      messages: [{ role: "user", content: prompt }],
-    }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!response.ok) await readError(response, label);
+  if (!response.ok) {
+    const raw = await response.clone().text().catch(() => "");
+    if (jsonMode && jsonModeRejected(response.status, raw)) {
+      return callOpenAiCompatible(baseUrl, model, prompt, apiKey, label, false);
+    }
+    await readError(response, label);
+  }
   const body = await response.json();
-  const text = body?.choices?.[0]?.message?.content;
-  if (typeof text !== "string" || text.length === 0) throw new Error(`${label} returned no text`);
+  const choice = body?.choices?.[0]?.message ?? {};
+  const text = messageText(choice.content) || messageText(choice.parsed) || messageText(body?.output_text);
+  if (!text) throw new Error(`${label} returned no text`);
   return {
     text,
     tokensIn: Number(body?.usage?.prompt_tokens ?? 0),
@@ -287,7 +327,8 @@ export function rankGatewayModel(id: string): number {
   if (SKIP_MODEL.test(value)) return -100;
   let score = 20;
   if (/(opus|gpt-5|o3-pro|o1-pro)/.test(value)) score = 100;
-  else if (/(gpt-4\.1(?!-mini)|sonnet-4|claude-4)/.test(value)) score = 90;
+  else if (/(grok-4|xai\/grok)/.test(value)) score = 95;
+  else if (/(gpt-4\.1(?!-mini)|sonnet-4|claude-4|grok-3)/.test(value)) score = 90;
   else if (/(gpt-4o(?!-mini)|sonnet)/.test(value)) score = 80;
   else if (/(gpt-4\.1-mini|o4-mini|o3-mini)/.test(value)) score = 60;
   else if (/(gpt-4o-mini|haiku|mini)/.test(value)) score = 40;
@@ -306,11 +347,19 @@ export function recommendLiteLlmModel(models: string[], current?: string): strin
   return [...pool].sort((a, b) => rankGatewayModel(b) - rankGatewayModel(a) || a.localeCompare(b))[0] ?? null;
 }
 
+function listedModelMatch(saved: string, models: string[]): string | null {
+  if (!saved) return null;
+  if (models.includes(saved)) return saved;
+  const tail = saved.split("/").pop() ?? saved;
+  return models.find((id) => id === tail || id.endsWith(`/${saved}`) || saved.endsWith(`/${id}`) || id.endsWith(`/${tail}`)) ?? null;
+}
+
 export function chooseLiteLlmModel(current: string, models: string[]): string {
   const saved = current.trim();
   if (models.length > 0) {
-    const savedOnGateway = saved && models.includes(saved) && !isLegacyGeminiModelId(saved);
-    if (savedOnGateway) return saved;
+    const matched = listedModelMatch(saved, models);
+    if (matched && !isLegacyGeminiModelId(matched)) return matched;
+    if (saved && !isLegacyGeminiModelId(saved)) return saved;
     return recommendLiteLlmModel(models, saved) ?? DEFAULT_MODELS.litellm;
   }
   if (!saved || isLegacyGeminiModelId(saved)) return DEFAULT_MODELS.litellm;

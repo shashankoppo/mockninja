@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useChapters } from '@/lib/queries';
 import { cn } from '@/lib/utils';
-import { parseStudentAiLimits, studentLimitsFromPolicy, DEFAULT_AI_POLICY } from '@/lib/ai-generation-policy';
+import { parseStudentAiLimits, studentLimitsFromPolicy, DEFAULT_AI_POLICY, questionCountChoices } from '@/lib/ai-generation-policy';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 type Difficulty = 'EASY' | 'MEDIUM' | 'HARD';
@@ -27,12 +27,24 @@ function friendlyAiError(raw: string | undefined): string {
   const message = (raw || '').trim();
   if (!message) return 'The practice set could not be created. Try again in a moment.';
   if (/turned off/i.test(message)) return 'AI practice is turned off right now. Use the question bank, or try again later.';
-  if (/quota|allowance|used \d+|no AI DPP/i.test(message)) return message;
+  if (/quota|allowance|used \d+|no AI DPP|does not include AI/i.test(message) && !/LITELLM|API key|Coolify|sk-/i.test(message)) {
+    return message.length <= 160 ? message : 'You have used this month’s AI sets.';
+  }
   if (/timed out|timeout|took too long|aborted/i.test(message)) return 'This took too long. Try one chapter and 5 questions.';
-  if (/not configured|LITELLM|API key|503/i.test(message)) return 'AI practice is not available right now. Try again later.';
-  if (/sign in|onboarding|guardian|suspended/i.test(message)) return message;
-  if (/chapter/i.test(message)) return message;
+  if (/not configured|LITELLM|API key|virtual key|Coolify|status \d+|sk-|503/i.test(message)) {
+    return 'AI practice is not available right now. Try again later.';
+  }
+  if (/sign in|onboarding|guardian|suspended/i.test(message) && message.length <= 160) return message;
+  if (/choose a chapter|chapter not found|at least one chapter/i.test(message)) return 'Choose a chapter, then try again.';
+  if (/usable|not usable|could not be read/i.test(message)) return 'The questions were not usable this time. Try one chapter and 5 questions.';
   return 'The practice set could not be created. Try fewer questions, or try again.';
+}
+
+function progressCopy(elapsed: number, chapters: number, count: number): string {
+  if (elapsed < 8) return 'Preparing your chapters and checking your allowance.';
+  if (elapsed < 45) return `Writing ${count} questions across ${chapters} chapter${chapters === 1 ? '' : 's'}.`;
+  if (elapsed < 80) return 'Still writing. Keep this page open.';
+  return 'This is taking longer than usual. Keep this page open until it finishes.';
 }
 
 async function readInvokeError(invokeError: unknown, result: { error?: string; message?: string } | null): Promise<string | undefined> {
@@ -59,7 +71,7 @@ export function AiPracticePage() {
   const { user } = useAuth();
   const seedChapter = Number(searchParams.get('chapter') || '');
   const { data: chapters, isLoading, isError, refetch } = useChapters();
-  const { data: aiLimits = studentLimitsFromPolicy(DEFAULT_AI_POLICY) } = useQuery({
+  const { data: aiLimits = studentLimitsFromPolicy(DEFAULT_AI_POLICY), isError: limitsError } = useQuery({
     queryKey: ['student-ai-limits', user?.id],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('student_ai_generation_limits');
@@ -106,8 +118,7 @@ export function AiPracticePage() {
   }, [chapters, search, subject]);
 
   const selectedChapters = (chapters ?? []).filter((ch) => selected.includes(ch.id));
-  const countChoices = [aiLimits.min_questions, Math.min(aiLimits.max_questions, Math.max(aiLimits.min_questions, 10))]
-    .filter((value, index, list) => list.indexOf(value) === index);
+  const countChoices = questionCountChoices(aiLimits.min_questions, aiLimits.max_questions);
   const quotaBlocked = Boolean(quota && quota.remaining <= 0);
   const canContinue = selected.length > 0 && aiLimits.enabled && !quotaBlocked;
 
@@ -219,6 +230,12 @@ export function AiPracticePage() {
           <div className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
+          </div>
+        )}
+
+        {limitsError && (
+          <div className="rounded-lg border border-amber-400/20 bg-amber-500/10 p-3 text-sm text-amber-100">
+            Saved AI limits could not be loaded. This page is using the usual 5 to 10 question range.
           </div>
         )}
 
@@ -363,10 +380,11 @@ export function AiPracticePage() {
             <p className="text-sm text-navy-300">
               {selectedChapters.map((ch) => ch.name).join(', ')} · {count} questions · {difficulty.toLowerCase()}
             </p>
+            <p className="text-sm text-navy-200">{progressCopy(elapsed, selectedChapters.length, count)}</p>
             <div className="h-2 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-govt-400 transition-all" style={{ width: `${Math.min(92, 12 + elapsed * 3)}%` }} />
+              <div className="h-full rounded-full bg-govt-400 transition-all" style={{ width: `${Math.min(92, 10 + elapsed * 1.1)}%` }} />
             </div>
-            <p className="text-xs text-navy-500">{elapsed}s · keep this page open</p>
+            <p className="text-xs text-navy-500">{elapsed}s · usually under 90 seconds · keep this page open</p>
           </section>
         )}
 

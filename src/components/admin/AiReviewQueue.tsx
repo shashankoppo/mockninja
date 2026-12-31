@@ -19,6 +19,7 @@ interface ReviewQuestion {
   licence: string | null;
   options_json: { id: string; text: string }[] | null;
   answer_json: { option?: string; value?: number } | null;
+  ai_validation_json: { private?: boolean } | null;
   chapter: { name: string } | { name: string }[] | null;
 }
 
@@ -38,13 +39,13 @@ export function AiReviewQueue() {
     queryFn: async () => {
       const { data, error: queryError } = await supabase
         .from('questions')
-        .select('id, statement_tex, solution_tex, type, difficulty, licence, options_json, answer_json, chapter:chapter_id(name)')
+        .select('id, statement_tex, solution_tex, type, difficulty, licence, options_json, answer_json, ai_validation_json, chapter:chapter_id(name)')
         .eq('source', 'AI_GENERATED')
         .eq('review_status', 'REVIEW')
         .order('created_at', { ascending: false })
-        .limit(80);
+        .limit(150);
       if (queryError) throw queryError;
-      return (data || []) as unknown as ReviewQuestion[];
+      return ((data || []) as unknown as ReviewQuestion[]).filter((question) => question.ai_validation_json?.private !== true);
     },
   });
 
@@ -129,7 +130,7 @@ export function AiReviewQueue() {
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
         <div>
           <CardTitle className="text-base">Review AI drafts</CardTitle>
-          <p className="mt-1 text-sm text-navy-400">Read each question, then publish or reject it. Students only see published questions.</p>
+          <p className="mt-1 text-sm text-navy-400">Read each question, then publish or reject it. Private student AI sets stay out of this public review list.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => refetch()}>Refresh</Button>

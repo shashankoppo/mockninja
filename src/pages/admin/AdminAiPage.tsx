@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { AiGenerateForm } from '@/components/admin/AiGenerateForm';
 import { AiGenerationPolicyCard } from '@/components/admin/AiGenerationPolicyCard';
+import { AiPromptSettingsCard } from '@/components/admin/AiPromptSettingsCard';
 import { AiOpsStatusCard } from '@/components/admin/AiOpsStatusCard';
 import { AiProviderSettingsCard } from '@/components/admin/AiProviderSettingsCard';
 import { AiJobsTable } from '@/components/admin/AiJobsTable';
@@ -30,7 +31,7 @@ interface LedgerRow {
 const TABS = [
   { id: 'generate', label: 'Generate', hint: 'Make a draft' },
   { id: 'pipeline', label: 'Pipeline', hint: 'Ready checks and next steps' },
-  { id: 'rules', label: 'Rules', hint: 'Limits and switches' },
+  { id: 'rules', label: 'Rules', hint: 'Limits, switches, prompts' },
   { id: 'provider', label: 'Provider', hint: 'LiteLLM model' },
   { id: 'jobs', label: 'Jobs and spend', hint: 'History and cost' },
 ] as const;
@@ -153,7 +154,12 @@ export function AdminAiPage() {
           </div>
         )}
         {tab === 'pipeline' && <ErrorBoundary compact><AiOpsStatusCard /></ErrorBoundary>}
-        {tab === 'rules' && <ErrorBoundary compact><AiGenerationPolicyCard /></ErrorBoundary>}
+        {tab === 'rules' && (
+          <div className="space-y-6">
+            <ErrorBoundary compact><AiGenerationPolicyCard /></ErrorBoundary>
+            <ErrorBoundary compact><AiPromptSettingsCard /></ErrorBoundary>
+          </div>
+        )}
         {tab === 'provider' && <ErrorBoundary compact><AiProviderSettingsCard /></ErrorBoundary>}
         {tab === 'jobs' && (
           <div className="space-y-6">

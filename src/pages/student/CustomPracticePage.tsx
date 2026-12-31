@@ -161,7 +161,7 @@ export function CustomPracticePage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-white">Create your DPP</h1>
-            <p className="text-sm text-navy-400">Build a private set from published questions. Daily practice stays available on every plan.</p>
+            <p className="text-sm text-navy-400">Build a private set from published questions. For generated questions, use Practice with AI.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => navigate('/dpp/ai')}>
