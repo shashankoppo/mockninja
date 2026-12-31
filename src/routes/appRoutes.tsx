@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { PublicOnlyRoute } from '@/components/auth/PublicOnlyRoute';
 import { LoadingScreen } from '@/components/auth/LoadingScreen';
-import type { AppRole } from '@/lib/auth';
+import { useAuth, type AppRole } from '@/lib/auth';
 
 import { HomeRoute } from '@/pages/HomeRoute';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -135,6 +135,14 @@ const withPublicOnly = (element: ReactElement) => (
   withSuspense(<PublicOnlyRoute>{element}</PublicOnlyRoute>)
 );
 
+function StudentAiPracticeRoute() {
+  const { profile } = useAuth();
+  if (profile?.role === 'ADMIN') {
+    return <Navigate to="/admin/ai" replace />;
+  }
+  return <AiPracticePage />;
+}
+
 export const appRoutes: AppRoute[] = [
   // Public — eager loaded (landing page is the first thing users see)
   { path: '/', element: <HomeRoute /> },
@@ -160,7 +168,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/revision-vault', element: withSuspense(<RevisionVaultPage />) },
   { path: '/dpp', element: withAuth(<DppStudentPage />) },
   { path: '/dpp/custom', element: withAuth(<CustomPracticePage />) },
-  { path: '/dpp/ai', element: withAuth(<AiPracticePage />) },
+  { path: '/dpp/ai', element: withAuth(<StudentAiPracticeRoute />) },
   { path: '/dpp/custom/history', element: withAuth(<CustomPracticeHistoryPage />) },
   { path: '/pricing', element: withSuspense(<PricingPage />) },
   { path: '/faq', element: withSuspense(<FaqPage />) },
