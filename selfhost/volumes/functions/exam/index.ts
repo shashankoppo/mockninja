@@ -19,8 +19,8 @@ async function resolveStudentGate(
     ? (await client.from('profiles').select('role, birth_year, guardian_consent_at').eq('id', userId).maybeSingle()).data
     : preferred.data;
   if (!profile) return { error: 'Your profile could not be found.' };
-  if (profile.role === 'ADMIN') return { message: null };
   if (profile.status === 'SUSPENDED') return { message: 'Your account is suspended.' };
+  if (profile.role === 'ADMIN') return { message: null };
   if (profile.birth_year == null) return { message: 'Finish onboarding before using this feature.' };
   const year = new Date().getFullYear();
   if (profile.birth_year > year || profile.birth_year < year - 90) return { message: 'Enter a valid birth year before using this feature.' };
@@ -569,9 +569,11 @@ Deno.serve(async (req: Request) => {
         .upsert({
           attempt_id,
           question_id,
+          user_id: user.id,
           answer: answer || null,
           time_spent_sec: time_spent_sec || 0,
           flagged: flagged || false,
+          updated_at: new Date().toISOString(),
         }, { onConflict: 'attempt_id,question_id' });
 
       if (upsertError) {
@@ -739,11 +741,13 @@ Deno.serve(async (req: Request) => {
         const { error: responseError } = await serviceClient.from('responses').upsert({
           attempt_id,
           question_id: questionId,
+          user_id: user.id,
           answer,
           time_spent_sec: cr?.time_spent_sec || 0,
           flagged: cr?.flagged || false,
           is_correct: isCorrect,
           awarded_marks: awardedMarks,
+          updated_at: new Date().toISOString(),
         }, { onConflict: 'attempt_id,question_id' });
         if (responseError) throw responseError;
 

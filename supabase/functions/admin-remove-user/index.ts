@@ -32,10 +32,10 @@ Deno.serve(async (req: Request) => {
 
     const { data: callerProfile } = await admin
       .from('profiles')
-      .select('role')
+      .select('role, status')
       .eq('id', caller.id)
       .maybeSingle();
-    if (callerProfile?.role !== 'ADMIN') return json({ error: 'Only admins can remove users' }, 403);
+    if (callerProfile?.role !== 'ADMIN' || callerProfile?.status === 'SUSPENDED') return json({ error: 'Only admins can remove users' }, 403);
 
     const body = await req.json().catch(() => null);
     const targetId = typeof body?.target_id === 'string' ? body.target_id : '';

@@ -20,8 +20,8 @@ async function resolveStudentGate(
     ? (await client.from("profiles").select("role, birth_year, guardian_consent_at").eq("id", userId).maybeSingle()).data
     : preferred.data;
   if (!profile) return { error: "Your profile could not be found." };
-  if (profile.role === "ADMIN") return { message: null };
   if (profile.status === "SUSPENDED") return { message: "Your account is suspended." };
+  if (profile.role === "ADMIN") return { message: null };
   if (profile.birth_year == null) return { message: "Finish onboarding before using this feature." };
   const year = new Date().getFullYear();
   if (profile.birth_year > year || profile.birth_year < year - 90) return { message: "Enter a valid birth year before using this feature." };
@@ -341,7 +341,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body?.action === "plan_emails") {
-      const dispatch = await dispatchPendingMail(adminClient, 25);
+      const dispatch = await dispatchPendingMail(adminClient, 25, user.id);
       return new Response(JSON.stringify({ emailed: true, dispatch }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -350,10 +350,10 @@ Deno.serve(async (req: Request) => {
     if (body?.action === "refund" || body?.action === "sync") {
       const { data: staffProfile } = await adminClient
         .from("profiles")
-        .select("role")
+        .select("role, status")
         .eq("id", user.id)
         .maybeSingle();
-      if (staffProfile?.role !== "ADMIN") {
+      if (staffProfile?.role !== "ADMIN" || staffProfile?.status === "SUSPENDED") {
         return new Response(JSON.stringify({ error: "Only administrators can do this." }), {
           status: 403,
           headers: { ...corsHeaders, "Content-Type": "application/json" },

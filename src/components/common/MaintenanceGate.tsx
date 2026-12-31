@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/auth';
 import { useSiteSettings } from '@/lib/site-settings';
 import { isDbConfigured } from '@/lib/supabase';
 
-const BYPASS_PREFIXES = ['/admin', '/login', '/dev'];
+const BYPASS_PREFIXES = ['/admin', '/login', '/dev', '/signup', '/reset-password', '/forgot-password', '/guardian-consent'];
 
 export function MaintenanceGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -13,7 +13,7 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
 
   if (!isDbConfigured) return <>{children}</>;
   if (BYPASS_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return <>{children}</>;
-  if (profile?.role === 'ADMIN') return <>{children}</>;
+  if (profile?.role === 'ADMIN' && profile.status !== 'SUSPENDED') return <>{children}</>;
   if (authLoading || isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0b1220] px-4 py-16">

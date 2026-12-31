@@ -35,8 +35,8 @@ async function resolveStudentGate(
     ? (await client.from("profiles").select("role, birth_year, guardian_consent_at").eq("id", userId).maybeSingle()).data
     : preferred.data;
   if (!profile) return { error: "Your profile could not be found." };
-  if (profile.role === "ADMIN") return { message: null };
   if (profile.status === "SUSPENDED") return { message: "Your account is suspended." };
+  if (profile.role === "ADMIN") return { message: null };
   if (profile.birth_year == null) return { message: "Finish onboarding before using this feature." };
   const year = new Date().getFullYear();
   if (profile.birth_year > year || profile.birth_year < year - 90) return { message: "Enter a valid birth year before using this feature." };
@@ -240,8 +240,8 @@ Deno.serve(async (req: Request) => {
     const userId = userData.user.id;
 
     if (req.method === "GET") {
-      const { data: staffProfile } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
-      if (staffProfile?.role !== "ADMIN") return json({ error: "Admin access required" }, 403);
+      const { data: staffProfile } = await admin.from("profiles").select("role, status").eq("id", userId).maybeSingle();
+      if (staffProfile?.role !== "ADMIN" || staffProfile?.status === "SUSPENDED") return json({ error: "Admin access required" }, 403);
       const { data: settingRow } = await admin
         .from("platform_settings")
         .select("value")
@@ -277,10 +277,11 @@ Deno.serve(async (req: Request) => {
 
     const { data: profile, error: profileError } = await admin
       .from("profiles")
-      .select("role")
+      .select("role, status")
       .eq("id", userId)
       .maybeSingle();
     if (profileError) throw profileError;
+    if (profile?.status === "SUSPENDED") return json({ error: "Your account is suspended." }, 403);
     const isAdmin = profile?.role === "ADMIN";
     const isStudent = profile?.role === "STUDENT";
     studentRequest = isStudent;
