@@ -205,6 +205,10 @@ export function BillingPage() {
   const totalSpent = (transactions || []).filter((t) => t.status === 'SUCCESS').reduce((sum, t) => sum + t.amount_inr, 0);
   const successCount = (transactions || []).filter((t) => t.status === 'SUCCESS').length;
   const refundCount = (refundRequests || []).filter((r) => r.status === 'OPEN').length;
+  const pendingTxns = (transactions || []).filter((t) => t.status === 'PENDING');
+  const expiresAtMs = currentSub?.expires_at ? new Date(currentSub.expires_at).getTime() : null;
+  const daysToExpiry = expiresAtMs ? Math.ceil((expiresAtMs - Date.now()) / 86400000) : null;
+  const renewalDue = Boolean(billingPlan?.slug && billingPlan.slug !== 'free' && daysToExpiry != null && daysToExpiry <= 7);
 
   const refundTxnMap = new Map((refundRequests || []).map((r) => [r.transaction_id, r]));
 
@@ -252,6 +256,31 @@ export function BillingPage() {
             </CardContent>
           </Card>
         </div>
+
+        {pendingTxns.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4">
+            <div>
+              <p className="text-sm font-semibold text-amber-100">A payment is still being confirmed</p>
+              <p className="mt-1 text-sm text-amber-100/80">Invoice {pendingTxns[0].invoice_number} is pending. Do not pay again until this status changes.</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => navigate(`/payment/pending?txn=${pendingTxns[0].id}`)}>
+              Check payment
+            </Button>
+          </div>
+        )}
+        {renewalDue && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-govt-400/30 bg-govt-500/10 p-4">
+            <div>
+              <p className="text-sm font-semibold text-govt-100">
+                {daysToExpiry != null && daysToExpiry <= 0 ? 'Your paid plan has reached its end date' : `Your paid plan ends in ${daysToExpiry} day(s)`}
+              </p>
+              <p className="mt-1 text-sm text-govt-100/80">Renew with a one-time payment from checkout. Charges are not automatic, and unused days stay on the same plan if you renew before expiry.</p>
+            </div>
+            <Button variant="primary" size="sm" onClick={() => navigate(`/checkout?plan=${billingPlan?.slug}`)}>
+              Renew plan
+            </Button>
+          </div>
+        )}
 
         {/* Current plan */}
         <Card className="border-white/10 bg-[#11121c]">
@@ -372,6 +401,11 @@ export function BillingPage() {
                               {(txn.status === 'SUCCESS' || txn.status === 'REFUND_PENDING' || txn.status === 'REFUNDED') && (
                                 <Button variant="ghost" size="sm" onClick={() => downloadInvoice(txn)} title="Download invoice">
                                   <Download className="h-4 w-4" />
+                                </Button>
+                              )}
+                              {txn.status === 'PENDING' && (
+                                <Button variant="ghost" size="sm" onClick={() => navigate(`/payment/pending?txn=${txn.id}`)} title="Check pending payment">
+                                  <Clock className="h-4 w-4" />
                                 </Button>
                               )}
                               {canRefund && (

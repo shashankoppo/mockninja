@@ -382,9 +382,9 @@ export function CheckoutPage() {
                 razorpay_signature: response.razorpay_signature,
               }),
             });
-            if (!verifyResponse.ok) {
-              const errData = await verifyResponse.json().catch(() => ({})) as { error?: string };
-              toast.error(errData.error || 'Payment was received but could not be verified yet. Check billing in a minute.');
+            const verifyPayload = await verifyResponse.json().catch(() => ({})) as { error?: string; verified?: boolean; pending?: boolean };
+            if (!verifyResponse.ok || verifyPayload.pending || verifyPayload.verified !== true) {
+              toast.error(verifyPayload.error || 'Payment was received but could not be verified yet. Check billing in a minute.');
               window.location.href = `/payment/pending?txn=${order.txnId}`;
               return;
             }

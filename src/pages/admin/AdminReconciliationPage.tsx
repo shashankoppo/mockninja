@@ -29,6 +29,8 @@ interface ReconciliationTxn {
   payment_method: string | null;
   failure_reason: string | null;
   created_at: string;
+  razorpay_order_id?: string | null;
+  razorpay_payment_id?: string | null;
   plan?: { name: string } | null;
   user?: { email: string; full_name: string | null } | null;
 }
@@ -50,7 +52,7 @@ export function AdminReconciliationPage() {
       const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
       let q = supabase
         .from('transactions')
-        .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, created_at, plan:plan_id(name), user:user_id(email, full_name)')
+        .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, status, payment_method, failure_reason, created_at, razorpay_order_id, razorpay_payment_id, plan:plan_id(name), user:user_id(email, full_name)')
         .order('created_at', { ascending: false })
         .range(page * 50, page * 50 + 49);
       if (filter === 'STALE_PENDING') {
@@ -61,7 +63,7 @@ export function AdminReconciliationPage() {
         const { data: matchedUsers, error: userError } = await supabase.from('profiles').select('id').or(`email.ilike.%${term}%,full_name.ilike.%${term}%`).limit(80);
         if (userError) throw userError;
         const ids = (matchedUsers || []).map((row) => row.id as string);
-        const clauses = [`invoice_number.ilike.%${term}%`];
+        const clauses = [`invoice_number.ilike.%${term}%`, `razorpay_order_id.ilike.%${term}%`, `razorpay_payment_id.ilike.%${term}%`];
         if (ids.length > 0) clauses.push(`user_id.in.(${ids.join(',')})`);
         q = q.or(clauses.join(','));
       }
@@ -364,6 +366,8 @@ export function AdminReconciliationPage() {
                 <Row label="Method" value={selectedTxn.payment_method || '—'} />
                 <Row label="Status" value={selectedTxn.status} />
                 {selectedTxn.failure_reason && <Row label="Failure" value={selectedTxn.failure_reason} />}
+                <Row label="Razorpay order" value={selectedTxn.razorpay_order_id || '—'} />
+                <Row label="Razorpay payment" value={selectedTxn.razorpay_payment_id || '—'} />
                 <Row label="Date" value={new Date(selectedTxn.created_at).toLocaleString()} />
                 <div className="flex justify-end gap-2 pt-4">
                   {(selectedTxn.status === 'PENDING' || selectedTxn.status === 'AMOUNT_MISMATCH') && (

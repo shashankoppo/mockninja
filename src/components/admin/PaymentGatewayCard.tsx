@@ -82,7 +82,7 @@ export function PaymentGatewayCard() {
         </div>
       </AdminPanel>
 
-      <AdminPanel title={step(2, data.webhook_secret_set, 'Webhook')} description="In Razorpay, add a webhook with this address and paste the secret you chose.">
+      <AdminPanel title={step(2, data.webhook_secret_set, 'Webhook')} description="In Razorpay, add a webhook with this address and paste the secret you chose. Live webhook posts stay closed until that secret is saved on the server.">
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-white/[0.04] px-3 py-2 text-xs">
           <code className="min-w-0 flex-1 break-all text-zinc-300">{WEBHOOK_URL}</code>
           <button type="button" onClick={() => void copyWebhook()} className="font-medium text-sky-300 hover:text-sky-200">Copy</button>

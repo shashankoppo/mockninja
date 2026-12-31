@@ -74,6 +74,20 @@ function periodMs(period: string): number | null {
   return 30 * 24 * 60 * 60 * 1000;
 }
 
+async function insertTransaction(
+  admin: ReturnType<typeof createClient>,
+  row: Record<string, unknown>,
+  select: string,
+) {
+  const first = await admin.from("transactions").insert(row).select(select).single();
+  if (!first.error) return first;
+  if (!isMissingSchema(first.error)) return first;
+  const fallback = { ...row };
+  delete fallback.taxable_inr;
+  delete fallback.gst_inr;
+  return await admin.from("transactions").insert(fallback).select(select).single();
+}
+
 async function notifyBilling(
   admin: ReturnType<typeof createClient>,
   userId: string,
@@ -119,6 +133,41 @@ async function activatePaidPlan(
   signature: string,
   method: string | null,
 ) {
+  const { data: rpcResult, error: rpcError } = await admin.rpc("activate_paid_transaction", {
+    p_transaction_id: txn.id,
+    p_payment_id: paymentId,
+    p_signature: signature || "",
+    p_method: method?.toUpperCase() || "RAZORPAY",
+  });
+  if (!rpcError && rpcResult && typeof rpcResult === "object") {
+    const result = rpcResult as {
+      activated?: boolean;
+      claimed_now?: boolean;
+      event?: string;
+      plan_name?: string;
+      expires_at?: string | null;
+      amount_inr?: number;
+      user_id?: string;
+    };
+    if (!result.activated) return;
+    if (!result.claimed_now) {
+      await dispatchPendingMail(admin, 10);
+      return;
+    }
+    const eventType = result.event || "PAYMENT_SUCCESS";
+    const title = eventType === "PLAN_RENEWED" ? "Plan renewed" : eventType === "PLAN_UPGRADED" ? "Plan upgraded" : "Payment successful";
+    const until = result.expires_at ? ` Valid until ${new Date(result.expires_at).toLocaleDateString("en-IN")}.` : "";
+    await notifyBilling(
+      admin,
+      result.user_id || txn.user_id,
+      eventType,
+      title,
+      `Your payment of ₹${result.amount_inr ?? txn.amount_inr} was successful. ${result.plan_name || "Your plan"} is now active.${until} This is a one-time payment for the selected period.`,
+    );
+    return;
+  }
+  if (rpcError && !isMissingRpc(rpcError) && !isMissingSchema(rpcError)) throw rpcError;
+
   let claimedNow = false;
   if (txn.status !== "SUCCESS") {
     const { data: claimed, error: txnError } = await admin
@@ -425,45 +474,52 @@ Deno.serve(async (req: Request) => {
         localOnly = true;
       }
 
-      await adminClient.from("transactions").update({
-        status: "REFUNDED",
-        refund_amount_inr: txn.amount_inr,
-        refunded_at: new Date().toISOString(),
-        refunded_by: user.id,
-      }).eq("id", txn.id);
+      const { error: refundRpcError } = await adminClient.rpc("refund_paid_transaction", {
+        p_transaction_id: txn.id,
+        p_refunded_by: user.id,
+      });
+      if (refundRpcError) {
+        if (!isMissingRpc(refundRpcError) && !isMissingSchema(refundRpcError)) throw refundRpcError;
+        await adminClient.from("transactions").update({
+          status: "REFUNDED",
+          refund_amount_inr: txn.amount_inr,
+          refunded_at: new Date().toISOString(),
+          refunded_by: user.id,
+        }).eq("id", txn.id);
 
-      if (txn.user_id) {
-        const { data: activeRows } = await adminClient
-          .from("user_subscriptions")
-          .select("id, plan_id, razorpay_payment_id, plan:plan_id(price_inr)")
-          .eq("user_id", txn.user_id)
-          .eq("status", "ACTIVE");
-        const paidActive = (activeRows ?? []).filter((row: { plan: { price_inr?: number } | { price_inr?: number }[] | null }) => {
-          const plan = Array.isArray(row.plan) ? row.plan[0] : row.plan;
-          return (plan?.price_inr ?? 0) > 0;
-        });
-        const refundClosesCurrent = paidActive.some((row: { razorpay_payment_id?: string | null; plan_id?: string | null }) =>
-          (txn.razorpay_payment_id && row.razorpay_payment_id === txn.razorpay_payment_id)
-          || (!row.razorpay_payment_id && txn.plan_id && row.plan_id === txn.plan_id)
-        );
-        if (refundClosesCurrent || paidActive.length === 0) {
-          await adminClient
+        if (txn.user_id) {
+          const { data: activeRows } = await adminClient
             .from("user_subscriptions")
-            .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
+            .select("id, plan_id, razorpay_payment_id, plan:plan_id(price_inr)")
             .eq("user_id", txn.user_id)
             .eq("status", "ACTIVE");
-          const { data: freePlan } = await adminClient
-            .from("subscription_plans")
-            .select("id")
-            .eq("slug", "free")
-            .maybeSingle();
-          if (freePlan?.id) {
-            await adminClient.from("user_subscriptions").insert({
-              user_id: txn.user_id,
-              plan_id: freePlan.id,
-              status: "ACTIVE",
-              started_at: new Date().toISOString(),
-            });
+          const paidActive = (activeRows ?? []).filter((row: { plan: { price_inr?: number } | { price_inr?: number }[] | null }) => {
+            const plan = Array.isArray(row.plan) ? row.plan[0] : row.plan;
+            return (plan?.price_inr ?? 0) > 0;
+          });
+          const refundClosesCurrent = paidActive.some((row: { razorpay_payment_id?: string | null; plan_id?: string | null }) =>
+            (txn.razorpay_payment_id && row.razorpay_payment_id === txn.razorpay_payment_id)
+            || (!row.razorpay_payment_id && txn.plan_id && row.plan_id === txn.plan_id)
+          );
+          if (refundClosesCurrent || paidActive.length === 0) {
+            await adminClient
+              .from("user_subscriptions")
+              .update({ status: "EXPIRED", expires_at: new Date().toISOString() })
+              .eq("user_id", txn.user_id)
+              .eq("status", "ACTIVE");
+            const { data: freePlan } = await adminClient
+              .from("subscription_plans")
+              .select("id")
+              .eq("slug", "free")
+              .maybeSingle();
+            if (freePlan?.id) {
+              await adminClient.from("user_subscriptions").insert({
+                user_id: txn.user_id,
+                plan_id: freePlan.id,
+                status: "ACTIVE",
+                started_at: new Date().toISOString(),
+              });
+            }
           }
         }
       }
@@ -504,7 +560,7 @@ Deno.serve(async (req: Request) => {
 
       const razorpay = await loadRazorpay(adminClient);
       if (!razorpay.keySecret) {
-        return new Response(JSON.stringify({ error: "Payment gateway key is not configured." }), {
+        return new Response(JSON.stringify({ error: "Payment gateway key is not configured.", pending: true }), {
           status: 503,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -514,7 +570,7 @@ Deno.serve(async (req: Request) => {
         .update(`${orderId}|${paymentId}`)
         .digest("hex");
       if (!signaturesMatch(expected, signature)) {
-        return new Response(JSON.stringify({ error: "Payment signature could not be verified." }), {
+        return new Response(JSON.stringify({ error: "Payment signature could not be verified.", pending: true }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -534,7 +590,7 @@ Deno.serve(async (req: Request) => {
       }
 
       if (!razorpay.keyId) {
-        return new Response(JSON.stringify({ error: "Payment gateway key is not configured." }), {
+        return new Response(JSON.stringify({ error: "Payment gateway key is not configured.", pending: true }), {
           status: 503,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -544,15 +600,18 @@ Deno.serve(async (req: Request) => {
         headers: { Authorization: `Basic ${btoa(`${razorpay.keyId}:${razorpay.keySecret}`)}` },
       });
       if (!paymentRes.ok) {
-        return new Response(JSON.stringify({ error: "The payment could not be confirmed with Razorpay." }), {
+        return new Response(JSON.stringify({ error: "The payment could not be confirmed with Razorpay.", pending: true }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const payment = await paymentRes.json() as { order_id?: string; amount?: number; status?: string };
+      const payment = await paymentRes.json() as { order_id?: string; amount?: number; status?: string; method?: string };
       const paidAmountPaise = Number(payment.amount);
       if (payment.order_id !== orderId || payment.status !== "captured") {
-        return new Response(JSON.stringify({ error: payment.status === "authorized" ? "Payment is authorized but not captured yet." : "The payment could not be confirmed with Razorpay." }), {
+        return new Response(JSON.stringify({
+          error: payment.status === "authorized" ? "Payment is authorized but not captured yet." : "The payment could not be confirmed with Razorpay.",
+          pending: true,
+        }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -569,7 +628,7 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      await activatePaidPlan(adminClient, txn, paymentId, signature, "RAZORPAY");
+      await activatePaidPlan(adminClient, txn, paymentId, signature, payment.method || "RAZORPAY");
       return new Response(JSON.stringify({ verified: true, status: "SUCCESS" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -698,6 +757,7 @@ Deno.serve(async (req: Request) => {
     }
     const gstAmount = Math.round(finalAmount * 0.18);
     const totalAmount = finalAmount + gstAmount;
+    const taxableAmount = finalAmount;
 
     const invoiceNumber = `MN-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
@@ -706,15 +766,15 @@ Deno.serve(async (req: Request) => {
       .update({
         status: "FAILED",
         failure_reason: "Replaced by a newer checkout",
+        updated_at: new Date().toISOString(),
       })
       .eq("user_id", user.id)
       .eq("status", "PENDING")
-      .is("razorpay_payment_id", null);
+      .is("razorpay_payment_id", null)
+      .is("razorpay_order_id", null);
 
     if (totalAmount === 0) {
-      const { data: freeTxn, error: freeTxnError } = await adminClient
-        .from("transactions")
-        .insert({
+      const { data: freeTxn, error: freeTxnError } = await insertTransaction(adminClient, {
           user_id: user.id,
           plan_id: plan.id,
           promo_code_id: promoCodeId,
@@ -723,12 +783,12 @@ Deno.serve(async (req: Request) => {
           referral_discount_inr: referralDiscountInr,
           referral_code: storedReferral,
           amount_inr: 0,
+          taxable_inr: 0,
+          gst_inr: 0,
           status: "PENDING",
           payment_method: "PROMO",
           invoice_number: invoiceNumber,
-        })
-        .select("id, invoice_number, amount_inr, user_id, plan_id, promo_code_id, status")
-        .single();
+        }, "id, invoice_number, amount_inr, user_id, plan_id, promo_code_id, status");
       if (freeTxnError || !freeTxn) {
         return new Response(JSON.stringify({ error: "Failed to create transaction" }), {
           status: 500,
@@ -755,9 +815,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const { data: txn, error: txnError } = await adminClient
-      .from("transactions")
-      .insert({
+    const { data: txn, error: txnError } = await insertTransaction(adminClient, {
         user_id: user.id,
         plan_id: plan.id,
         promo_code_id: promoCodeId,
@@ -766,12 +824,12 @@ Deno.serve(async (req: Request) => {
         referral_discount_inr: referralDiscountInr,
         referral_code: storedReferral,
         amount_inr: totalAmount,
+        taxable_inr: taxableAmount,
+        gst_inr: gstAmount,
         status: "PENDING",
         payment_method: totalAmount === 0 ? "PROMO" : "RAZORPAY",
         invoice_number: invoiceNumber,
-      })
-      .select("id, invoice_number, amount_inr")
-      .single();
+      }, "id, invoice_number, amount_inr");
 
     if (txnError || !txn) {
       return new Response(JSON.stringify({ error: "Failed to create transaction" }), {
@@ -819,10 +877,17 @@ Deno.serve(async (req: Request) => {
 
     const order = await orderResponse.json();
 
-    await adminClient
+    const { error: orderPersistError } = await adminClient
       .from("transactions")
-      .update({ razorpay_order_id: order.id })
+      .update({ razorpay_order_id: order.id, updated_at: new Date().toISOString() })
       .eq("id", txn.id);
+    if (orderPersistError) {
+      console.error("Could not persist Razorpay order id:", orderPersistError.message);
+      return new Response(JSON.stringify({ error: "Could not save the payment order. Please try again." }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     return new Response(JSON.stringify({
       orderId: order.id,
