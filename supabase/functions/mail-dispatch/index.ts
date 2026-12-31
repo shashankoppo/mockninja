@@ -35,8 +35,8 @@ Deno.serve(async (req: Request) => {
       const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
       const { data: { user } } = await userClient.auth.getUser();
       if (!user) return json({ error: "Unauthorized" }, 401);
-      const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-      staff = profile?.role === "ADMIN";
+      const { data: profile } = await admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle();
+      staff = profile?.role === "ADMIN" && profile?.status !== "SUSPENDED";
       studentId = user.id;
       if (!staff && req.method === "GET") return json({ error: "Only staff can read mail status" }, 403);
     }

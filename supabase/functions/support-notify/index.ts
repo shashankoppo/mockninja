@@ -102,8 +102,8 @@ Deno.serve(async (req: Request) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-      const { data: caller } = await serviceClient.from('profiles').select('role').eq('id', user.id).maybeSingle();
-      if (caller?.role !== 'ADMIN') {
+      const { data: caller } = await serviceClient.from('profiles').select('role, status').eq('id', user.id).maybeSingle();
+      if (caller?.role !== 'ADMIN' || caller?.status === 'SUSPENDED') {
         return new Response(JSON.stringify({ error: 'Only staff can send a reply email' }), {
           status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },

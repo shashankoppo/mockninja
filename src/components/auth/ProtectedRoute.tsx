@@ -43,7 +43,7 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
     );
   }
 
-  if (profile.status === 'SUSPENDED' && profile.role !== 'ADMIN') {
+  if (profile.status === 'SUSPENDED') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0d0e15] p-6">
         <ErrorState

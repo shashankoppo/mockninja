@@ -1124,7 +1124,7 @@ export function AdminSupportPage() {
     queryFn: async () => {
       const run = (columns: string, withPriority: boolean) => {
         let query = supabase
-          .from('support_inquiries')
+          .from('staff_support_inquiries')
           .select(columns)
           .order('created_at', { ascending: false })
           .range(supportPage * 50, supportPage * 50 + 49);

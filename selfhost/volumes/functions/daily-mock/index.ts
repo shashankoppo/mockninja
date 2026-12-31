@@ -19,8 +19,8 @@ async function resolveStudentGate(
     ? (await client.from('profiles').select('role, birth_year, guardian_consent_at').eq('id', userId).maybeSingle()).data
     : preferred.data;
   if (!profile) return { error: 'Your profile could not be found.' };
-  if (profile.role === 'ADMIN') return { message: null };
   if (profile.status === 'SUSPENDED') return { message: 'Your account is suspended.' };
+  if (profile.role === 'ADMIN') return { message: null };
   if (profile.birth_year == null) return { message: 'Finish onboarding before using this feature.' };
   const year = new Date().getFullYear();
   if (profile.birth_year > year || profile.birth_year < year - 90) return { message: 'Enter a valid birth year before using this feature.' };

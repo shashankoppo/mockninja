@@ -117,15 +117,22 @@ Deno.serve(async (req: Request) => {
     }
 
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
-    const { data: caller } = await serviceClient.from('profiles').select('role').eq('id', user.id).maybeSingle();
+    const { data: caller } = await serviceClient.from('profiles').select('role, status').eq('id', user.id).maybeSingle();
+    const isActiveAdmin = caller?.role === 'ADMIN' && caller?.status !== 'SUSPENDED';
+    if (caller?.status === 'SUSPENDED') {
+      return new Response(JSON.stringify({ error: 'Your account is suspended.' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
-    if (body.action === 'notify_student' && body.user_id && caller?.role === 'ADMIN') {
+    if (body.action === 'notify_student' && body.user_id && isActiveAdmin) {
       const emailed = await sendStudentDecisionEmail(serviceClient, body.user_id, body.approved !== false);
       return new Response(JSON.stringify({ success: true, emailed }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    const targetUserId = caller?.role === 'ADMIN' && body.user_id ? body.user_id : user.id;
+    const targetUserId = isActiveAdmin && body.user_id ? body.user_id : user.id;
     const { data: profile } = await serviceClient
       .from('profiles')
       .select('email, full_name, birth_year, guardian_consent_at, guardian_email')
@@ -140,7 +147,7 @@ Deno.serve(async (req: Request) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    if (currentYear - birthYear >= 18 && caller?.role !== 'ADMIN') {
+    if (currentYear - birthYear >= 18 && !isActiveAdmin) {
       return new Response(JSON.stringify({ error: 'Guardian approval is only required for students under 18' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
