@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Award, BarChart3, Bell, BookOpen, Bookmark, Calendar, ClipboardList,
   CreditCard, Flag, Flame, History, Home, Layers, NotebookPen, Receipt,
-  Settings, Target, TrendingUp, Trophy, User,
+  Settings, Sparkles, Target, TrendingUp, Trophy, User,
 } from 'lucide-react';
 
 export interface StudentNavItem {
@@ -52,6 +52,13 @@ export const STUDENT_NAV_GROUPS: StudentNavGroup[] = [
         hint: 'Today’s DPP and custom chapter sets.',
         icon: Flame,
         keywords: ['dpp', 'daily', 'practice'],
+      },
+      {
+        to: '/dpp/ai',
+        label: 'AI practice',
+        hint: 'Generate a short set from the chapters you pick.',
+        icon: Sparkles,
+        keywords: ['ai', 'generate', 'dpp', 'practice'],
       },
       {
         to: '/chapters',
@@ -275,6 +282,9 @@ export function isStudentNavActive(pathname: string, item: StudentNavItem) {
   }
   if (item.to === '/performance') return pathname === '/performance' || pathname === '/progress';
   if (item.to === '/series') return pathname === '/series' || pathname === '/test-series';
+  if (item.to === '/dpp') {
+    return pathname === '/dpp' || pathname === '/dpp/custom' || pathname.startsWith('/dpp/custom/');
+  }
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
