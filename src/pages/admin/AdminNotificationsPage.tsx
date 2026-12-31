@@ -143,8 +143,9 @@ interface NotificationRow {
 const SIZE = 40;
 
 export function AdminNotificationsPage() {
-  const [filter, setFilter] = useState<'admin' | 'all'>('admin');
+  const [filter, setFilter] = useState<'admin' | 'all'>('all');
   const [page, setPage] = useState(0);
+  const [search, setSearch] = useState('');
   const log = useQuery({
     queryKey: ['admin-notifications', filter, page],
     queryFn: async () => {
@@ -171,10 +172,18 @@ export function AdminNotificationsPage() {
               <option value="all">All notifications</option>
             </select>
           )}>
+            <div className="border-b border-white/[0.06] p-3">
+              <AdminSearch value={search} onChange={setSearch} placeholder="Search title, type, or student" />
+            </div>
             <AdminLoad query={log}>
-              {(rows) => (
+              {(rows) => {
+                const needle = search.trim().toLowerCase();
+                const visible = needle
+                  ? rows.filter((r) => `${r.title ?? ''} ${r.body ?? ''} ${r.message ?? ''} ${r.type} ${personLabel(r.person) ?? ''}`.toLowerCase().includes(needle))
+                  : rows;
+                return (
                 <>
-                  <AdminTable rows={rows} rowKey={(r) => r.id} empty="No notifications yet." columns={[
+                  <AdminTable rows={visible} rowKey={(r) => r.id} empty="No notifications match this view." columns={[
                     { label: 'Notification', render: (r) => (
                       <div className="max-w-xs">
                         <p className="font-medium text-white">{r.title || humanizeStatus(r.type)}</p>
@@ -187,7 +196,8 @@ export function AdminNotificationsPage() {
                   ]} />
                   <AdminPager page={page} setPage={setPage} count={rows.length} size={SIZE} />
                 </>
-              )}
+                );
+              }}
             </AdminLoad>
           </AdminPanel>
         </div>

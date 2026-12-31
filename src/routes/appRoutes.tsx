@@ -36,6 +36,7 @@ const StudyPlanPage = lazy(() => import('@/pages/student/StudyPlanPage').then((m
 const MistakeNotebookPage = lazy(() => import('@/pages/student/MistakeNotebookPage').then((m) => ({ default: m.MistakeNotebookPage })));
 const DppStudentPage = lazy(() => import('@/pages/student/DppStudentPage').then((m) => ({ default: m.DppStudentPage })));
 const CustomPracticePage = lazy(() => import('@/pages/student/CustomPracticePage').then((m) => ({ default: m.CustomPracticePage })));
+const AiPracticePage = lazy(() => import('@/pages/student/AiPracticePage').then((m) => ({ default: m.AiPracticePage })));
 const CustomPracticeHistoryPage = lazy(() => import('@/pages/student/CustomPracticeHistoryPage').then((m) => ({ default: m.CustomPracticeHistoryPage })));
 const ResourcesPage = lazy(() => import('@/pages/student/ResourcesPage').then((m) => ({ default: m.ResourcesPage })));
 const AccountPage = lazy(() => import('@/pages/student/AccountPage').then((m) => ({ default: m.AccountPage })));
@@ -159,6 +160,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/revision-vault', element: withSuspense(<RevisionVaultPage />) },
   { path: '/dpp', element: withAuth(<DppStudentPage />) },
   { path: '/dpp/custom', element: withAuth(<CustomPracticePage />) },
+  { path: '/dpp/ai', element: withAuth(<AiPracticePage />) },
   { path: '/dpp/custom/history', element: withAuth(<CustomPracticeHistoryPage />) },
   { path: '/pricing', element: withSuspense(<PricingPage />) },
   { path: '/faq', element: withSuspense(<FaqPage />) },

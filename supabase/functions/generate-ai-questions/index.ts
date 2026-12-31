@@ -228,6 +228,7 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceKey);
   let jobId: string | null = null;
   let reservedLedgerId: string | null = null;
+  let studentRequest = false;
 
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
@@ -281,6 +282,7 @@ Deno.serve(async (req: Request) => {
     if (profileError) throw profileError;
     const isAdmin = profile?.role === "ADMIN";
     const isStudent = profile?.role === "STUDENT";
+    studentRequest = isStudent;
     if (!isAdmin && !isStudent) return json({ error: "Sign in required" }, 403);
     if (isStudent) {
       const gate = await resolveStudentGate(admin, userId);
@@ -296,7 +298,7 @@ Deno.serve(async (req: Request) => {
     if (policyError) throw policyError;
     const policy = parsePolicy(policyRow?.value);
     if (isStudent && !policy.student_ai_dpp_enabled) {
-      return json({ error: "AI DPPs are turned off. Ask an admin if you need them." }, 403);
+      return json({ error: "AI practice is turned off right now. Use the question bank, or try again later." }, 403);
     }
     if (isAdmin && !policy.admin_studio_enabled) {
       return json({ error: "AI studio is turned off in generation rules." }, 403);
@@ -360,7 +362,11 @@ Deno.serve(async (req: Request) => {
     const selectedSettings = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
     const readySettings = resolveReadySettings(selectedSettings);
     if (!readySettings) {
-      return json({ error: missingProviderMessage(selectedSettings.provider) }, 503);
+      return json({
+        error: isStudent
+          ? "AI practice is not available right now. Try again later."
+          : missingProviderMessage(selectedSettings.provider),
+      }, 503);
     }
     const listed = await listLiteLlmModelsDetailed();
     const settings = {
@@ -455,7 +461,7 @@ Deno.serve(async (req: Request) => {
         continue;
       }
       const normalized = result.parsed.map((item) => normalizeQuestion(item)).filter((item): item is GeneratedQuestion => Boolean(item));
-      const accepted = normalized.filter((q) => isValidQuestion(q, type));
+      const accepted = normalized.filter((q) => isValidQuestion(q, type) && (!isStudent || q.solution_tex.trim().length >= 12));
       skipped += result.parsed.length - accepted.length;
       for (const q of accepted) {
         if (valid.length >= count) break;
@@ -592,7 +598,13 @@ Deno.serve(async (req: Request) => {
         await admin.from("ai_usage_ledger").delete().eq("id", reservedLedgerId);
         reservedLedgerId = null;
       }
-      return json({ job_id: jobId, status: "FAILED", error: `${errorMessage}. Try again.` }, 502);
+      return json({
+        job_id: jobId,
+        status: "FAILED",
+        error: isStudent
+          ? "The questions were not usable this time. Try one chapter and 5 questions."
+          : `${errorMessage}. Try again.`,
+      }, 502);
     }
 
     const modeMessage = mode === "questions"
@@ -626,6 +638,15 @@ Deno.serve(async (req: Request) => {
       await admin.from("ai_usage_ledger").delete().eq("id", reservedLedgerId);
     }
     const detail = err instanceof Error ? err.message.slice(0, 220) : "Unknown error";
-    return json({ job_id: jobId, status: "FAILED", error: `Question generation failed. ${detail}` }, 500);
+    const studentSafe = /timeout|aborted|took too long/i.test(detail)
+      ? "This took too long. Try one chapter and fewer questions."
+      : /not configured|LITELLM|API key|virtual key/i.test(detail)
+        ? "AI practice is not available right now. Try again later."
+        : "The practice set could not be created. Try again.";
+    return json({
+      job_id: jobId,
+      status: "FAILED",
+      error: studentRequest ? studentSafe : `Question generation failed. ${detail}`,
+    }, 500);
   }
 });

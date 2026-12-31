@@ -569,9 +569,11 @@ Deno.serve(async (req: Request) => {
         .upsert({
           attempt_id,
           question_id,
+          user_id: user.id,
           answer: answer || null,
           time_spent_sec: time_spent_sec || 0,
           flagged: flagged || false,
+          updated_at: new Date().toISOString(),
         }, { onConflict: 'attempt_id,question_id' });
 
       if (upsertError) {
@@ -739,11 +741,13 @@ Deno.serve(async (req: Request) => {
         const { error: responseError } = await serviceClient.from('responses').upsert({
           attempt_id,
           question_id: questionId,
+          user_id: user.id,
           answer,
           time_spent_sec: cr?.time_spent_sec || 0,
           flagged: cr?.flagged || false,
           is_correct: isCorrect,
           awarded_marks: awardedMarks,
+          updated_at: new Date().toISOString(),
         }, { onConflict: 'attempt_id,question_id' });
         if (responseError) throw responseError;
 

@@ -205,6 +205,10 @@ export function DppStudentPage() {
               <Flame className="mr-1 h-3.5 w-3.5" />
               {streak ?? 0} day streak
             </Badge>
+            <Button size="sm" onClick={() => navigate('/dpp/ai')}>
+              <Sparkles className="mr-1 h-4 w-4" />
+              Practice with AI
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => navigate('/dpp/custom')}>
               Create your DPP
               <ChevronRight className="ml-1 h-4 w-4" />

@@ -145,7 +145,10 @@ export function CustomPracticeHistoryPage() {
                 <Sparkles className="h-6 w-6 text-govt-300" />
               </div>
               <p className="text-sm text-navy-300">You have not built any custom practice tests yet.</p>
-              <Button onClick={() => navigate('/dpp/custom')}>Build your first test</Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => navigate('/dpp/ai')}>Practice with AI</Button>
+                <Button variant="secondary" onClick={() => navigate('/dpp/custom')}>Build from the bank</Button>
+              </div>
             </CardContent>
           </Card>
         )}

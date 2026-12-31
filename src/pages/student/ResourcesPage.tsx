@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, FileText, Calculator, Search, ExternalLink, Layers, TrendingUp, Target } from 'lucide-react';
+import { BookOpen, FileText, Calculator, Search, ExternalLink, Layers, TrendingUp, Target, Sparkles } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -101,7 +101,8 @@ export function ResourcesPage() {
   const resourceTypes = [
     { icon: FileText, label: 'Revision notes', color: 'bg-govt-500/20 text-govt-300', to: '/revision-vault/notes', desc: 'Chapter notes when published' },
     { icon: Calculator, label: 'Formula cards', color: 'bg-emerald-500/20 text-emerald-300', to: '/revision-vault/flashcards', desc: 'Flashcards for quick revision' },
-    { icon: BookOpen, label: 'Custom DPP', color: 'bg-govt-500/20 text-govt-300', to: '/dpp/custom', desc: 'Build practice from the bank or AI' },
+    { icon: Sparkles, label: 'Practice with AI', color: 'bg-govt-500/20 text-govt-300', to: '/dpp/ai', desc: 'A short set from the chapters you pick' },
+    { icon: BookOpen, label: 'Custom DPP', color: 'bg-govt-500/20 text-govt-300', to: '/dpp/custom', desc: 'Build practice from the question bank' },
     { icon: Target, label: 'Weak-topic focus', color: 'bg-amber-500/20 text-amber-300', to: '/focus', desc: 'Practice chapters that need work' },
     { icon: FileText, label: 'PYQ library', color: 'bg-teal-500/20 text-teal-300', to: '/previous-year-papers', desc: 'View papers on site; download on paid plans' },
   ];

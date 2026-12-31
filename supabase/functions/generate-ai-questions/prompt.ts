@@ -77,16 +77,24 @@ export function buildPrompt(
   const styleLine = style === "PYQ"
     ? "Write them in the style of recent JEE Main previous-year questions."
     : style === "DPP"
-      ? "Write a short daily practice set. One idea per question."
+      ? "Write a short practice set for one student. One concept per question. Do not copy a previous-year question."
       : style === "Full Syllabus"
         ? "These questions are part of a full-syllabus paper. Keep them exam-like and self-contained."
         : style === "Subject Test"
           ? "These questions belong in a single-subject test."
           : "These questions belong in a chapter test.";
+  const difficultyLine = difficulty === "EASY"
+    ? "Easy means a direct JEE Main or NCERT application, with one main step."
+    : difficulty === "HARD"
+      ? "Hard means a multi-step JEE Main question. Keep it solvable without olympiad tricks."
+      : "Medium means a standard JEE Main question.";
   return [
-    `You write original JEE Main style practice questions.`,
+    `You write original JEE Main style practice questions for Indian students.`,
     `Subject: ${subject}. Chapter: ${chapter}. Difficulty: ${difficulty}.`,
+    difficultyLine,
     styleLine,
+    `Stay inside this chapter. Use SI units. Keep numerical answers as plain numbers.`,
+    `Each solution must show the main steps in 2 to 5 short lines.`,
     `Write exactly ${count} questions. Use LaTeX inside $...$ for maths.`,
     shape,
     `Return only a JSON object {"questions":[...]} with no prose.`,

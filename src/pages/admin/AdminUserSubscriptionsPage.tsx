@@ -73,6 +73,7 @@ export function AdminUserSubscriptionsPage() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [grantEmail, setGrantEmail] = useState('');
   const [grantPlanId, setGrantPlanId] = useState('');
+  const [grantLookup, setGrantLookup] = useState('');
   const [granting, setGranting] = useState(false);
   const [extendingId, setExtendingId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
