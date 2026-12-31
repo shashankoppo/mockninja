@@ -15,7 +15,7 @@ import {
   type ProviderName,
   type ProviderSettings,
 } from "./providers.ts";
-import { buildPrompt, isValidQuestion, itemType, normalizeQuestion, type GeneratedQuestion } from "./prompt.ts";
+import { buildPrompt, isValidQuestion, itemType, normalizeQuestion, parsePromptSettings, type GeneratedQuestion } from "./prompt.ts";
 import { corsHeadersFor } from "../_shared/cors.ts";
 
 function isMissingRpc(error: { message?: string; code?: string } | null) {
@@ -228,6 +228,7 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceKey);
   let jobId: string | null = null;
   let reservedLedgerId: string | null = null;
+  let studentRequest = false;
 
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
@@ -250,7 +251,8 @@ Deno.serve(async (req: Request) => {
       const listed = await listLiteLlmModelsDetailed();
       const ready = resolveReadySettings(selected);
       const resolvedModel = ready ? chooseLiteLlmModel(ready.model, listed.models) : null;
-      if (ready && resolvedModel && (selected.provider !== "litellm" || selected.model !== resolvedModel || isLegacyGeminiModelId(selected.model))) {
+      const shouldRewrite = selected.provider !== "litellm" || isLegacyGeminiModelId(selected.model);
+      if (ready && resolvedModel && shouldRewrite) {
         await admin.from("platform_settings").upsert({
           key: "AI_PROVIDER_SETTINGS",
           value: {
@@ -281,6 +283,7 @@ Deno.serve(async (req: Request) => {
     if (profileError) throw profileError;
     const isAdmin = profile?.role === "ADMIN";
     const isStudent = profile?.role === "STUDENT";
+    studentRequest = isStudent;
     if (!isAdmin && !isStudent) return json({ error: "Sign in required" }, 403);
     if (isStudent) {
       const gate = await resolveStudentGate(admin, userId);
@@ -296,7 +299,7 @@ Deno.serve(async (req: Request) => {
     if (policyError) throw policyError;
     const policy = parsePolicy(policyRow?.value);
     if (isStudent && !policy.student_ai_dpp_enabled) {
-      return json({ error: "AI DPPs are turned off. Ask an admin if you need them." }, 403);
+      return json({ error: "AI practice is turned off right now. Use the question bank, or try again later." }, 403);
     }
     if (isAdmin && !policy.admin_studio_enabled) {
       return json({ error: "AI studio is turned off in generation rules." }, 403);
@@ -351,16 +354,20 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const { data: settingRow, error: settingError } = await admin
-      .from("platform_settings")
-      .select("value")
-      .eq("key", "AI_PROVIDER_SETTINGS")
-      .maybeSingle();
+    const [{ data: settingRow, error: settingError }, { data: promptRow }] = await Promise.all([
+      admin.from("platform_settings").select("value").eq("key", "AI_PROVIDER_SETTINGS").maybeSingle(),
+      admin.from("platform_settings").select("value").eq("key", "AI_PROMPT_SETTINGS").maybeSingle(),
+    ]);
     if (settingError) throw settingError;
     const selectedSettings = parseSettings(settingRow?.value) ?? DEFAULT_SETTINGS;
+    const promptSettings = parsePromptSettings(promptRow?.value);
     const readySettings = resolveReadySettings(selectedSettings);
     if (!readySettings) {
-      return json({ error: missingProviderMessage(selectedSettings.provider) }, 503);
+      return json({
+        error: isStudent
+          ? "AI practice is not available right now. Try again later."
+          : missingProviderMessage(selectedSettings.provider),
+      }, 503);
     }
     const listed = await listLiteLlmModelsDetailed();
     const settings = {
@@ -413,12 +420,16 @@ Deno.serve(async (req: Request) => {
     if (isStudent) {
       const reserved = await admin.rpc("reserve_student_ai_dpp", { p_user: userId });
       if (reserved.error || typeof reserved.data !== "string") {
+        const reserveMessage = reserved.error?.message || "AI DPP allowance could not be reserved";
         await admin.from("ai_generation_jobs").update({
           status: "FAILED",
-          error_message: reserved.error?.message || "AI DPP allowance could not be reserved",
+          error_message: reserveMessage,
           finished_at: new Date().toISOString(),
         }).eq("id", jobId);
-        return json({ error: reserved.error?.message || "AI DPP usage could not be reserved, so this set was not created." }, 403);
+        const studentReserve = /used \d+|quota|allowance|does not include/i.test(reserveMessage)
+          ? reserveMessage
+          : "AI DPP usage could not be reserved, so this set was not created.";
+        return json({ error: studentReserve }, 403);
       }
       reservedLedgerId = reserved.data;
     }
@@ -431,20 +442,34 @@ Deno.serve(async (req: Request) => {
     const valid: { q: GeneratedQuestion; chapterId: number; itemType: "MCQ" | "NUMERICAL" }[] = [];
     const apiKey = (Deno.env.get(providerKeyName(settings.provider)) ?? "").trim();
 
+    const extraInstructions = isStudent ? promptSettings.student_instructions : promptSettings.admin_instructions;
     const chapterResults = await Promise.all(chapters.map(async (chapter, index) => {
       const already = index * perChapter;
       const ask = Math.min(perChapter, Math.max(0, count - already));
-      if (ask <= 0) return { parsed: [] as unknown[], tokensIn: 0, tokensOut: 0, parsedOk: true };
-      const prompt = buildPrompt(chapter.subjectName, chapter.name, type, difficulty, ask, category);
-      const result = await callProvider(settings.provider, settings.model, prompt, apiKey);
-      return {
-        parsed: parseAiText(result.text),
-        tokensIn: result.tokensIn,
-        tokensOut: result.tokensOut,
-        parsedOk: true,
-        chapterId: chapter.id,
-      };
+      if (ask <= 0) return { parsed: [] as unknown[], tokensIn: 0, tokensOut: 0, parsedOk: true, chapterId: chapter.id };
+      const prompt = buildPrompt(chapter.subjectName, chapter.name, type, difficulty, ask, category, {
+        extraInstructions,
+        audience: isStudent ? "student" : "admin",
+      });
+      try {
+        const result = await callProvider(settings.provider, settings.model, prompt, apiKey);
+        let parsed = parseAiText(result.text);
+        let tokensIn = result.tokensIn;
+        let tokensOut = result.tokensOut;
+        if (!parsed) {
+          const retry = await callProvider(settings.provider, settings.model, `${prompt}\nReturn only JSON. No markdown.`, apiKey);
+          parsed = parseAiText(retry.text);
+          tokensIn += retry.tokensIn;
+          tokensOut += retry.tokensOut;
+        }
+        return { parsed, tokensIn, tokensOut, parsedOk: Boolean(parsed), chapterId: chapter.id };
+      } catch (chapterError) {
+        console.error("AI chapter generation failed", chapter.id, chapterError);
+        return { parsed: null, tokensIn: 0, tokensOut: 0, parsedOk: false, chapterId: chapter.id, error: chapterError };
+      }
     }));
+    const chapterFailure = chapterResults.find((result) => "error" in result && result.error)?.error;
+    if (chapterFailure && chapterResults.every((result) => !result.parsed)) throw chapterFailure;
 
     for (const [index, chapter] of chapters.entries()) {
       const result = chapterResults[index];
@@ -455,7 +480,7 @@ Deno.serve(async (req: Request) => {
         continue;
       }
       const normalized = result.parsed.map((item) => normalizeQuestion(item)).filter((item): item is GeneratedQuestion => Boolean(item));
-      const accepted = normalized.filter((q) => isValidQuestion(q, type));
+      const accepted = normalized.filter((q) => isValidQuestion(q, type) && (!isStudent || q.solution_tex.trim().length >= 12));
       skipped += result.parsed.length - accepted.length;
       for (const q of accepted) {
         if (valid.length >= count) break;
@@ -592,7 +617,13 @@ Deno.serve(async (req: Request) => {
         await admin.from("ai_usage_ledger").delete().eq("id", reservedLedgerId);
         reservedLedgerId = null;
       }
-      return json({ job_id: jobId, status: "FAILED", error: `${errorMessage}. Try again.` }, 502);
+      return json({
+        job_id: jobId,
+        status: "FAILED",
+        error: isStudent
+          ? "The questions were not usable this time. Try one chapter and 5 questions."
+          : `${errorMessage}. Try again.`,
+      }, 502);
     }
 
     const modeMessage = mode === "questions"
@@ -626,6 +657,15 @@ Deno.serve(async (req: Request) => {
       await admin.from("ai_usage_ledger").delete().eq("id", reservedLedgerId);
     }
     const detail = err instanceof Error ? err.message.slice(0, 220) : "Unknown error";
-    return json({ job_id: jobId, status: "FAILED", error: `Question generation failed. ${detail}` }, 500);
+    const studentSafe = /timeout|aborted|took too long/i.test(detail)
+      ? "This took too long. Try one chapter and fewer questions."
+      : /not configured|LITELLM|API key|virtual key|Coolify|status \d+|sk-/i.test(detail)
+        ? "AI practice is not available right now. Try again later."
+        : "The practice set could not be created. Try again.";
+    return json({
+      job_id: jobId,
+      status: "FAILED",
+      error: studentRequest ? studentSafe : `Question generation failed. ${detail}`,
+    }, 500);
   }
 });

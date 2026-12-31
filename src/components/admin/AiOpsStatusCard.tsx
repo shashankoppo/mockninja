@@ -153,7 +153,7 @@ export function AiOpsStatusCard() {
                 <Settings2 className="h-3.5 w-3.5" /> Choose model
               </Link>
               <Link to="/admin/ai?tab=rules" className={linkClass}>
-                <Settings2 className="h-3.5 w-3.5" /> Generation rules
+                <Settings2 className="h-3.5 w-3.5" /> Generation rules and prompts
               </Link>
             </div>
 

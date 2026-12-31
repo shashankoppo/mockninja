@@ -45,7 +45,8 @@ export function rankGatewayModel(id: string): number {
   if (/(embed|whisper|tts|transcri|moderation|rerank|dall-e|image|audio|realtime)/.test(value)) return -100;
   let score = 20;
   if (/(opus|gpt-5|o3-pro|o1-pro)/.test(value)) score = 100;
-  else if (/(gpt-4\.1(?!-mini)|sonnet-4|claude-4)/.test(value)) score = 90;
+  else if (/(grok-4|xai\/grok)/.test(value)) score = 95;
+  else if (/(gpt-4\.1(?!-mini)|sonnet-4|claude-4|grok-3)/.test(value)) score = 90;
   else if (/(gpt-4o(?!-mini)|sonnet)/.test(value)) score = 80;
   else if (/(gpt-4\.1-mini|o4-mini|o3-mini)/.test(value)) score = 60;
   else if (/(gpt-4o-mini|haiku|mini)/.test(value)) score = 40;
