@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { Mail, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -70,13 +70,16 @@ export function GuardianPendingPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-white">Waiting for guardian approval</h1>
-              <p className="text-sm text-navy-300">You can use Mock Ninja after a parent or guardian approves this account.</p>
+              <p className="text-sm text-navy-300">Practice stays locked until a parent or guardian approves this account.</p>
             </div>
           </div>
           {profile?.guardian_declined_at && (
             <div className="flex items-start gap-2 rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-200">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>A parent or guardian declined this account. You can send a new request, or contact support.</span>
+              <span>
+                A parent or guardian declined this account. You can send a new request, or{' '}
+                <Link to="/contact" className="font-semibold underline">contact support</Link>.
+              </span>
             </div>
           )}
           <form onSubmit={(event) => void resend(event)} className="space-y-3">
@@ -98,6 +101,9 @@ export function GuardianPendingPage() {
             <Button type="submit" variant="primary" fullWidth loading={loading}>Resend approval request</Button>
           </form>
           <Button variant="outline" fullWidth onClick={() => void refreshProfile()}>Check approval status</Button>
+          <Link to="/contact" className="block">
+            <Button variant="secondary" fullWidth>Contact support</Button>
+          </Link>
           <Button variant="ghost" fullWidth onClick={() => void signOut()}>Sign out</Button>
         </CardContent>
       </Card>

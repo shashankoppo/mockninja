@@ -44,11 +44,21 @@ export function AccountPage() {
     queryKey: ['referral-count', user?.id],
     queryFn: async () => {
       if (!user) return 0;
-      const { count } = await supabase
-        .from('profiles')
+      const rpc = await supabase.rpc('student_referral_count');
+      if (!rpc.error && rpc.data != null && Number.isFinite(Number(rpc.data))) return Number(rpc.data);
+      const redemptions = await supabase
+        .from('referral_redemptions')
         .select('id', { count: 'exact', head: true })
-        .eq('referred_by', user.id);
-      return count ?? 0;
+        .eq('referrer_id', user.id);
+      if (!redemptions.error && (redemptions.count ?? 0) > 0) return redemptions.count ?? 0;
+      const ownCode = await supabase
+        .from('referral_codes')
+        .select('times_used')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (!ownCode.error && (ownCode.data?.times_used ?? 0) > 0) return ownCode.data?.times_used ?? 0;
+      if (!redemptions.error) return redemptions.count ?? 0;
+      return 0;
     },
     enabled: !!user,
   });

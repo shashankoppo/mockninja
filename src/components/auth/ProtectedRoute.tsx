@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth, type AppRole } from '@/lib/auth';
 import { LoadingScreen } from '@/components/auth/LoadingScreen';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -49,6 +49,11 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
         <ErrorState
           title="This account is suspended"
           description="You cannot use the student or admin portal while this account is suspended. Contact support if you think this is a mistake."
+          action={(
+            <Link to="/contact">
+              <Button variant="secondary">Contact support</Button>
+            </Link>
+          )}
         />
       </div>
     );
