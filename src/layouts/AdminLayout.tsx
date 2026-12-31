@@ -19,7 +19,17 @@ import { cn } from '@/lib/utils';
 
 let savedScroll = 0;
 
-function CountBadge({ count, urgent }: { count: number; urgent?: boolean }) {
+function CountBadge({ count, urgent, failed }: { count: number | null; urgent?: boolean; failed?: boolean }) {
+  if (failed || count == null) {
+    return (
+      <span
+        title="Count unavailable"
+        className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-semibold text-zinc-950"
+      >
+        !
+      </span>
+    );
+  }
   if (count <= 0) return null;
   return (
     <span className={cn(
@@ -43,7 +53,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const [openGroup, setOpenGroup] = useState<string | null>(currentGroup?.id ?? null);
   const sidebarScrollRef = useRef<HTMLElement>(null);
   const alertsRef = useRef<HTMLDivElement>(null);
-  const { data: queue } = useAdminQueue();
+  const queueQuery = useAdminQueue();
+  const queue = queueQuery.data;
+  const queueFailed = queueQuery.isError || Boolean(queue?.failed);
   const { data: maintenanceMode } = useMaintenanceMode();
 
   useEffect(() => {
@@ -80,11 +92,16 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('pointerdown', close);
   }, [alertsOpen]);
 
-  const badgeCount = (badge?: AdminNavBadge) => (badge ? queue?.badges[badge] ?? 0 : 0);
+  const badgeCount = (badge?: AdminNavBadge): number | null => {
+    if (!badge) return 0;
+    if (queueQuery.isError) return null;
+    if (!queue) return 0;
+    return queue.badges[badge];
+  };
   const alerts = (Object.keys(ADMIN_QUEUE_LABEL) as AdminNavBadge[])
-    .map((key) => ({ key, count: badgeCount(key), ...ADMIN_QUEUE_LABEL[key] }))
-    .filter((alert) => alert.count > 0);
-  const urgentCount = alerts.filter((a) => a.urgent).reduce((sum, a) => sum + a.count, 0);
+    .map((key) => ({ key, count: badgeCount(key), failed: badgeCount(key) == null, ...ADMIN_QUEUE_LABEL[key] }))
+    .filter((alert) => alert.failed || (alert.count ?? 0) > 0);
+  const urgentCount = alerts.filter((a) => a.urgent && (a.count ?? 0) > 0).reduce((sum, a) => sum + (a.count ?? 0), 0);
 
   const handleSignOut = async () => {
     await signOut();
@@ -109,7 +126,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         {active && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-sky-400" aria-hidden />}
         {!nested && <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-sky-300' : 'text-zinc-500')} aria-hidden />}
         <span className="min-w-0 flex-1 truncate">{item.label}</span>
-        <CountBadge count={badgeCount(item.badge)} urgent={item.badge ? ADMIN_QUEUE_LABEL[item.badge].urgent : false} />
+        {item.badge ? <CountBadge count={badgeCount(item.badge)} urgent={ADMIN_QUEUE_LABEL[item.badge].urgent} failed={badgeCount(item.badge) == null} /> : null}
       </NavLink>
     );
   };
@@ -143,8 +160,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           const Icon = group.icon;
           const open = openGroup === group.id;
           const here = currentGroup?.id === group.id;
-          const total = group.items.reduce((sum, item) => sum + badgeCount(item.badge), 0);
-          const urgent = group.items.some((item) => item.badge && ADMIN_QUEUE_LABEL[item.badge].urgent && badgeCount(item.badge) > 0);
+          const groupFailed = group.items.some((item) => item.badge && badgeCount(item.badge) == null);
+          const total = group.items.reduce((sum, item) => sum + (badgeCount(item.badge) ?? 0), 0);
+          const urgent = group.items.some((item) => item.badge && ADMIN_QUEUE_LABEL[item.badge].urgent && (badgeCount(item.badge) ?? 0) > 0);
           return (
             <div key={group.id}>
               <button
@@ -159,7 +177,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               >
                 <Icon className={cn('h-4 w-4 shrink-0', here ? 'text-sky-300' : 'text-zinc-500')} aria-hidden />
                 <span className="flex-1 text-left">{group.label}</span>
-                {!open && <CountBadge count={total} urgent={urgent} />}
+                {!open && <CountBadge count={groupFailed ? null : total} urgent={urgent} failed={groupFailed} />}
                 <ChevronDown className={cn('h-3.5 w-3.5 text-zinc-600 transition-transform', !open && '-rotate-90')} aria-hidden />
               </button>
               {open && (
@@ -241,25 +259,28 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 onClick={() => setAlertsOpen((value) => !value)}
                 aria-expanded={alertsOpen}
                 className="relative inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-white"
-                aria-label={`Needs attention: ${alerts.length} queues`}
+                aria-label={queueFailed ? 'Needs attention: some queue counts failed' : `Needs attention: ${alerts.length} queues`}
               >
                 <Bell className="h-4 w-4" aria-hidden />
-                {alerts.length > 0 && (
-                  <span className={cn('absolute right-1 top-1 h-2 w-2 rounded-full', urgentCount > 0 ? 'bg-amber-400' : 'bg-sky-400')} />
+                {(alerts.length > 0 || queueFailed) && (
+                  <span className={cn('absolute right-1 top-1 h-2 w-2 rounded-full', urgentCount > 0 || queueFailed ? 'bg-amber-400' : 'bg-sky-400')} />
                 )}
               </button>
               {alertsOpen && (
                 <div className="absolute right-0 top-10 z-40 w-72 overflow-hidden rounded-xl border border-white/10 bg-[#111113] shadow-2xl">
                   <p className="border-b border-white/10 px-3 py-2 text-xs font-semibold text-white">Needs attention</p>
+                  {queueFailed && (
+                    <p className="border-b border-white/10 px-3 py-2 text-xs text-amber-200">Some queue counts could not be loaded. Open the dashboard to retry.</p>
+                  )}
                   {alerts.length === 0 ? (
-                    <p className="px-3 py-4 text-xs text-zinc-400">Nothing is waiting right now.</p>
+                    <p className="px-3 py-4 text-xs text-zinc-400">{queueFailed ? 'Queue status is incomplete until counts load.' : 'Nothing is waiting right now.'}</p>
                   ) : (
                     <ul className="divide-y divide-white/[0.06]">
                       {alerts.map((alert) => (
                         <li key={alert.key}>
                           <Link to={alert.to} className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5">
                             {alert.label}
-                            <CountBadge count={alert.count} urgent={alert.urgent} />
+                            <CountBadge count={alert.count} urgent={alert.urgent} failed={alert.failed} />
                           </Link>
                         </li>
                       ))}

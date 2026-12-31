@@ -65,11 +65,18 @@ export function AdminDashboardPage() {
     },
   });
 
+  const reviewWaiting = queue && queue.reviewQuestions != null && queue.badges['ai-review'] != null
+    ? Math.max(0, queue.reviewQuestions - queue.badges['ai-review'])
+    : queue?.reviewQuestions ?? null;
   const tasks = queue ? [
-    ...(Object.keys(ADMIN_QUEUE_LABEL) as AdminNavBadge[]).map((key) => ({ count: queue.badges[key], ...ADMIN_QUEUE_LABEL[key] })),
-    { label: 'Questions waiting for review', action: 'Review', to: '/admin/questions?status=REVIEW', urgent: false, count: Math.max(0, queue.reviewQuestions - queue.badges['ai-review']) },
-    { label: 'Draft mock tests', action: 'Finish', to: '/admin/mocks?status=DRAFT', urgent: false, count: queue.draftTests },
-  ].filter((task) => task.count > 0).sort((a, b) => Number(b.urgent) - Number(a.urgent)) : [];
+    ...(Object.keys(ADMIN_QUEUE_LABEL) as AdminNavBadge[]).map((key) => ({
+      count: queue.badges[key],
+      failed: queue.badges[key] == null,
+      ...ADMIN_QUEUE_LABEL[key],
+    })),
+    { label: 'Questions waiting for review', action: 'Review', to: '/admin/questions?status=REVIEW', urgent: false, count: reviewWaiting, failed: reviewWaiting == null },
+    { label: 'Draft mock tests', action: 'Finish', to: '/admin/mocks?status=DRAFT', urgent: false, count: queue.draftTests, failed: queue.draftTests == null },
+  ].filter((task) => task.failed || (task.count ?? 0) > 0).sort((a, b) => Number(b.urgent) - Number(a.urgent) || Number(b.failed) - Number(a.failed)) : [];
 
   const launchDone = LAUNCH.filter((item) => checks[item.key] === true).length;
   const launchOpen = LAUNCH.filter((item) => checks[item.key] !== true);
@@ -138,9 +145,11 @@ export function AdminDashboardPage() {
           >
             {queueQuery.isLoading ? (
               <div className="space-y-2 p-4">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+            ) : queueQuery.isError ? (
+              <div className="p-4"><AdminInlineError message={errorMessage(queueQuery.error, 'Queue counts could not be loaded.')} onRetry={() => { void queueQuery.refetch(); }} /></div>
             ) : (
               <>
-                {queue?.failed && <div className="p-3"><AdminInlineError message="Some queue counts could not be loaded." onRetry={() => { void queueQuery.refetch(); }} /></div>}
+                {queue?.failed && <div className="p-3"><AdminInlineError message="Some queue counts could not be loaded. Failed counts are marked unavailable instead of showing as zero." onRetry={() => { void queueQuery.refetch(); }} /></div>}
                 {tasks.length === 0 ? (
                   <div className="flex items-center gap-2 px-4 py-8 text-sm text-zinc-300">
                     <CheckCircle2 className="h-5 w-5 text-emerald-400" aria-hidden /> You are all caught up.
@@ -150,9 +159,10 @@ export function AdminDashboardPage() {
                     {tasks.map((task) => (
                       <li key={task.label}>
                         <Link to={task.to} className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/[0.04]">
-                          <span className={cn('w-8 text-right text-sm font-semibold tabular-nums', task.urgent ? 'text-amber-300' : 'text-white')}>{task.count}</span>
+                          <span className={cn('w-8 text-right text-sm font-semibold tabular-nums', task.failed ? 'text-amber-300' : task.urgent ? 'text-amber-300' : 'text-white')}>{task.failed ? '—' : task.count}</span>
                           <span className="min-w-0 flex-1 truncate text-sm text-zinc-200">{task.label}</span>
-                          {task.urgent && <AdminTag tone="warn">Urgent</AdminTag>}
+                          {task.failed && <AdminTag tone="warn">Unavailable</AdminTag>}
+                          {task.urgent && !task.failed && <AdminTag tone="warn">Urgent</AdminTag>}
                           <span className="hidden text-xs font-medium text-sky-300 sm:inline">{task.action}</span>
                           <ChevronRight className="h-4 w-4 text-zinc-600" aria-hidden />
                         </Link>

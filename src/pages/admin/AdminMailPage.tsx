@@ -62,23 +62,29 @@ export function AdminMailPage() {
   const { data: settings } = useAdminMailStatus();
   const [status, setStatus] = useState<MailStatus>('ALL');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const MAIL_PAGE = 250;
 
-  const { data: rows, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-mail-outbox', status],
+  const { data: mailPage, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['admin-mail-outbox', status, page],
     queryFn: async () => {
       let query = supabase
         .from('mail_outbox')
-        .select('id, to_email, subject, template_key, kind, status, attempts, last_error, created_at, sent_at, resend_id, html')
+        .select('id, to_email, subject, template_key, kind, status, attempts, last_error, created_at, sent_at, resend_id, html', { count: 'exact' })
         .order('created_at', { ascending: false })
-        .limit(100);
+        .range(page * MAIL_PAGE, page * MAIL_PAGE + MAIL_PAGE - 1);
       if (status !== 'ALL') query = query.eq('status', status);
-      const { data, error: loadError } = await query;
+      const { data, error: loadError, count } = await query;
       if (loadError) throw loadError;
-      return (data || []) as MailRow[];
+      return { rows: (data || []) as MailRow[], total: count ?? (data || []).length };
     },
   });
+
+  const rows = mailPage?.rows;
+  const total = mailPage?.total ?? 0;
+  const olderExist = total > (page + 1) * MAIL_PAGE || ((rows || []).length === MAIL_PAGE && total > MAIL_PAGE);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -168,9 +174,9 @@ export function AdminMailPage() {
               </div>
             )}
             <div className="grid grid-cols-3 gap-3">
-              <AdminMetric label="Waiting" value={counts.pending} hint="In this view" />
-              <AdminMetric label="Sent" value={counts.sent} hint="In this view" />
-              <AdminMetric label="Failed or bounced" value={counts.failed} hint="In this view" />
+              <AdminMetric label="Waiting" value={counts.pending} hint="On this page" />
+              <AdminMetric label="Sent" value={counts.sent} hint="On this page" />
+              <AdminMetric label="Failed or bounced" value={counts.failed} hint="On this page" />
             </div>
 
             <AdminPanel flush>
@@ -181,7 +187,7 @@ export function AdminMailPage() {
                       key={item}
                       type="button"
                       aria-pressed={status === item}
-                      onClick={() => setStatus(item)}
+                      onClick={() => { setStatus(item); setPage(0); setPreviewId(null); }}
                       className={cn('rounded-md px-2.5 py-1 text-xs font-medium', status === item ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-white')}
                     >
                       {humanizeStatus(item)}
@@ -236,10 +242,23 @@ export function AdminMailPage() {
                         </tr>
                       ))}
                       {filtered.length === 0 && (
-                        <tr><td colSpan={6} className="px-4 py-8 text-center text-zinc-500">No emails match this filter.</td></tr>
+                        <tr><td colSpan={6} className="px-4 py-8 text-center text-zinc-500">{search.trim() ? 'No emails on this page match that search.' : 'No emails match this filter.'}</td></tr>
                       )}
                     </tbody>
                   </table>
+                  <div className="flex flex-col gap-2 border-t border-white/[0.06] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-zinc-500">
+                      Showing {rows?.length ?? 0} of {total} {total === 1 ? 'email' : 'emails'}
+                      {olderExist ? '. Older emails exist on later pages.' : '.'}
+                    </p>
+                    {(page > 0 || (rows || []).length === MAIL_PAGE || olderExist) && (
+                      <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => { setPage((p) => Math.max(0, p - 1)); setPreviewId(null); }}>Previous</Button>
+                        <span className="text-xs text-zinc-500">Page {page + 1}</span>
+                        <Button variant="outline" size="sm" disabled={!olderExist && (rows || []).length < MAIL_PAGE} onClick={() => { setPage((p) => p + 1); setPreviewId(null); }}>Next</Button>
+                      </div>
+                    )}
+                  </div>
                   {previewId && (
                     <div className="border-t border-white/[0.06] p-4">
                       <p className="mb-2 text-xs text-zinc-500">Email body</p>

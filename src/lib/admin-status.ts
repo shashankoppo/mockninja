@@ -16,9 +16,9 @@ async function count(query: PromiseLike<CountResult>): Promise<number | null> {
 const head = (table: string) => supabase.from(table).select('*', { count: 'exact', head: true });
 
 export interface AdminQueue {
-  badges: Record<AdminNavBadge, number>;
-  reviewQuestions: number;
-  draftTests: number;
+  badges: Record<AdminNavBadge, number | null>;
+  reviewQuestions: number | null;
+  draftTests: number | null;
   failed: boolean;
 }
 
@@ -43,17 +43,17 @@ export function useAdminQueue() {
       ]);
       return {
         badges: {
-          'open-inquiries': support ?? 0,
-          'ai-review': ai ?? 0,
-          'question-reports': reports ?? 0,
-          refunds: refunds ?? 0,
-          deletions: deletions ?? 0,
-          reconciliation: recon ?? 0,
-          'failed-mail': mail ?? 0,
-          'expiring-subscriptions': expiring ?? 0,
+          'open-inquiries': support,
+          'ai-review': ai,
+          'question-reports': reports,
+          refunds,
+          deletions,
+          reconciliation: recon,
+          'failed-mail': mail,
+          'expiring-subscriptions': expiring,
         },
-        reviewQuestions: review ?? 0,
-        draftTests: drafts ?? 0,
+        reviewQuestions: review,
+        draftTests: drafts,
         failed: [support, ai, reports, refunds, deletions, recon, mail, review, drafts, expiring].some((value) => value === null),
       };
     },
