@@ -146,12 +146,25 @@ export function AdminNotificationsPage() {
   const [filter, setFilter] = useState<'admin' | 'all'>('all');
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
+  const term = searchTerm(search);
   const log = useQuery({
-    queryKey: ['admin-notifications', filter, page],
+    queryKey: ['admin-notifications', filter, page, term],
     queryFn: async () => {
+      let matchedIds: string[] | null = null;
+      if (term.length >= 2) {
+        const { data: profiles, error: profileError } = await supabase.from('profiles').select('id')
+          .or(`full_name.ilike.%${term}%,email.ilike.%${term}%`).limit(40);
+        if (profileError) throw profileError;
+        matchedIds = (profiles || []).map((row) => row.id);
+      }
       let q = supabase.from('notification_log').select('id, user_id, type, title, body, message, read_at, created_at')
         .order('created_at', { ascending: false }).range(page * SIZE, page * SIZE + SIZE - 1);
       if (filter === 'admin') q = q.in('type', ['ADMIN_NOTICE', 'ADMIN_BROADCAST', 'ADMIN_MESSAGE']);
+      if (term) {
+        const clauses = [`title.ilike.%${term}%`, `body.ilike.%${term}%`, `message.ilike.%${term}%`, `type.ilike.%${term}%`];
+        if (matchedIds && matchedIds.length > 0) clauses.push(`user_id.in.(${matchedIds.join(',')})`);
+        q = q.or(clauses.join(','));
+      }
       const { data, error } = await q;
       if (error) throw error;
       const rows = (data || []) as NotificationRow[];
@@ -173,17 +186,13 @@ export function AdminNotificationsPage() {
             </select>
           )}>
             <div className="border-b border-white/[0.06] p-3">
-              <AdminSearch value={search} onChange={setSearch} placeholder="Search title, type, or student" />
+              <AdminSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }} placeholder="Search title, type, or student" />
             </div>
             <AdminLoad query={log}>
               {(rows) => {
-                const needle = search.trim().toLowerCase();
-                const visible = needle
-                  ? rows.filter((r) => `${r.title ?? ''} ${r.body ?? ''} ${r.message ?? ''} ${r.type} ${personLabel(r.person) ?? ''}`.toLowerCase().includes(needle))
-                  : rows;
                 return (
                 <>
-                  <AdminTable rows={visible} rowKey={(r) => r.id} empty="No notifications match this view." columns={[
+                  <AdminTable rows={rows} rowKey={(r) => r.id} empty={term ? 'No notifications match this search.' : 'No notifications match this view.'} columns={[
                     { label: 'Notification', render: (r) => (
                       <div className="max-w-xs">
                         <p className="font-medium text-white">{r.title || humanizeStatus(r.type)}</p>

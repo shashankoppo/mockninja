@@ -256,7 +256,7 @@ export function AdminAttemptsPage() {
                       </tr>
                     );
                   })}
-                  {filtered.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-navy-400">No attempts match this view.</td></tr>}
+                  {filtered.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-navy-400">No attempts match this view.</td></tr>}
                 </tbody>
               </table>
             </CardContent>

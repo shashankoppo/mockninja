@@ -409,7 +409,7 @@ function HeroTab() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Stats Strip</CardTitle>
-          <CardDescription>Leave values blank or as — to show live platform counts. Custom numbers override the live strip.</CardDescription>
+          <CardDescription>Leave values blank or as — to show live platform counts. The fourth live count is published test series. Custom numbers override the live strip.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {(stats.stats || []).map((s, i) => (

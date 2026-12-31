@@ -8,6 +8,8 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { Button } from '@/components/ui/button';
 import { Math } from '@/components/Math';
 import { supabase } from '@/lib/supabase';
+import { humanizeStatus } from '@/components/admin/AdminUi';
+import { StudentLink } from '@/components/admin/AdminData';
 
 interface ResponseRow {
   question_id: string;
@@ -15,6 +17,16 @@ interface ResponseRow {
   is_correct: boolean | null;
   awarded_marks: number | null;
   time_spent_sec: number | null;
+}
+
+function formatAnswer(answer: unknown) {
+  if (answer == null) return 'Unattempted';
+  if (typeof answer === 'string' || typeof answer === 'number' || typeof answer === 'boolean') return String(answer);
+  try {
+    return JSON.stringify(answer);
+  } catch {
+    return 'Stored answer could not be displayed.';
+  }
 }
 
 export function AdminAttemptReviewPage() {
@@ -59,6 +71,8 @@ export function AdminAttemptReviewPage() {
   const mock = data?.attempt.mock_test as { title?: string; total_marks?: number } | { title?: string; total_marks?: number }[] | null;
   const mockTitle = Array.isArray(mock) ? mock[0]?.title : mock?.title;
   const totalMarks = Array.isArray(mock) ? mock[0]?.total_marks : mock?.total_marks;
+  const answered = data?.items.filter((item) => item.response?.answer != null).length ?? 0;
+  const correct = data?.items.filter((item) => item.response?.is_correct === true).length ?? 0;
 
   return (
     <AdminLayout>
@@ -66,37 +80,68 @@ export function AdminAttemptReviewPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-navy-900">Attempt review</h1>
-            <p className="text-sm text-navy-500">Read the student responses. Regrade is not available as a safe staff RPC, so this page is the review path.</p>
+            <p className="text-sm text-navy-500">Read-only view of the student paper, answers, and recorded marks. Staff cannot regrade from this page.</p>
           </div>
           <Link to="/admin/attempts" className="text-sm font-semibold text-govt-700 underline">Back to attempts</Link>
         </div>
-        {isError ? (
-          <ErrorState title="Could not load this attempt" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+        {!attemptId ? (
+          <ErrorState title="No attempt selected" description="Open an attempt from the attempts list to review the paper." action={<Link to="/admin/attempts" className="text-sm font-semibold text-govt-700 underline">Go to attempts</Link>} />
+        ) : isError ? (
+          <ErrorState title="Could not load this attempt" description={error instanceof Error ? error.message : 'The attempt could not be loaded. Try again.'} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
         ) : isLoading || !data ? (
           <Skeleton className="h-64 w-full" />
         ) : (
           <>
             <Card>
-              <CardContent className="flex flex-wrap items-center gap-4 p-5">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-navy-900">{mockTitle || 'Mock test'}</p>
-                  <p className="text-xs text-navy-500">{data.profile?.full_name || data.profile?.email || data.attempt.user_id}</p>
+              <CardContent className="space-y-3 p-5">
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-navy-900">{mockTitle || 'Mock test'}</p>
+                    <p className="text-xs text-navy-500">
+                      <StudentLink id={data.attempt.user_id} label={data.profile?.full_name || data.profile?.email} />
+                    </p>
+                  </div>
+                  <Badge variant={data.attempt.status === 'SUBMITTED' ? 'success' : data.attempt.status === 'IN_PROGRESS' ? 'warning' : 'neutral'}>
+                    {humanizeStatus(data.attempt.status)}
+                  </Badge>
+                  <p className="text-sm font-bold text-navy-900">{data.attempt.score ?? '—'}{totalMarks ? ` / ${totalMarks}` : ''}</p>
+                  {data.attempt.integrity_outcome && <Badge variant="warning">{humanizeStatus(data.attempt.integrity_outcome)}</Badge>}
                 </div>
-                <Badge variant={data.attempt.status === 'SUBMITTED' ? 'success' : 'warning'}>{data.attempt.status}</Badge>
-                <p className="text-sm font-bold text-navy-900">{data.attempt.score ?? '—'}{totalMarks ? ` / ${totalMarks}` : ''}</p>
-                {data.attempt.integrity_outcome && <Badge variant="warning">{data.attempt.integrity_outcome}</Badge>}
+                <dl className="grid gap-2 text-xs text-navy-500 sm:grid-cols-3">
+                  <div><dt className="font-semibold text-navy-700">Started</dt><dd>{data.attempt.started_at ? new Date(data.attempt.started_at).toLocaleString('en-IN') : '—'}</dd></div>
+                  <div><dt className="font-semibold text-navy-700">Submitted</dt><dd>{data.attempt.submitted_at ? new Date(data.attempt.submitted_at).toLocaleString('en-IN') : 'Not submitted'}</dd></div>
+                  <div><dt className="font-semibold text-navy-700">Timer</dt><dd>{data.attempt.is_untimed ? 'Untimed' : data.attempt.duration_min ? `${data.attempt.duration_min} min` : 'Standard'}</dd></div>
+                </dl>
+                {data.attempt.status !== 'SUBMITTED' && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">This attempt is still {humanizeStatus(data.attempt.status).toLowerCase()}. Answers may be incomplete.</p>
+                )}
+                {data.attempt.integrity_note && (
+                  <p className="text-xs text-navy-600">Integrity note: {data.attempt.integrity_note}</p>
+                )}
+                <p className="text-xs text-navy-500">{answered} answered · {correct} marked correct · {data.items.length} questions on the paper</p>
               </CardContent>
             </Card>
-            {data.items.map((item) => (
+            {data.items.length === 0 ? (
+              <Card>
+                <CardContent className="py-10 text-center text-sm text-navy-500">
+                  This mock has no linked questions, so there is nothing to review.
+                </CardContent>
+              </Card>
+            ) : data.items.map((item) => (
               <Card key={item.question?.id || item.position}>
                 <CardHeader>
                   <CardTitle className="text-base">Q{item.position} · {item.question?.type || 'Question'}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm text-navy-800">
+                  {!item.question && <p className="text-amber-700">This question is missing from the bank.</p>}
                   {item.question?.statement_tex && <Math>{item.question.statement_tex}</Math>}
-                  <p>Student answer: {item.response?.answer == null ? 'Unattempted' : JSON.stringify(item.response.answer)}</p>
-                  <p>Correct: {item.response?.is_correct == null ? '—' : item.response.is_correct ? 'Yes' : 'No'} · Marks: {item.response?.awarded_marks ?? '—'}</p>
-                  {item.question?.answer_json && <p>Key: {JSON.stringify(item.question.answer_json)}</p>}
+                  <p>Student answer: {formatAnswer(item.response?.answer)}</p>
+                  <p>
+                    Result: {item.response?.is_correct == null ? 'Not marked' : item.response.is_correct ? 'Correct' : 'Incorrect'}
+                    {' · '}Marks: {item.response?.awarded_marks ?? '—'}
+                    {item.response?.time_spent_sec != null ? ` · ${item.response.time_spent_sec}s` : ''}
+                  </p>
+                  {item.question?.answer_json != null && <p>Key: {formatAnswer(item.question.answer_json)}</p>}
                   {item.question?.solution_tex && <Math display>{item.question.solution_tex}</Math>}
                 </CardContent>
               </Card>

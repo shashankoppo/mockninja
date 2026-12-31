@@ -10,6 +10,7 @@ import { toast } from '@/lib/toast';
 import { EXPIRY_ALERT_DAYS } from '@/lib/subscription-expiry';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
 import { RefreshCw, Search, XCircle } from 'lucide-react';
+import { searchTerm, type PersonRef } from '@/lib/admin-data';
 
 type StatusFilter = 'ALL' | 'ACTIVE' | 'CANCELLED' | 'EXPIRED';
 
@@ -74,7 +75,9 @@ export function AdminUserSubscriptionsPage() {
   const [grantEmail, setGrantEmail] = useState('');
   const [grantPlanId, setGrantPlanId] = useState('');
   const [grantLookup, setGrantLookup] = useState('');
+  const [grantPicked, setGrantPicked] = useState<PersonRef | null>(null);
   const [granting, setGranting] = useState(false);
+  const grantTerm = searchTerm(grantLookup);
   const [extendingId, setExtendingId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
 
@@ -136,6 +139,20 @@ export function AdminUserSubscriptionsPage() {
     return days !== null && days >= 0 && days <= EXPIRY_ALERT_DAYS;
   });
 
+  const grantMatches = useQuery({
+    queryKey: ['admin-grant-student-lookup', grantTerm],
+    enabled: !grantPicked && grantTerm.length >= 2,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, email, full_name')
+        .or(`full_name.ilike.%${grantTerm}%,email.ilike.%${grantTerm}%`)
+        .limit(8);
+      if (error) throw error;
+      return (data || []) as PersonRef[];
+    },
+  });
+
   const { data: plans = [] } = useQuery({
     queryKey: ['admin-subscription-plans-grant'],
     queryFn: async () => {
@@ -158,9 +175,9 @@ export function AdminUserSubscriptionsPage() {
   };
 
   const grantPlan = async () => {
-    const email = grantEmail.trim().toLowerCase();
+    const email = (grantPicked?.email || grantEmail).trim().toLowerCase();
     if (!email || !grantPlanId) {
-      toast.error('Enter a student email and choose a plan.');
+      toast.error('Pick a student and choose a plan.');
       return;
     }
     setGranting(true);
@@ -205,6 +222,8 @@ export function AdminUserSubscriptionsPage() {
     }
     toast.success('Plan granted.');
     setGrantEmail('');
+    setGrantLookup('');
+    setGrantPicked(null);
     await queryClient.invalidateQueries({ queryKey: ['admin-user-subscriptions'] });
   };
 
@@ -284,27 +303,93 @@ export function AdminUserSubscriptionsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Grant a plan</CardTitle>
-            <CardDescription>Use this for a manual grant after payment is confirmed outside checkout.</CardDescription>
+            <CardDescription>Search for a student, then grant a plan after payment is confirmed outside checkout.</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-            <input
-              type="email"
-              value={grantEmail}
-              onChange={(event) => setGrantEmail(event.target.value)}
-              placeholder="Student email"
-              className="input"
-            />
-            <select
-              value={grantPlanId}
-              onChange={(event) => setGrantPlanId(event.target.value)}
-              className="input"
-            >
-              <option value="">Choose a plan</option>
-              {plans.map((plan) => (
-                <option key={plan.id} value={plan.id}>{plan.name}</option>
-              ))}
-            </select>
-            <Button variant="primary" loading={granting} onClick={() => void grantPlan()}>Grant plan</Button>
+          <CardContent className="space-y-3">
+            {grantPicked ? (
+              <div className="flex items-center justify-between rounded-lg border border-govt-200 bg-govt-50 px-3 py-2 text-sm text-navy-800">
+                <span>
+                  {grantPicked.full_name || grantPicked.email}
+                  {grantPicked.full_name && grantPicked.email && (
+                    <span className="ml-2 text-xs text-navy-500">{grantPicked.email}</span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-govt-700 underline"
+                  onClick={() => { setGrantPicked(null); setGrantEmail(''); }}
+                >
+                  Change
+                </button>
+              </div>
+            ) : (
+              <div>
+                <label className="relative block">
+                  <span className="sr-only">Find a student by name or email</span>
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+                  <input
+                    type="search"
+                    value={grantLookup}
+                    onChange={(event) => {
+                      setGrantLookup(event.target.value);
+                      setGrantEmail(event.target.value);
+                    }}
+                    placeholder="Find a student by name or email"
+                    className="input pl-9"
+                  />
+                </label>
+                {grantTerm.length >= 2 && (
+                  <ul className="mt-1 max-h-48 overflow-auto rounded-lg border border-navy-200">
+                    {grantMatches.isLoading && <li className="px-3 py-2 text-xs text-navy-400">Searching students…</li>}
+                    {grantMatches.isError && <li className="px-3 py-2 text-xs text-red-600">Could not search students. Try the email field below.</li>}
+                    {grantMatches.data && grantMatches.data.length === 0 && (
+                      <li className="px-3 py-2 text-xs text-navy-400">No student found. You can still grant by exact email.</li>
+                    )}
+                    {(grantMatches.data || []).map((person) => (
+                      <li key={person.id}>
+                        <button
+                          type="button"
+                          className="block w-full px-3 py-2 text-left text-sm text-navy-800 hover:bg-navy-50"
+                          onClick={() => {
+                            setGrantPicked(person);
+                            setGrantEmail(person.email || '');
+                            setGrantLookup('');
+                          }}
+                        >
+                          {person.full_name || person.email}
+                          {person.full_name && person.email && <span className="ml-2 text-xs text-navy-400">{person.email}</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+              <input
+                type="email"
+                value={grantEmail}
+                onChange={(event) => {
+                  setGrantEmail(event.target.value);
+                  if (grantPicked && event.target.value.trim().toLowerCase() !== (grantPicked.email || '').toLowerCase()) {
+                    setGrantPicked(null);
+                  }
+                }}
+                placeholder="Student email"
+                className="input"
+              />
+              <select
+                value={grantPlanId}
+                onChange={(event) => setGrantPlanId(event.target.value)}
+                className="input"
+              >
+                <option value="">Choose a plan</option>
+                {plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>{plan.name}</option>
+                ))}
+              </select>
+              <Button variant="primary" loading={granting} onClick={() => void grantPlan()}>Grant plan</Button>
+            </div>
           </CardContent>
         </Card>
 

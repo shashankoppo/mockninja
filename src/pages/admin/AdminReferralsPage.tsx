@@ -28,11 +28,16 @@ export function AdminReferralsPage() {
                 <AdminMetric icon={Wallet} label="Referred revenue" value={fmtInr(d.revenue_inr)} hint={`${d.paid_referrals} payments`} />
                 <AdminMetric icon={Tag} label="Discounts given" value={fmtInr(d.discount_inr)} />
               </div>
+              {d.codes === 0 && (
+                <p className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+                  No referral codes are stored yet. Codes are created when a student account is created. If students already exist, apply the latest database migrations and refresh.
+                </p>
+              )}
               <AdminPanel title="Referrers" flush>
                 <div className="border-b border-white/[0.06] p-3"><AdminSearch value={search} onChange={setSearch} placeholder="Find a code or student" /></div>
                 <AdminTable
                   rows={d.referrers.filter((r) => `${r.code} ${r.email ?? ''} ${r.full_name ?? ''}`.toLowerCase().includes(needle))}
-                  rowKey={(r) => r.user_id} empty="No referral codes found." columns={[
+                  rowKey={(r) => r.user_id} empty={needle ? 'No referral codes match this search.' : 'No referral codes found.'} columns={[
                     { label: 'Student', render: (r) => <StudentLink id={r.user_id} label={r.full_name || r.email} /> },
                     { label: 'Code', render: (r) => <span className="font-mono text-xs">{r.code}</span> },
                     { label: 'Sign-ups', align: 'right', render: (r) => r.referred },
