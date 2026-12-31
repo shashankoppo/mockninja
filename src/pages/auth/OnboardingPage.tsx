@@ -368,8 +368,8 @@ export function OnboardingPage() {
                           <Check className="h-8 w-8 text-emerald-400" />
                         </div>
                         <p className="text-sm text-slate-300">{t('onboarding.consentSent')}</p>
-                        <Button variant="primary" onClick={() => setFinished(true)}>
-                          {t('onboarding.goToDashboard')}
+                        <Button variant="primary" onClick={() => navigate('/guardian-pending', { replace: true })}>
+                          {t('onboarding.continueToApproval')}
                           <ChevronRight className="h-4 w-4" />
                         </Button>
                       </div>
