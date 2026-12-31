@@ -99,7 +99,7 @@ export function AdminBillingPage() {
           <>
             {payment.data && !ready && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-400/25 bg-amber-500/10 px-4 py-3">
-                <p className="text-sm text-amber-100">Students cannot pay until Razorpay keys and the webhook secret are saved.</p>
+                <p className="text-sm text-amber-100">Students cannot complete paid checkout until Razorpay keys are saved. Webhook confirmation stays closed until the webhook secret is saved.</p>
                 <button type="button" onClick={() => setTab('setup')} className="rounded-md bg-amber-400/20 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/30">
                   Set up Razorpay
                 </button>

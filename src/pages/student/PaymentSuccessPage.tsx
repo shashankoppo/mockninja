@@ -110,7 +110,7 @@ export function PaymentSuccessPage() {
   const { data: supportEmail = DEFAULT_SUPPORT_EMAIL } = useSupportEmail();
   const { data: publicSettings } = usePublicSettings();
   const txnId = searchParams.get('txn') || '';
-  const [pollCount, setPollCount] = useState(0);
+  const [pollCount] = useState(0);
 
   const { data: txn, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['checkout-txn', txnId],
@@ -132,7 +132,12 @@ export function PaymentSuccessPage() {
 
   useEffect(() => {
     if (txn?.status === 'PENDING') {
-      setPollCount((c) => c + 1);
+      navigate(`/payment/pending?txn=${txnId}`, { replace: true });
+      return;
+    }
+    if (txn?.status === 'FAILED') {
+      navigate(`/payment/failure?txn=${txnId}`, { replace: true });
+      return;
     }
     if (txn?.status === 'SUCCESS' || txn?.status === 'REFUNDED') {
       void refreshStudentPlan().then(() => {
@@ -143,7 +148,7 @@ export function PaymentSuccessPage() {
         void queryClient.invalidateQueries({ queryKey: ['elite-access'] });
       });
     }
-  }, [txn?.status, queryClient]);
+  }, [txn?.status, queryClient, navigate, txnId]);
 
   const { data: plan } = useQuery({
     queryKey: ['txn-plan', txn?.plan_id],

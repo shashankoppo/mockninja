@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { firstRelation } from '@/lib/nested';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 import { buildInvoiceHtml, downloadInvoiceHtml, invoiceBreakdown } from '@/lib/invoice';
 import { usePublicSettings } from '@/lib/queries';
 import { DEFAULT_SUPPORT_EMAIL, useSupportEmail } from '@/lib/site-settings';
@@ -37,6 +38,11 @@ interface Transaction {
   refunded_at: string | null;
   created_at: string;
   razorpay_payment_id?: string | null;
+  razorpay_order_id?: string | null;
+  paid_at?: string | null;
+  updated_at?: string | null;
+  taxable_inr?: number | null;
+  gst_inr?: number | null;
   plan?: { name: string } | null;
   user?: { email: string; full_name: string | null } | null;
   promo?: { code: string } | null;
@@ -82,22 +88,37 @@ export function AdminTransactionsPage() {
     queryKey: ['admin-transactions', statusFilter, page, search],
     queryFn: async () => {
       const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
-      let q = supabase
-        .from('transactions')
-        .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, referral_discount_inr, status, payment_method, failure_reason, refund_amount_inr, refund_reason, refunded_at, created_at, razorpay_payment_id, plan:plan_id(name), user:user_id(email, full_name), promo:promo_code_id(code)')
-        .order('created_at', { ascending: false })
-        .range(page * 50, page * 50 + 49);
-      if (statusFilter !== 'ALL') q = q.eq('status', statusFilter);
+      let searchIds: string[] = [];
       if (term) {
         const { data: matchedUsers, error: userError } = await supabase.from('profiles').select('id').or(`email.ilike.%${term}%,full_name.ilike.%${term}%`).limit(80);
         if (userError) throw userError;
-        const ids = (matchedUsers || []).map((row) => row.id as string);
-        const clauses = [`invoice_number.ilike.%${term}%`, `razorpay_payment_id.ilike.%${term}%`];
-        if (ids.length > 0) clauses.push(`user_id.in.(${ids.join(',')})`);
-        if (/^[0-9a-f-]{8,}$/i.test(term)) clauses.push(`id.eq.${term}`);
-        q = q.or(clauses.join(','));
+        searchIds = (matchedUsers || []).map((row) => row.id as string);
       }
-      const { data, error } = await q;
+      const searchClauses = term
+        ? [`invoice_number.ilike.%${term}%`, `razorpay_payment_id.ilike.%${term}%`, `razorpay_order_id.ilike.%${term}%`, ...(searchIds.length > 0 ? [`user_id.in.(${searchIds.join(',')})`] : []), ...(/^[0-9a-f-]{8,}$/i.test(term) ? [`id.eq.${term}`] : [])]
+        : [];
+      let preferredQuery = supabase
+        .from('transactions')
+        .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, referral_discount_inr, status, payment_method, failure_reason, refund_amount_inr, refund_reason, refunded_at, created_at, updated_at, paid_at, taxable_inr, gst_inr, razorpay_payment_id, razorpay_order_id, plan:plan_id(name), user:user_id(email, full_name), promo:promo_code_id(code)')
+        .order('created_at', { ascending: false })
+        .range(page * 50, page * 50 + 49);
+      if (statusFilter !== 'ALL') preferredQuery = preferredQuery.eq('status', statusFilter);
+      if (searchClauses.length > 0) preferredQuery = preferredQuery.or(searchClauses.join(','));
+      const preferred = await preferredQuery;
+      let data = preferred.data as Array<Record<string, unknown>> | null;
+      let error = preferred.error;
+      if (error && isMissingSchemaError(error)) {
+        let fallbackQuery = supabase
+          .from('transactions')
+          .select('id, invoice_number, user_id, plan_id, amount_inr, original_amount_inr, discount_inr, referral_discount_inr, status, payment_method, failure_reason, refund_amount_inr, refund_reason, refunded_at, created_at, razorpay_payment_id, razorpay_order_id, plan:plan_id(name), user:user_id(email, full_name), promo:promo_code_id(code)')
+          .order('created_at', { ascending: false })
+          .range(page * 50, page * 50 + 49);
+        if (statusFilter !== 'ALL') fallbackQuery = fallbackQuery.eq('status', statusFilter);
+        if (searchClauses.length > 0) fallbackQuery = fallbackQuery.or(searchClauses.join(','));
+        const fallback = await fallbackQuery;
+        data = fallback.data as Array<Record<string, unknown>> | null;
+        error = fallback.error;
+      }
       if (error) throw error;
       return (data || []).map((row) => ({
         ...row,
@@ -406,7 +427,13 @@ export function AdminTransactionsPage() {
                 {selectedTxn.failure_reason && <DetailRow label="Failure Reason" value={selectedTxn.failure_reason} />}
                 {selectedTxn.refund_reason && <DetailRow label="Refund Reason" value={selectedTxn.refund_reason} />}
                 {selectedTxn.refunded_at && <DetailRow label="Refunded At" value={new Date(selectedTxn.refunded_at).toLocaleString()} />}
-                <DetailRow label="Date" value={new Date(selectedTxn.created_at).toLocaleString()} />
+                <DetailRow label="Razorpay order" value={selectedTxn.razorpay_order_id || '—'} />
+                <DetailRow label="Razorpay payment" value={selectedTxn.razorpay_payment_id || '—'} />
+                {typeof selectedTxn.taxable_inr === 'number' && <DetailRow label="Taxable" value={`₹${selectedTxn.taxable_inr}`} />}
+                {typeof selectedTxn.gst_inr === 'number' && <DetailRow label="GST" value={`₹${selectedTxn.gst_inr}`} />}
+                <DetailRow label="Created" value={new Date(selectedTxn.created_at).toLocaleString()} />
+                {selectedTxn.paid_at && <DetailRow label="Paid at" value={new Date(selectedTxn.paid_at).toLocaleString()} />}
+                {selectedTxn.updated_at && <DetailRow label="Updated" value={new Date(selectedTxn.updated_at).toLocaleString()} />}
                 {(selectedTxn.status === 'SUCCESS' || selectedTxn.status === 'REFUND_PENDING' || selectedTxn.status === 'REFUNDED') && (
                   <div className="pt-3">
                     <Button
