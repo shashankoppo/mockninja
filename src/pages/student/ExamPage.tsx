@@ -86,20 +86,25 @@ export function ExamPage() {
   const [, setIsFullscreen] = useState(false);
   const [timeWarning, setTimeWarning] = useState<string | null>(null);
   const lastAlertedRef = useRef<number | null>(null);
+  const lastFullscreenRef = useRef(0);
+  const isExamMode = data?.mock_test.mode === 'EXAM';
+  const proctoringProfile = (data?.mock_test.proctoring_profile || '').trim().toUpperCase();
+  const proctoringOn = proctoringProfile === 'OFF' ? false : proctoringProfile === 'STANDARD' || proctoringProfile === 'STRICT' ? true : isExamMode;
+  const strictProctoring = proctoringProfile === 'STRICT';
   const questionIds = data?.questions.map((q) => q.id) ?? [];
   const { data: bookmarkedIds } = useBookmarkStatus(questionIds, profile?.id);
 
   // Auto-enter fullscreen once when the exam screen first loads (preStart dismissed). Guard with a ref so it fires once, not on every re-render.
   const fullscreenRequestedRef = useRef(false);
   useEffect(() => {
-    if (loading || preStart || showThankYou) return;
+    if (loading || preStart || showThankYou || !proctoringOn) return;
     if (fullscreenRequestedRef.current) return;
     fullscreenRequestedRef.current = true;
     const el = containerRef.current;
     if (!el) return;
     if (document.fullscreenElement) return;
     el.requestFullscreen?.().catch(() => {});
-  }, [loading, preStart, showThankYou]);
+  }, [loading, preStart, showThankYou, proctoringOn]);
 
   // Exit fullscreen on error or thank-you screen
   useEffect(() => {
@@ -489,8 +494,6 @@ export function ExamPage() {
   const numCorrect = markingScheme?.numerical?.correct ?? 4;
   const numWrong = markingScheme?.numerical?.wrong ?? -1;
 
-  const isExamMode = data?.mock_test.mode === 'EXAM';
-
   // Fullscreen handling
   const requestFullscreen = useCallback(async () => {
     try {
@@ -504,14 +507,26 @@ export function ExamPage() {
     const onFsChange = () => {
       const fs = !!document.fullscreenElement;
       setIsFullscreen(fs);
-      if (!fs && isExamMode && !preStart && !submitting && !showThankYou) {
+      if (!fs && proctoringOn && !preStart && !submitting && !showThankYou) {
         setIntegrityNotice(t('exam.leftFullscreen'));
         setTimeout(() => setIntegrityNotice(null), 4000);
+        const now = Date.now();
+        if (now - lastFullscreenRef.current >= 1000 && attemptId) {
+          lastFullscreenRef.current = now;
+          void supabase.from('integrity_events').insert({
+            attempt_id: attemptId,
+            event_type: 'FULLSCREEN_EXIT',
+            occurred_at: new Date(now).toISOString(),
+          }).then(({ error }) => {
+            if (error) toast.error('This fullscreen exit could not be saved. Return to fullscreen and continue.');
+          });
+        }
+        if (strictProctoring) void requestFullscreen();
       }
     };
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, [isExamMode, preStart, submitting, showThankYou, t]);
+  }, [proctoringOn, strictProctoring, preStart, submitting, showThankYou, t, attemptId, requestFullscreen]);
 
   useEffect(() => {
     if (!attemptId) return;
@@ -535,7 +550,7 @@ export function ExamPage() {
   }, [attemptId]);
 
   useEffect(() => {
-    if (!isExamMode || preStart || submitting || showThankYou) return;
+    if (!proctoringOn || preStart || submitting || showThankYou) return;
     const onSwitch = () => {
       if (!document.hidden && document.hasFocus()) return;
       const now = Date.now();
@@ -559,7 +574,7 @@ export function ExamPage() {
       document.removeEventListener('visibilitychange', onSwitch);
       window.removeEventListener('blur', onSwitch);
     };
-  }, [isExamMode, preStart, submitting, showThankYou, attemptId]);
+  }, [proctoringOn, preStart, submitting, showThankYou, attemptId]);
 
   // beforeunload warning in exam mode
   useEffect(() => {
@@ -625,7 +640,7 @@ export function ExamPage() {
             questionStartRef.current = startedAt.getTime();
             setQuestionStartedAt(startedAt);
             setQuestionElapsed(0);
-            if (isExamMode) requestFullscreen();
+            if (proctoringOn) requestFullscreen();
           })();
         }}
       />

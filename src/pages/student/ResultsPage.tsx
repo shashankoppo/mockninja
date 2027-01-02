@@ -55,6 +55,7 @@ export function ResultsPage() {
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [feedbackSaving, setFeedbackSaving] = useState(false);
   const [retryingMistakes, setRetryingMistakes] = useState(false);
+  const [shareEnabled, setShareEnabled] = useState(false);
 
   useEffect(() => {
     if (!attemptId) return;
@@ -71,6 +72,20 @@ export function ResultsPage() {
     })();
     return () => { mounted = false; };
   }, [attemptId]);
+
+  useEffect(() => {
+    if (!user) return;
+    let mounted = true;
+    void supabase
+      .from('public_profiles')
+      .select('opt_in_share')
+      .eq('user_id', user.id)
+      .maybeSingle()
+      .then(({ data: profileRow }) => {
+        if (mounted) setShareEnabled(profileRow?.opt_in_share === true);
+      });
+    return () => { mounted = false; };
+  }, [user]);
 
   useEffect(() => {
     if (!attemptId || !user) return;
@@ -538,6 +553,7 @@ export function ResultsPage() {
           accuracy={stats.accuracy}
           correct={stats.correct}
           wrong={stats.wrong}
+          shareEnabled={shareEnabled}
         />
 
         <Card>

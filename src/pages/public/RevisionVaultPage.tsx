@@ -72,7 +72,7 @@ export function RevisionVaultPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-govt-300">Revision</p>
           <h1 className="mt-2 text-3xl font-bold text-white sm:text-4xl">Revision Vault</h1>
           <p className="mt-3 text-sm leading-relaxed text-navy-300">
-            Keep the questions that matter in one place and revisit them before your next test.
+            Keep the questions that matter in one place and revisit them before your next test. Notes and flashcards need a signed-in account.
           </p>
         </header>
 
@@ -111,7 +111,7 @@ export function RevisionVaultPage() {
                         Open {section.title.toLowerCase()} <ArrowRight className="h-4 w-4" aria-hidden />
                       </Link>
                     ) : (
-                      <Link to="/login" className="inline-flex items-center gap-1.5 text-sm font-semibold text-govt-300 hover:text-govt-200">
+                      <Link to={`/login?next=${encodeURIComponent(section.to)}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-govt-300 hover:text-govt-200">
                         Sign in to use this <ArrowRight className="h-4 w-4" aria-hidden />
                       </Link>
                     )}

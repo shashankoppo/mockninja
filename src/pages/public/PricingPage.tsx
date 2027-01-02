@@ -97,7 +97,7 @@ export function PricingPage() {
                 </CardHeader>
                 <CardContent className="flex flex-1 flex-col">
                   <p className="mb-1 text-sm font-semibold text-navy-900">{isFreePlan(plan) ? 'Published free mock tests' : 'Published mock tests, including premium papers'}</p>
-                  <p className="mb-1 text-sm font-semibold text-navy-900">{bankDppAllowanceLabel(plan.bank_dpp_monthly_quota ?? (isFreePlan(plan) ? 5 : plan.slug === 'pro' ? 30 : plan.slug === 'elite' ? null : 20))}</p>
+                  <p className="mb-1 text-sm font-semibold text-navy-900">{bankDppAllowanceLabel(plan.bank_dpp_monthly_quota)}</p>
                   {typeof plan.ai_dpp_monthly_quota === 'number' && (
                     <p className="mb-4 text-sm font-semibold text-navy-900">{plan.ai_dpp_monthly_quota} AI-generated DPPs each month</p>
                   )}

@@ -10,7 +10,7 @@ import { trackEvent } from '@/features/home/services/analytics';
 export function FreeOnMockNinjaSection() {
   const { data, isLoading, isError, refetch } = useFreeTests(6);
   const { data: homeContent } = useHomepageContent();
-  const heading = sectionCopy(homeContent, 'free_on_mock_ninja', 'Free on Mock Ninja', 'Start practicing with these free mock tests — full scoring, detailed solutions, and performance analytics included.');
+  const heading = sectionCopy(homeContent, 'free_on_mock_ninja', 'Free on Mock Ninja', 'Start practicing with these free mock tests — full scoring and detailed solutions included. Full analytics are on paid plans.');
 
   if (isLoading) return <SectionSkeleton count={3} />;
   if (isError) return <SectionError onRetry={() => refetch()} />;

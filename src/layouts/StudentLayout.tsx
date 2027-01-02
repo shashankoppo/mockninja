@@ -12,7 +12,7 @@ import { ThemeSwitcher } from '@/components/common/ThemeSwitcher';
 import { StudentCommandPalette } from '@/components/student/StudentCommandPalette';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import {
   isStudentNavActive,
@@ -23,6 +23,7 @@ import {
   STUDENT_NAV_GROUPS,
   studentNavDoorItems,
 } from '@/lib/student-nav';
+import { notificationTarget } from '@/lib/notification-target';
 
 const GROUP_STATE_KEY = 'mockninja-student-nav-groups';
 
@@ -143,7 +144,7 @@ function NotificationDropdown({ onClose }: { onClose: () => void }) {
       icon: Flame,
       title: 'Daily mock ready',
       desc: "Today's target mock is waiting",
-      to: '/dashboard',
+      to: dailyMock.mock_test_id ? `/mocks/${dailyMock.mock_test_id}` : '/dpp',
       color: 'text-saffron-300 bg-saffron-500/15',
     });
   }
@@ -154,7 +155,7 @@ function NotificationDropdown({ onClose }: { onClose: () => void }) {
       icon: label.icon,
       title: label.title,
       desc: new Date(n.sent_at).toLocaleString(),
-      to: '/notifications',
+      to: notificationTarget(n.type),
       color: label.color,
     });
   });
@@ -325,7 +326,6 @@ export function ProfileMenu({ fullName, email, role, avatarUrl, onSignOut, home 
 
 function NotifBadge() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const { data: count = 0, isError } = useQuery({
     queryKey: ['notification-unread-count', user?.id],
     queryFn: async () => {
@@ -341,29 +341,17 @@ function NotifBadge() {
     enabled: !!user,
     refetchInterval: 30_000,
   });
-  const markAllRead = async () => {
-    if (!user) return;
-    const { error } = await supabase
-      .from('notification_log')
-      .update({ read_at: new Date().toISOString() })
-      .eq('user_id', user.id)
-      .is('read_at', null);
-    if (error) return;
-    queryClient.invalidateQueries({ queryKey: ['notification-unread-count', user.id] });
-    queryClient.invalidateQueries({ queryKey: ['notification-log-recent', user.id] });
-  };
   if (isError) {
     return <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-400" title="Notification count unavailable" />;
   }
   if (count === 0) return null;
   return (
-    <button
-      onClick={(e) => { e.stopPropagation(); void markAllRead(); }}
+    <span
       className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-100 px-1 text-[10px] font-bold text-zinc-900"
-      aria-label="Mark all notifications as read"
+      aria-label={`${count} unread notifications`}
     >
       {count > 9 ? '9+' : count}
-    </button>
+    </span>
   );
 }
 
@@ -445,6 +433,11 @@ export function StudentLayout({ children }: { children: ReactNode }) {
       >
         <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-white' : 'text-zinc-500')} aria-hidden />
         <span className="min-w-0 flex-1 truncate">{item.label}</span>
+        {item.access && (
+          <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-300">
+            {item.access === 'elite' ? 'Elite' : 'Paid'}
+          </span>
+        )}
       </NavLink>
     );
   };

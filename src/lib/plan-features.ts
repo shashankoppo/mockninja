@@ -32,13 +32,8 @@ export function displayPlanFeatures(features: string[] | null | undefined): stri
 }
 
 export function bankDppAllowanceLabel(quota: number | null | undefined): string {
-  if (quota == null) return 'Unlimited question-bank DPPs';
-  return `${quota} question-bank DPPs each month`;
+  if (typeof quota === 'number') return `${quota} question-bank DPPs each month`;
+  if (quota === null) return 'Unlimited question-bank DPPs';
+  return 'Question-bank DPP allowance is listed on this plan';
 }
 
-export function fallbackBankQuota(slug: string, priceInr: number): number | null {
-  if (priceInr <= 0 || slug === 'free') return 5;
-  if (slug === 'pro') return 30;
-  if (slug === 'elite') return null;
-  return 20;
-}

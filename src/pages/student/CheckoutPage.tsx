@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/lib/toast';
-import { bankDppAllowanceLabel, displayPlanFeatures, fallbackBankQuota } from '@/lib/plan-features';
+import { bankDppAllowanceLabel, displayPlanFeatures } from '@/lib/plan-features';
 import { isFreePlan } from '@/lib/plans';
 import { useAuth } from '@/lib/auth';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
@@ -478,7 +478,7 @@ export function CheckoutPage() {
       : plan.billing_period === 'LIFETIME' || plan.billing_period === 'ONE_TIME'
         ? 'one-time'
         : 'month';
-  const bankQuota = plan.bank_dpp_monthly_quota ?? fallbackBankQuota(plan.slug, plan.price_inr);
+  const bankQuota = plan.bank_dpp_monthly_quota;
 
   return (
     <StudentLayout>

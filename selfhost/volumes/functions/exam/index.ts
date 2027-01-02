@@ -374,7 +374,7 @@ Deno.serve(async (req: Request) => {
       // Fetch mock test details
       const { data: mockTest } = await serviceClient
         .from('mock_tests')
-        .select('id, title, duration_min, total_marks, marking_scheme, mode, access, meta_json, visibility, owner_user_id')
+        .select('id, title, duration_min, total_marks, marking_scheme, mode, access, meta_json, visibility, owner_user_id, proctoring_profile')
         .eq('id', attempt.mock_test_id)
         .maybeSingle();
 

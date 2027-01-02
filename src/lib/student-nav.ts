@@ -12,6 +12,7 @@ export interface StudentNavItem {
   icon: LucideIcon;
   end?: boolean;
   keywords: string[];
+  access?: 'paid' | 'elite';
 }
 
 export interface StudentNavGroup {
@@ -52,6 +53,20 @@ export const STUDENT_NAV_GROUPS: StudentNavGroup[] = [
         hint: 'Today’s DPP and custom chapter sets.',
         icon: Flame,
         keywords: ['dpp', 'daily', 'practice'],
+      },
+      {
+        to: '/dpp/custom',
+        label: 'Build a DPP',
+        hint: 'Choose chapters and build a question-bank set.',
+        icon: BookOpen,
+        keywords: ['custom', 'dpp', 'chapters', 'bank'],
+      },
+      {
+        to: '/dpp/custom/history',
+        label: 'Your DPPs',
+        hint: 'Open sets you already built.',
+        icon: History,
+        keywords: ['history', 'custom', 'dpp'],
       },
       {
         to: '/dpp/ai',
@@ -138,16 +153,18 @@ export const STUDENT_NAV_GROUPS: StudentNavGroup[] = [
       {
         to: '/performance',
         label: 'Progress',
-        hint: 'Score trend and chapter strengths.',
+        hint: 'Score trend and chapter strengths. Paid plans.',
         icon: BarChart3,
         keywords: ['progress', 'scores'],
+        access: 'paid',
       },
       {
         to: '/analytics',
         label: 'Analytics',
-        hint: 'Accuracy, speed, and subject split.',
+        hint: 'Accuracy, speed, and subject split. Paid plans.',
         icon: TrendingUp,
         keywords: ['analytics', 'accuracy'],
+        access: 'paid',
       },
       {
         to: '/leaderboard',
@@ -159,9 +176,10 @@ export const STUDENT_NAV_GROUPS: StudentNavGroup[] = [
       {
         to: '/study-plan',
         label: 'Study plan',
-        hint: 'Recommended chapters and daily goals.',
+        hint: 'Recommended chapters and daily goals. Elite plan.',
         icon: Calendar,
         keywords: ['plan', 'schedule'],
+        access: 'elite',
       },
     ],
   },
@@ -283,7 +301,13 @@ export function isStudentNavActive(pathname: string, item: StudentNavItem) {
   if (item.to === '/performance') return pathname === '/performance' || pathname === '/progress';
   if (item.to === '/series') return pathname === '/series' || pathname === '/test-series';
   if (item.to === '/dpp') {
-    return pathname === '/dpp' || pathname === '/dpp/custom' || pathname.startsWith('/dpp/custom/');
+    return pathname === '/dpp';
+  }
+  if (item.to === '/dpp/custom') {
+    return pathname === '/dpp/custom';
+  }
+  if (item.to === '/dpp/custom/history') {
+    return pathname === '/dpp/custom/history';
   }
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
 }

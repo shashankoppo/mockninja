@@ -80,7 +80,7 @@ export function AdminProctoringPage() {
       const { data, error } = await supabase
         .from('integrity_events')
         .select('attempt_id')
-        .eq('event_type', 'WINDOW_SWITCH')
+        .in('event_type', ['WINDOW_SWITCH', 'FULLSCREEN_EXIT'])
         .in('attempt_id', attemptIds);
       if (error) throw error;
       const counts: Record<string, number> = {};
@@ -157,7 +157,7 @@ export function AdminProctoringPage() {
 
         {switches.isError && (
           <div role="alert" className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-            Window-switch counts could not be loaded. Attempt rows are still shown, and switch totals are marked unavailable.
+            Watch-event counts could not be loaded. Attempt rows are still shown, and totals are marked unavailable.
             <Button variant="outline" size="sm" className="ml-3" onClick={() => { void switches.refetch(); }}>Retry counts</Button>
           </div>
         )}
@@ -180,7 +180,7 @@ export function AdminProctoringPage() {
                     <th className="px-4 py-3">Student</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Timer Mode</th>
-                    <th className="px-4 py-3">Window switches</th>
+                    <th className="px-4 py-3">Watch events</th>
                     <th className="px-4 py-3">Integrity</th>
                     <th className="px-4 py-3">Started</th>
                     <th className="px-4 py-3"><span className="sr-only">Open</span></th>

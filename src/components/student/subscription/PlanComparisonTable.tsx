@@ -62,7 +62,7 @@ export function PlanComparisonTable({ plans, currentPlanId }: PlanComparisonTabl
             <tr className="border-b border-white/5">
               <th scope="row" className="px-6 py-3.5 text-left font-normal text-navy-200">Question-bank DPPs</th>
               {plans.map((p) => (
-                <td key={p.id} className="px-4 py-3.5 text-center text-white">{bankDppAllowanceLabel(p.bank_dpp_monthly_quota ?? (isFreePlan(p) ? 5 : p.slug === 'pro' ? 30 : p.slug === 'elite' ? null : 20)).replace(' each month', '')}</td>
+                <td key={p.id} className="px-4 py-3.5 text-center text-white">{bankDppAllowanceLabel(p.bank_dpp_monthly_quota).replace(' each month', '')}</td>
               ))}
             </tr>
             <tr className="border-b border-white/5">

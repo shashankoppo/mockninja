@@ -280,19 +280,20 @@ export function MockDetailPage() {
               {t('mocks.serverGraded')}
             </div>
 
-            {/* National Leaderboard */}
+            {/* Mock ranks among opted-in Mock Ninja students */}
             {leaderboard && leaderboard.length > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Trophy className="h-5 w-5 text-amber-500" />
-                    <h3 className="text-sm font-semibold text-navy-900">National Leaderboard</h3>
+                    <h3 className="text-sm font-semibold text-navy-900">Mock ranks on Mock Ninja</h3>
                   </div>
                   <span className="flex items-center gap-1 text-xs text-navy-500">
                     <Users className="h-3.5 w-3.5" />
-                    {leaderboard[0]?.cohort_size} participants
+                    {leaderboard[0]?.cohort_size} opted-in students
                   </span>
                 </div>
+                <p className="mb-3 text-xs text-navy-500">These ranks are among opted-in Mock Ninja students on this paper. They are not national JEE ranks.</p>
 
                 {myRank && (
                   <div className="mb-3 flex items-center gap-4 rounded-lg border-2 border-govt-300 bg-govt-50 p-3">

@@ -29,7 +29,7 @@ export function useAdminQueue() {
     staleTime: 30_000,
     queryFn: async () => {
       const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      const [support, ai, reports, refunds, deletions, recon, mail, review, drafts, expiring] = await Promise.all([
+      const [support, ai, reports, refunds, deletions, recon, mail, review, drafts, expiring, integrity] = await Promise.all([
         count(head('staff_support_inquiries', 'id').in('status', ['OPEN', 'IN_PROGRESS'])),
         count(head('questions').eq('source', 'AI_GENERATED').eq('review_status', 'REVIEW')),
         count(head('question_reports').in('status', ['OPEN', 'IN_REVIEW'])),
@@ -40,6 +40,7 @@ export function useAdminQueue() {
         count(head('questions').eq('review_status', 'REVIEW')),
         count(head('mock_tests').eq('status', 'DRAFT').eq('visibility', 'PUBLIC').is('owner_user_id', null)),
         countExpiringPaidSubscriptions().catch(() => null),
+        supabase.rpc('admin_integrity_pending_count').then(({ data, error }) => (error ? null : Number(data ?? 0))),
       ]);
       return {
         badges: {
@@ -51,10 +52,11 @@ export function useAdminQueue() {
           reconciliation: recon,
           'failed-mail': mail,
           'expiring-subscriptions': expiring,
+          'integrity-review': integrity,
         },
         reviewQuestions: review,
         draftTests: drafts,
-        failed: [support, ai, reports, refunds, deletions, recon, mail, review, drafts, expiring].some((value) => value === null),
+        failed: [support, ai, reports, refunds, deletions, recon, mail, review, drafts, expiring, integrity].some((value) => value === null),
       };
     },
   });
@@ -62,7 +64,8 @@ export function useAdminQueue() {
 
 export const ADMIN_QUEUE_LABEL: Record<AdminNavBadge, { label: string; action: string; to: string; urgent: boolean }> = {
   'open-inquiries': { label: 'Open support tickets', action: 'Reply', to: '/admin/support?status=OPEN', urgent: true },
-  refunds: { label: 'Refund requests', action: 'Decide', to: '/admin/transactions', urgent: true },
+  refunds: { label: 'Refund requests', action: 'Decide', to: '/admin/transactions?refunds=open', urgent: true },
+  'integrity-review': { label: 'Integrity cases waiting', action: 'Review', to: '/admin/integrity', urgent: true },
   reconciliation: { label: 'Stuck or mismatched payments', action: 'Resolve', to: '/admin/reconciliation', urgent: true },
   deletions: { label: 'Account deletion requests', action: 'Review', to: '/admin/users/deletions', urgent: true },
   'failed-mail': { label: 'Failed or bounced emails', action: 'Inspect', to: '/admin/mail?status=failed', urgent: true },

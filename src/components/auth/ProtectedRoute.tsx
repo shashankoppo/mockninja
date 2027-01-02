@@ -60,7 +60,9 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
   }
 
   if (needsOnboarding && location.pathname !== '/onboarding') {
-    return <Navigate to="/onboarding" replace />;
+    const next = `${location.pathname}${location.search}`;
+    const onboardingTo = next && next !== '/' ? `/onboarding?next=${encodeURIComponent(next)}` : '/onboarding';
+    return <Navigate to={onboardingTo} replace />;
   }
 
   const pendingGuardian = Boolean(

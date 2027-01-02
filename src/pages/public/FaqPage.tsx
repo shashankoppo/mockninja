@@ -49,7 +49,7 @@ export function FaqPage() {
         <div className="mx-auto mb-10 max-w-xl">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" aria-hidden />
-            <input type="search" aria-label="Search frequently asked questions" placeholder={t('faq.searchPlaceholder')} value={search} onChange={(event) => setSearch(event.target.value)} className="w-full rounded-xl border border-navy-300 py-3 pl-10 pr-4 text-sm" />
+            <input type="search" aria-label="Search frequently asked questions" placeholder={t('faq.searchPlaceholder')} value={search} onChange={(event) => setSearch(event.target.value)} className="w-full rounded-xl border border-white/15 bg-white/5 py-3 pl-10 pr-4 text-sm text-white outline-none placeholder:text-navy-400 focus:border-govt-300 focus:ring-2 focus:ring-govt-300/20" />
           </div>
         </div>
         <div className="mx-auto max-w-3xl space-y-3">

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { notificationTarget } from '@/lib/notification-target';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Bell, LifeBuoy, Clock, CheckCircle2, AlertCircle, Loader2,
@@ -79,6 +80,7 @@ export function NotificationsSupportPage() {
   const { data: supportEmail = DEFAULT_SUPPORT_EMAIL } = useSupportEmail();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [showNewTicket, setShowNewTicket] = useState(false);
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketMessage, setTicketMessage] = useState('');
@@ -490,7 +492,10 @@ export function NotificationsSupportPage() {
                 <button
                   key={n.id}
                   type="button"
-                  onClick={() => { if (!n.read_at) void markRead(n.id); }}
+                  onClick={() => {
+                    if (!n.read_at) void markRead(n.id);
+                    navigate(notificationTarget(n.type));
+                  }}
                   className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left ${n.read_at ? 'border-white/5 bg-white/[.02]' : 'border-govt-400/30 bg-govt-500/10'}`}
                 >
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-govt-500/10 text-govt-300">

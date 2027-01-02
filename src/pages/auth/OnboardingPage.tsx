@@ -1,5 +1,5 @@
 import { useState, useEffect, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   User, Calendar, Gift, ShieldCheck, AlertCircle, ChevronRight, Check,
@@ -28,7 +28,11 @@ const SIDE_FEATURES: { icon: LucideIcon; title: string; desc: string; color: str
 export function OnboardingPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, profile, refreshProfile, signOut } = useAuth();
+  const nextParam = searchParams.get('next') ?? '';
+  const safeNext = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '';
+  const homePath = profile?.role === 'ADMIN' ? '/admin' : (safeNext || '/dashboard');
 
   const [step, setStep] = useState(1);
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
@@ -173,10 +177,10 @@ export function OnboardingPage() {
 
   useEffect(() => {
     if (finished) {
-      const timer = setTimeout(() => navigate(profile?.role === 'ADMIN' ? '/admin' : '/dashboard', { replace: true }), 4500);
+      const timer = setTimeout(() => navigate(homePath, { replace: true }), 4500);
       return () => clearTimeout(timer);
     }
-  }, [finished, navigate, profile?.role]);
+  }, [finished, navigate, homePath]);
 
   if (!user) {
     navigate('/login', { replace: true });
@@ -193,7 +197,7 @@ export function OnboardingPage() {
     'w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white transition-[color,background-color,border-color,box-shadow] duration-300 focus:border-govt-400/60 focus:outline-none focus:ring-2 focus:ring-govt-400/30 focus:bg-white/[0.08] hover:border-white/25 cursor-pointer appearance-none';
 
   if (finished) {
-    return <SuccessScreen fullName={fullName} t={t} navigate={navigate} homePath={profile?.role === 'ADMIN' ? '/admin' : '/dashboard'} />;
+    return <SuccessScreen fullName={fullName} t={t} navigate={navigate} homePath={homePath} />;
   }
 
   return (

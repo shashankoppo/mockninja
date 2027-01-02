@@ -116,7 +116,7 @@ export function PlanCard({
         {!isFree && <p className="mt-1 text-xs text-navy-400">GST 18% is added at checkout.</p>}
 
         <p className="mt-4 text-sm font-semibold text-white">{isFree ? 'Published free mock tests' : 'Published mock tests, including premium papers'}</p>
-        <p className="mt-4 text-sm font-semibold text-white">{bankDppAllowanceLabel(plan.bank_dpp_monthly_quota ?? (isFree ? 5 : plan.slug === 'pro' ? 30 : plan.slug === 'elite' ? null : 20))}</p>
+        <p className="mt-4 text-sm font-semibold text-white">{bankDppAllowanceLabel(plan.bank_dpp_monthly_quota)}</p>
         {typeof plan.ai_dpp_monthly_quota === 'number' && (
           <p className="mt-1 text-sm font-semibold text-white">{plan.ai_dpp_monthly_quota} AI-generated DPPs each month</p>
         )}

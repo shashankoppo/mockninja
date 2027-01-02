@@ -13,14 +13,14 @@ import { cn } from '@/lib/utils';
 export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: string | null }) {
   const { data, isLoading, isError, refetch } = useFeaturedTests(12);
   const { data: homeContent } = useHomepageContent();
-  const heading = sectionCopy(homeContent, 'popular_mock_tests', 'Popular Mock Tests', 'Most attempted full-length and subject tests — pick one and start in seconds.');
+  const heading = sectionCopy(homeContent, 'popular_mock_tests', 'Featured mock tests', 'Published full-length and subject tests — pick one and start in seconds.');
 
   const header = (
     <div className="mb-8 flex items-end justify-between">
       <div>
         <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-govt-500/15 px-3 py-1 text-xs font-bold text-govt-300 ring-1 ring-govt-400/30">
           <Flame className="h-3.5 w-3.5" />
-          Trending now
+          Featured tests
         </div>
         <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{heading.title}</h2>
         <p className="mt-2 text-navy-400">{heading.subtitle}</p>
@@ -53,7 +53,7 @@ export function PopularMockTestsSection({ categoryFilter }: { categoryFilter: st
   if (!data || data.length === 0) return null;
 
   const filtered = categoryFilter
-    ? data.filter((test) => test.category?.toLowerCase() === categoryFilter.toLowerCase())
+    ? data.filter((test) => (test.category || '').replace(/_/g, ' ').toLowerCase() === categoryFilter.replace(/_/g, ' ').toLowerCase())
     : data;
 
   if (filtered.length === 0) return null;
@@ -96,7 +96,7 @@ function HighlightCard({ test, position }: { test: FeaturedTest; position: numbe
   const isFree = test.access === 'FREE';
   const handleCardClick = () => trackEvent({ event: 'popular_test_open', series_id: test.id, position, section: 'popular_mock_tests' });
   const rankColors = ['from-saffron-400 to-vibe-500', 'from-govt-400 to-aurora-500', 'from-aurora-400 to-govt-500'];
-  const rankLabels = ['#1 Trending', '#2 Popular', '#3 Popular'];
+  const rankLabels = ['Featured', 'Featured', 'Featured'];
 
   return (
     <Card className="group relative flex flex-col overflow-hidden transition-all hover:-translate-y-1 hover:shadow-premium">

@@ -83,18 +83,18 @@ export function AdminReconciliationPage() {
     queryKey: ['admin-reconciliation-stats'],
     queryFn: async () => {
       const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      const [stale, failed, pending] = await Promise.all([
+      const [stale, failed, pendingAmount] = await Promise.all([
         supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('status', 'PENDING').lt('created_at', staleBefore),
         supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('status', 'FAILED'),
-        supabase.from('transactions').select('amount_inr').eq('status', 'PENDING'),
+        supabase.rpc('admin_stale_pending_amount'),
       ]);
       if (stale.error) throw stale.error;
       if (failed.error) throw failed.error;
-      if (pending.error) throw pending.error;
+      if (pendingAmount.error) throw pendingAmount.error;
       return {
         stalePending: stale.count ?? 0,
         failedCount: failed.count ?? 0,
-        totalAtRisk: (pending.data || []).reduce((sum, row) => sum + Number(row.amount_inr || 0), 0),
+        totalAtRisk: Number(pendingAmount.data ?? 0),
       };
     },
   });

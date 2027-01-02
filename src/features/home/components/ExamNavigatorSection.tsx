@@ -53,8 +53,9 @@ export function ExamNavigatorSection({
 
   useEffect(() => {
     const slug = searchParams.get('category');
-    if (slug && KNOWN_CATEGORIES.includes(slug)) {
-      onSelectCategory(slug);
+    const normalized = slug?.replace(/_/g, ' ').toLowerCase() ?? '';
+    if (normalized && KNOWN_CATEGORIES.includes(normalized)) {
+      onSelectCategory(normalized);
     }
   }, [searchParams, onSelectCategory]);
 

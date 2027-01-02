@@ -162,7 +162,6 @@ export function MocksPage() {
               {(chapters || [])
                 .filter((ch) => !focusChapterId || ch.id === focusChapterId)
                 .concat((chapters || []).filter((ch) => focusChapterId && ch.id !== focusChapterId))
-                .slice(0, focusChapterId ? 19 : 18)
                 .map((ch) => {
                 const subjectName = (ch.subject as { name?: string })?.name || 'Other';
                 const subjectColor: Record<string, string> = {

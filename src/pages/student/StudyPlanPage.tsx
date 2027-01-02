@@ -511,9 +511,14 @@ export function StudyPlanPage() {
                       <p className="mt-1 text-xs text-navy-400">
                         Current: {selectedDayPlan.chapter.belt} belt, {Math.round(selectedDayPlan.chapter.score)}% mastery
                       </p>
-                      <Link to={`/mocks?chapter=${selectedDayPlan.chapter.id}`} className="mt-2 inline-block">
-                        <Button variant="outline" size="sm">Practice this chapter <ChevronRight className="h-4 w-4" /></Button>
-                      </Link>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Link to={`/dpp/custom?chapter=${selectedDayPlan.chapter.id}`}>
+                          <Button variant="outline" size="sm">Practice this chapter <ChevronRight className="h-4 w-4" /></Button>
+                        </Link>
+                        <Link to={`/mocks?chapter=${selectedDayPlan.chapter.id}`}>
+                          <Button variant="ghost" size="sm">Chapter mocks</Button>
+                        </Link>
+                      </div>
                     </div>
                   ) : (
                     <p className="text-sm text-navy-500">No specific plan for this day.</p>
@@ -549,7 +554,7 @@ export function StudyPlanPage() {
                           <span className="text-xs text-navy-400">{ch.subject}</span>
                         </div>
                       </div>
-                      <Link to={`/mocks?chapter=${ch.id}`}>
+                      <Link to={`/dpp/custom?chapter=${ch.id}`}>
                         <Button variant="ghost" size="sm">
                           Practice <ChevronRight className="h-4 w-4" />
                         </Button>

@@ -23,6 +23,7 @@ import { AdminPageHeader, AdminTabs, AdminTag } from '@/components/admin/AdminUi
 import { ErrorState } from '@/components/common/ErrorState';
 import { publishMockTest } from '@/lib/admin-mock-publish';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
+import { lookupPeople, personLabel } from '@/lib/admin-data';
 import { firstRelation, relationCount } from '@/lib/nested';
 
 /* ──────────────────────────── Exam Settings ──────────────────────────── */
@@ -58,7 +59,7 @@ export function AdminExamSettingsPage() {
         mcq: { correct: Number(scheme.mcq?.correct ?? 4), wrong: Number(scheme.mcq?.wrong ?? -1) },
         numerical: { correct: Number(scheme.numerical?.correct ?? 4), wrong: Number(scheme.numerical?.wrong ?? 0) },
       },
-      proctoring_profile: (mock.proctoring_profile as string) || null,
+      proctoring_profile: ['OFF', 'STANDARD', 'STRICT'].includes(String(mock.proctoring_profile || '').toUpperCase()) ? String(mock.proctoring_profile).toUpperCase() : (mock.mode === 'EXAM' ? 'STANDARD' : 'OFF'),
     }).eq('id', mock.id as string);
     if (settingsError) {
       setSavingId(null);
@@ -93,7 +94,7 @@ export function AdminExamSettingsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">Exam rules</h1>
-          <p className="text-sm text-navy-500">This page changes timing and marking. Create and publish the papers themselves in Mock tests.</p>
+          <p className="text-sm text-navy-500">This page changes timing, marking, access, and proctoring. Create and publish the papers themselves in Mock tests. Off records no exam-watch events. Standard logs window switches and fullscreen exits. Strict also returns the student to fullscreen.</p>
           <Link to="/admin/mocks" className="mt-2 inline-flex text-sm font-semibold text-govt-700 underline">Open mock tests</Link>
         </div>
         {message && <div className={`rounded-lg border p-3 text-sm ${message.toLowerCase().includes('publish') || message.toLowerCase().includes('question') || message.toLowerCase().includes('authoris') ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{message}</div>}
@@ -115,7 +116,7 @@ export function AdminExamSettingsPage() {
                     <label className="text-xs text-navy-500">Total marks<input type="number" min="0" value={mock.total_marks as number} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, total_marks: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900" /></label>
                     <label className="text-xs text-navy-500">Access<select value={mock.access as string} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, access: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900"><option value="FREE">Free</option><option value="PREMIUM">Premium</option></select></label>
                     <label className="text-xs text-navy-500">Status<select value={mock.status as string} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, status: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900"><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
-                    <label className="text-xs text-navy-500">Proctoring<input value={(mock.proctoring_profile as string) || ''} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, proctoring_profile: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900" placeholder="standard" /></label>
+                    <label className="text-xs text-navy-500">Proctoring<select value={['OFF', 'STANDARD', 'STRICT'].includes(String(mock.proctoring_profile || '').toUpperCase()) ? String(mock.proctoring_profile).toUpperCase() : (mock.mode === 'EXAM' ? 'STANDARD' : 'OFF')} onChange={(e) => queryClient.setQueryData(['admin-exam-settings'], (rows: Record<string, unknown>[] = []) => rows.map((row) => row.id === mock.id ? { ...row, proctoring_profile: e.target.value } : row))} className="mt-1 w-full rounded-lg border border-navy-300 px-2 py-2 text-sm text-navy-900"><option value="OFF">Off</option><option value="STANDARD">Standard</option><option value="STRICT">Strict</option></select></label>
                   </div>
                   {(() => {
                     const scheme = (mock.marking_scheme ?? {}) as { mcq?: { correct?: number; wrong?: number }; numerical?: { correct?: number; wrong?: number } };
@@ -277,7 +278,13 @@ export function AdminAttemptsPage() {
                           <Link to={`/admin/users/${attempt.user_id as string}`} className="font-medium text-govt-700 underline">{attempt.student_name as string}</Link>
                         </td>
                         <td className="px-4 py-3"><Badge variant={attempt.status === 'SUBMITTED' ? 'success' : attempt.status === 'IN_PROGRESS' ? 'warning' : 'neutral'}>{attempt.status as string}</Badge></td>
-                        <td className="px-4 py-3 text-xs text-navy-600">{attempt.integrity_outcome ? String(attempt.integrity_outcome).replace(/_/g, ' ') : '—'}</td>
+                        <td className="px-4 py-3 text-xs text-navy-600">
+                          {attempt.integrity_outcome ? (
+                            <Link to={`/admin/integrity?attempt=${attempt.id as string}`} className="font-semibold text-govt-700 underline">{String(attempt.integrity_outcome).replace(/_/g, ' ')}</Link>
+                          ) : (
+                            <Link to={`/admin/integrity?attempt=${attempt.id as string}`} className="text-govt-700 underline">Review</Link>
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-xs text-navy-500">{new Date(attempt.started_at as string).toLocaleString()}</td>
                         <td className="px-4 py-3 font-semibold text-navy-800">{attempt.score !== null ? Math.round(Number(attempt.score)) : '—'}{mock?.total_marks ? ` / ${mock.total_marks}` : ''}</td>
                         <td className="px-4 py-3 text-xs">{attempt.is_untimed ? <span className="text-emerald-600">Untimed</span> : <span className="text-navy-500">{attempt.duration_min ? `${attempt.duration_min} min` : '—'}</span>}</td>
@@ -1231,13 +1238,15 @@ export function AdminSupportPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'IN_PROGRESS' | 'RESOLVED'>(initialStatus);
   const [search, setSearch] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('id'));
   const [savingId, setSavingId] = useState<string | null>(null);
   const [supportPage, setSupportPage] = useState(0);
   useEffect(() => {
     const next = searchParams.get('status');
     if (next === 'ALL' || next === 'OPEN' || next === 'IN_PROGRESS' || next === 'RESOLVED') setStatusFilter(next);
     else setStatusFilter('OPEN');
+    const ticketId = searchParams.get('id');
+    if (ticketId) setSelectedId(ticketId);
   }, [searchParams]);
 
   const { data: notifications, isLoading: notificationsLoading, isError: notificationsError, error: notificationsLoadError, refetch: refetchNotifications } = useQuery({
@@ -1249,7 +1258,9 @@ export function AdminSupportPage() {
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
-      return data || [];
+      const rows = data || [];
+      const people = await lookupPeople(rows.map((row) => row.user_id as string));
+      return rows.map((row) => ({ ...row, student: personLabel(people.get(row.user_id as string)) }));
     },
   });
 
@@ -1277,7 +1288,18 @@ export function AdminSupportPage() {
     },
   });
 
-  const selected = (inquiries || []).find((i) => i.id === selectedId) || null;
+  const selectedFromList = (inquiries || []).find((i) => i.id === selectedId) || null;
+  const { data: selectedById } = useQuery({
+    queryKey: ['admin-support-inquiry', selectedId],
+    queryFn: async () => {
+      if (!selectedId) return null;
+      const { data, error } = await supabase.from('staff_support_inquiries').select('*').eq('id', selectedId).maybeSingle();
+      if (error) throw error;
+      return data as AdminSupportInquiry | null;
+    },
+    enabled: Boolean(selectedId) && !selectedFromList,
+  });
+  const selected = selectedFromList || selectedById || null;
 
   const updateInquiry = async (
     id: string,
@@ -1523,7 +1545,9 @@ export function AdminSupportPage() {
                   {(notifications || []).map((n: Record<string, unknown>) => (
                     <tr key={n.id as string}>
                       <td className="px-4 py-3"><span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', typeColors[n.type as string] || 'bg-navy-100 text-navy-600')}>{n.type as string}</span></td>
-                      <td className="px-4 py-3 font-mono text-xs text-navy-500">{(n.user_id as string).slice(0, 8)}…</td>
+                      <td className="px-4 py-3 text-sm">
+                        <Link to={`/admin/users/${n.user_id as string}`} className="font-medium text-govt-700 underline">{(n.student as string) || 'Student'}</Link>
+                      </td>
                       <td className="px-4 py-3 text-xs text-navy-500">{new Date(n.sent_at as string).toLocaleString()}</td>
                     </tr>
                   ))}

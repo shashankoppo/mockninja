@@ -101,15 +101,37 @@ export function AdminStudentPage() {
                         <Link to={`/admin/user-subscriptions?email=${encodeURIComponent(p.email)}`} className="inline-flex h-8 items-center rounded-lg border border-white/15 px-3 text-xs font-medium text-white hover:bg-white/5">Grant plan</Link>
                       )}
                       {p.role !== 'ADMIN' && Number(p.birth_year) > 0 && new Date().getFullYear() - Number(p.birth_year) < 18 && !p.guardian_consent_at && (
-                        <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
-                          setBusy(true);
-                          const { data, error } = await supabase.functions.invoke('guardian-consent', {
-                            body: { user_id: p.id, guardian_email: p.guardian_email, admin_resend: true },
-                          });
-                          setBusy(false);
-                          if (error || data?.error) toast.error(data?.error || error?.message || 'Could not resend consent email');
-                          else toast.success(data?.emailed ? 'Consent email resent' : 'Consent request saved. Email was not sent.');
-                        }}>Resend consent</Button>
+                        <>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
+                            setBusy(true);
+                            const { data, error } = await supabase.functions.invoke('guardian-consent', {
+                              body: { user_id: p.id, guardian_email: p.guardian_email, admin_resend: true },
+                            });
+                            setBusy(false);
+                            if (error || data?.error) toast.error(data?.error || error?.message || 'Could not resend consent email');
+                            else toast.success(data?.emailed ? 'Consent email resent' : 'Consent request saved. Email was not sent.');
+                          }}>Resend consent</Button>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
+                            setBusy(true);
+                            const { error } = await supabase.rpc('admin_override_guardian_consent', { p_user_id: p.id, p_approve: true, p_note: 'Staff override' });
+                            setBusy(false);
+                            if (error) { toast.error(error.message); return; }
+                            toast.success('Guardian approval recorded');
+                            const notify = await supabase.functions.invoke('guardian-consent', { body: { action: 'notify_student', user_id: p.id, approved: true } });
+                            if (notify.error || notify.data?.error) toast.error(notify.data?.error || notify.error?.message || 'Approval saved, but the student was not notified.');
+                            void overview.refetch();
+                          }}>Approve guardian</Button>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
+                            setBusy(true);
+                            const { error } = await supabase.rpc('admin_override_guardian_consent', { p_user_id: p.id, p_approve: false, p_note: 'Staff override' });
+                            setBusy(false);
+                            if (error) { toast.error(error.message); return; }
+                            toast.success('Guardian decline recorded');
+                            const notify = await supabase.functions.invoke('guardian-consent', { body: { action: 'notify_student', user_id: p.id, approved: false } });
+                            if (notify.error || notify.data?.error) toast.error(notify.data?.error || notify.error?.message || 'Decline saved, but the student was not notified.');
+                            void overview.refetch();
+                          }}>Decline guardian</Button>
+                        </>
                       )}
                       {p.role !== 'ADMIN' && (
                         <Button size="sm" variant={suspended ? 'success' : 'outline'} disabled={busy} onClick={() => {
@@ -198,7 +220,7 @@ export function AdminStudentPage() {
                     <div className="space-y-4">
                       <AdminPanel title="Support tickets" flush action={<AdminLink to="/admin/support">Inbox</AdminLink>}>
                         <AdminTable rows={d.tickets} rowKey={(t) => t.id} empty="No tickets." columns={[
-                          { label: 'Subject', render: (t) => t.subject },
+                          { label: 'Subject', render: (t) => <Link to={`/admin/support?id=${t.id}`} className="text-sky-300 hover:underline">{t.subject}</Link> },
                           { label: 'Status', render: (t) => <Status value={t.status} /> },
                           { label: 'Opened', render: (t) => fmtDate(t.created_at) },
                         ]} />

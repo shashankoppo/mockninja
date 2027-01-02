@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { AdminIntegrityAttemptPanel } from '@/pages/admin/AdminIntegrityAttemptPanel';
 import { AdminIntegrityRetentionCard } from '@/components/admin/IntegrityRetentionCard';
 import { Button } from '@/components/ui/button';
+import { lookupPeople, personLabel } from '@/lib/admin-data';
 
 interface AttemptRow {
   id: string;
@@ -16,6 +17,7 @@ interface AttemptRow {
   status: string;
   started_at: string;
   mock_test_id: string;
+  integrity_outcome: string | null;
   mock_test: { title: string } | null;
 }
 
@@ -39,6 +41,7 @@ export function AdminIntegrityPage() {
   const [minCount, setMinCount] = useState(1);
   const [fromDate, setFromDate] = useState('');
   const [mockId, setMockId] = useState('');
+  const [pendingOnly, setPendingOnly] = useState(true);
   const [page, setPage] = useState(0);
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(searchParams.get('attempt'));
   useEffect(() => {
@@ -55,39 +58,77 @@ export function AdminIntegrityPage() {
     },
   });
 
-  const { data: attempts, isLoading, isError } = useQuery({
-    queryKey: ['admin-integrity-attempts', mockId, fromDate],
+  const { data: events = [], isLoading: eventsLoading, isError: eventsError } = useQuery({
+    queryKey: ['admin-integrity-events', eventType, fromDate],
     queryFn: async () => {
       let query = supabase
-        .from('attempts')
-        .select('id, user_id, status, started_at, mock_test_id, mock_test:mock_test_id(title)')
-        .order('started_at', { ascending: false })
-        .limit(500);
-      if (mockId) query = query.eq('mock_test_id', mockId);
-      if (fromDate) query = query.gte('started_at', new Date(fromDate).toISOString());
+        .from('integrity_events')
+        .select('attempt_id, event_type, occurred_at')
+        .order('occurred_at', { ascending: false })
+        .limit(2000);
+      if (eventType) query = query.eq('event_type', eventType);
+      if (fromDate) query = query.gte('occurred_at', new Date(fromDate).toISOString());
       const { data, error } = await query;
       if (error) throw error;
-      return (data ?? []) as unknown as AttemptRow[];
+      return (data ?? []) as EventRow[];
     },
   });
 
-  const attemptIds = useMemo(() => (attempts ?? []).map((a) => a.id), [attempts]);
+  const attemptIds = useMemo(() => Array.from(new Set(events.map((event) => event.attempt_id))), [events]);
 
-  const { data: events = [], isError: eventsError } = useQuery({
-    queryKey: ['admin-integrity-events', attemptIds.join(',')],
+  const { data: attempts = [], isLoading: attemptsLoading, isError } = useQuery({
+    queryKey: ['admin-integrity-attempts', attemptIds.join(','), mockId],
     queryFn: async () => {
-      const rows: EventRow[] = [];
+      const rows: AttemptRow[] = [];
       for (let i = 0; i < attemptIds.length; i += 80) {
-        const { data, error } = await supabase
-          .from('integrity_events')
-          .select('attempt_id, event_type, occurred_at')
-          .in('attempt_id', attemptIds.slice(i, i + 80));
+        let query = supabase
+          .from('attempts')
+          .select('id, user_id, status, started_at, mock_test_id, integrity_outcome, mock_test:mock_test_id(title)')
+          .in('id', attemptIds.slice(i, i + 80));
+        if (mockId) query = query.eq('mock_test_id', mockId);
+        const { data, error } = await query;
         if (error) throw error;
-        rows.push(...((data ?? []) as EventRow[]));
+        rows.push(...((data ?? []) as unknown as AttemptRow[]));
       }
       return rows;
     },
     enabled: attemptIds.length > 0,
+  });
+
+  const { data: people } = useQuery({
+    queryKey: ['admin-integrity-people', attempts.map((row) => row.user_id).join(',')],
+    queryFn: () => lookupPeople(attempts.map((row) => row.user_id)),
+    enabled: attempts.length > 0,
+  });
+
+  const { data: selectedAttempt } = useQuery({
+    queryKey: ['admin-integrity-selected', selectedAttemptId],
+    queryFn: async () => {
+      if (!selectedAttemptId) return null;
+      const { data, error } = await supabase
+        .from('attempts')
+        .select('id, user_id, status, started_at, mock_test_id, integrity_outcome, mock_test:mock_test_id(title)')
+        .eq('id', selectedAttemptId)
+        .maybeSingle();
+      if (error) throw error;
+      return data as unknown as AttemptRow | null;
+    },
+    enabled: Boolean(selectedAttemptId),
+  });
+
+  const { data: selectedEvents = [] } = useQuery({
+    queryKey: ['admin-integrity-selected-events', selectedAttemptId],
+    queryFn: async () => {
+      if (!selectedAttemptId) return [];
+      const { data, error } = await supabase
+        .from('integrity_events')
+        .select('attempt_id, event_type, occurred_at')
+        .eq('attempt_id', selectedAttemptId)
+        .order('occurred_at', { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as EventRow[];
+    },
+    enabled: Boolean(selectedAttemptId),
   });
 
   const eventTypes = useMemo(() => Array.from(new Set(events.map((e) => e.event_type))).sort(), [events]);
@@ -99,15 +140,16 @@ export function AdminIntegrityPage() {
       counts[event.event_type] = (counts[event.event_type] ?? 0) + 1;
       byAttempt.set(event.attempt_id, counts);
     }
-    return (attempts ?? []).map((attempt) => {
+    return attempts.map((attempt) => {
       const counts = byAttempt.get(attempt.id) ?? {};
       const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
       const matching = eventType ? (counts[eventType] ?? 0) : total;
       return { attempt, counts, total, matching };
-    }).filter((row) => row.matching >= minCount);
-  }, [attempts, events, eventType, minCount]);
+    }).filter((row) => row.matching >= minCount && (!pendingOnly || !row.attempt.integrity_outcome));
+  }, [attempts, events, eventType, minCount, pendingOnly]);
   const pageSize = 50;
   const pagedRows = rows.slice(page * pageSize, page * pageSize + pageSize);
+  const isLoading = eventsLoading || (attemptIds.length > 0 && attemptsLoading);
 
   return (
     <AdminLayout>
@@ -122,7 +164,7 @@ export function AdminIntegrityPage() {
         <AdminIntegrityRetentionCard />
 
         <Card>
-          <CardContent className="grid gap-4 p-4 md:grid-cols-4">
+          <CardContent className="grid gap-4 p-4 md:grid-cols-5">
             <label className="space-y-1.5 text-sm font-medium text-navy-700">
               Event type
               <select value={eventType} onChange={(e) => { setEventType(e.target.value); setPage(0); }} className={INPUT_CLASS}>
@@ -135,7 +177,7 @@ export function AdminIntegrityPage() {
               <input type="number" min={0} value={minCount} onChange={(e) => { setMinCount(Math.max(0, Number(e.target.value) || 0)); setPage(0); }} className={INPUT_CLASS} />
             </label>
             <label className="space-y-1.5 text-sm font-medium text-navy-700">
-              Started on or after
+              Events on or after
               <input type="date" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(0); }} className={INPUT_CLASS} />
             </label>
             <label className="space-y-1.5 text-sm font-medium text-navy-700">
@@ -144,6 +186,10 @@ export function AdminIntegrityPage() {
                 <option value="">All mocks</option>
                 {mocks.map((mock) => <option key={mock.id} value={mock.id}>{mock.title}</option>)}
               </select>
+            </label>
+            <label className="flex items-end gap-2 pb-2 text-sm font-medium text-navy-700">
+              <input type="checkbox" checked={pendingOnly} onChange={(e) => { setPendingOnly(e.target.checked); setPage(0); }} />
+              Needs a decision
             </label>
           </CardContent>
         </Card>
@@ -158,8 +204,8 @@ export function AdminIntegrityPage() {
           <p className="text-sm text-navy-500">No attempts match these filters.</p>
         ) : (
           <>
-          {(attempts?.length ?? 0) >= 500 && (
-            <p className="text-sm text-amber-700">Showing the latest 500 attempts. Narrow the mock or date filter to see older attempts.</p>
+          {events.length >= 2000 && (
+            <p className="text-sm text-amber-700">Showing the latest 2000 integrity events. Narrow the date or event type to see older records.</p>
           )}
           <Card>
             <CardContent className="overflow-x-auto p-0">
@@ -178,7 +224,11 @@ export function AdminIntegrityPage() {
                   {pagedRows.map(({ attempt, counts, total }) => (
                     <tr key={attempt.id} className={selectedAttemptId === attempt.id ? 'bg-govt-50' : undefined}>
                       <td className="px-4 py-3 font-medium text-navy-800">{attempt.mock_test?.title ?? '—'}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-navy-500">{attempt.user_id.slice(0, 8)}…</td>
+                      <td className="px-4 py-3 text-sm">
+                        <Link to={`/admin/users/${attempt.user_id}`} className="font-medium text-govt-700 underline">
+                          {personLabel(people?.get(attempt.user_id)) || 'Student'}
+                        </Link>
+                      </td>
                       <td className="px-4 py-3"><Badge variant={attempt.status === 'SUBMITTED' ? 'success' : 'warning'}>{attempt.status}</Badge></td>
                       <td className="px-4 py-3 text-xs text-navy-500">{new Date(attempt.started_at).toLocaleString()}</td>
                       <td className="px-4 py-3 text-xs text-navy-700">
@@ -211,8 +261,8 @@ export function AdminIntegrityPage() {
         {selectedAttemptId && (
           <AdminIntegrityAttemptPanel
             attemptId={selectedAttemptId}
-            events={events.filter((e) => e.attempt_id === selectedAttemptId)}
-            attemptStartedAt={attempts?.find((a) => a.id === selectedAttemptId)?.started_at ?? null}
+            events={selectedEvents.length > 0 ? selectedEvents : events.filter((e) => e.attempt_id === selectedAttemptId)}
+            attemptStartedAt={selectedAttempt?.started_at ?? attempts.find((a) => a.id === selectedAttemptId)?.started_at ?? null}
             onClose={() => setSelectedAttemptId(null)}
           />
         )}

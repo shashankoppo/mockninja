@@ -1,4 +1,5 @@
 import { Copy, Share2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Belt, type BeltLevel } from '@/components/common/Belt';
@@ -13,16 +14,19 @@ interface ResultShareCardProps {
   accuracy: number;
   correct: number;
   wrong: number;
+  shareEnabled: boolean;
 }
 
-function buildResultSummary({ title, score, totalMarks, percentage, accuracy, correct, wrong }: ResultShareCardProps) {
-  return `${title}: ${score} / ${totalMarks} marks (${percentage}%). Accuracy ${accuracy}%, ${correct} correct, ${wrong} wrong. Practised on Mock Ninja (independent practice platform).`;
+function buildResultSummary({ title, score, totalMarks, percentage, accuracy, correct, wrong, shareEnabled, belt }: ResultShareCardProps) {
+  const beltPart = shareEnabled && belt ? ` Belt: ${belt}.` : '';
+  return `${title}: ${score} / ${totalMarks} marks (${percentage}%). Accuracy ${accuracy}%, ${correct} correct, ${wrong} wrong.${beltPart} Practised on Mock Ninja (independent practice platform).`;
 }
 
 export function ResultShareCard(props: ResultShareCardProps) {
   const summary = buildResultSummary(props);
 
   async function handleShare() {
+    if (!props.shareEnabled) return;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: props.title, text: summary });
@@ -37,6 +41,20 @@ export function ResultShareCard(props: ResultShareCardProps) {
     } catch {
       toast.error('Could not copy. Select the text and copy it manually.');
     }
+  }
+
+  if (!props.shareEnabled) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-navy-500">Share your result</p>
+            <p className="mt-1 text-sm text-navy-700">Sharing is off. Turn on Share card in Profile if you want a result summary you can copy.</p>
+          </div>
+          <Link to="/settings" className="shrink-0 text-sm font-semibold text-govt-700 underline">Open profile</Link>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (

@@ -84,7 +84,7 @@ const toneMap: Record<string, string> = {
 const paletteDemo = STATE_ORDER.map((state, i) => ({ num: i + 1, state }));
 
 const whyCards = [
-  { icon: Database, title: 'Question Bank', desc: 'MCQ and numerical questions across every chapter — Physics, Chemistry, and Mathematics.' },
+  { icon: Database, title: 'Question Bank', desc: 'MCQ and numerical questions across published Physics, Chemistry, and Mathematics chapters.' },
   { icon: TrendingUp, title: 'Mastery Tracking', desc: 'Earn belts from White to Black in every chapter. See which topics pull your score down.' },
   { icon: Award, title: 'Honest Scoring', desc: 'Server-side grading with real marking schemes. No inflated scores — see exactly where you stand.' },
   { icon: ShieldCheck, title: 'Data Protection', desc: 'No ads, no trackers, no selling data. Download or delete your data anytime.' },
@@ -256,7 +256,7 @@ export function LandingPage() {
                 { title: 'Mock Tests', desc: 'Full-length · Topic-wise · Sectional', icon: FileText, tone: 'hero-card-violet', to: '/mock-tests' },
                 { title: 'Chapter Practice', desc: 'Concept-wise · MCQs · Detailed solutions', icon: TrendingUp, tone: 'hero-card-mint', to: '/chapters' },
                 { title: 'PYQs & DPP', desc: 'Previous years · Daily practice', icon: Lightbulb, tone: 'hero-card-amber', to: '/previous-year-papers' },
-                { title: 'Weak-topic Focus', desc: 'Target chapters · Rebuild accuracy', icon: BrainCircuit, tone: 'hero-card-pink', to: '/focus' },
+                { title: 'Weak-topic Focus', desc: 'Target chapters · Rebuild accuracy', icon: BrainCircuit, tone: 'hero-card-pink', to: session ? '/focus' : '/login?next=%2Ffocus' },
               ].map(({ title, desc, icon: Icon, tone, to }, index) => (
                 <Link key={title} to={to} className={`hero-feature-card hero-feature-card-${index} flex w-full items-center gap-4 overflow-hidden rounded-[24px] border p-4 text-white shadow-2xl backdrop-blur-xl transition-[filter,transform] hover:brightness-110 sm:gap-5 sm:p-5`}>
                   <span className={`hero-icon-tile ${tone} flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl shadow-lg sm:h-[74px] sm:w-[74px]`}><Icon className="h-8 w-8" /></span>
@@ -776,7 +776,7 @@ export function LandingPage() {
               const isFree = isFreePlan(plan);
               const isPopular = plan.slug === popularSlug;
               const features = displayPlanFeatures(plan.features_json);
-              const dppLabel = bankDppAllowanceLabel((plan as { bank_dpp_monthly_quota?: number | null }).bank_dpp_monthly_quota ?? (isFree ? 5 : plan.slug === 'pro' ? 30 : plan.slug === 'elite' ? null : 20));
+              const dppLabel = bankDppAllowanceLabel((plan as { bank_dpp_monthly_quota?: number | null }).bank_dpp_monthly_quota);
               return (
                 <Card key={plan.id || plan.slug} className={cn('group relative flex flex-col transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-card-hover', isPopular && 'border-violet-300/50 ring-1 ring-violet-300/20')}>
                   {isPopular && <div className="absolute -top-3 left-1/2 -translate-x-1/2"><Badge variant="default" className="bg-gradient-to-r from-violet-500 to-vibe-500"><Sparkles className="h-3 w-3" /> Most Popular</Badge></div>}
@@ -820,8 +820,8 @@ export function LandingPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             {[
-              { icon: FileText, title: 'Chapter Notes', desc: 'Concise notes for every chapter.', to: session ? '/revision-vault/notes' : '/login' },
-              { icon: Award, title: 'Formula Sheets', desc: 'Quick-reference formulas by subject.', to: session ? '/revision-vault/flashcards' : '/login' },
+              { icon: FileText, title: 'Chapter Notes', desc: 'Published notes for chapters that have them. Sign in to read.', to: session ? '/revision-vault/notes' : '/login?next=%2Frevision-vault%2Fnotes' },
+              { icon: Award, title: 'Formula Sheets', desc: 'Published formula cards by subject. Sign in to open.', to: session ? '/revision-vault/flashcards' : '/login?next=%2Frevision-vault%2Fflashcards' },
               { icon: BookOpen, title: 'Revision Material', desc: 'Saved questions, mistakes, and vault tools.', to: '/revision-vault' },
             ].map((r) => {
               const Icon = r.icon;

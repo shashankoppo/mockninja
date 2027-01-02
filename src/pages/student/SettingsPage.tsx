@@ -45,6 +45,7 @@ export function SettingsPage() {
   const [savingNotif, setSavingNotif] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [editName, setEditName] = useState(profile?.full_name || '');
+  const [editHandle, setEditHandle] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [savingPhone, setSavingPhone] = useState(false);
   const [referralCode, setReferralCode] = useState<string | null>(null);
@@ -119,6 +120,10 @@ export function SettingsPage() {
     },
     enabled: !!user,
   });
+
+  useEffect(() => {
+    if (publicProfile?.handle) setEditHandle(publicProfile.handle);
+  }, [publicProfile?.handle]);
 
   const { data: prefs, isLoading: prefsLoading } = useQuery({
     queryKey: ['prefs', user?.id],
@@ -779,10 +784,23 @@ export function SettingsPage() {
             ) : (
               <>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-navy-300">{t('settings.handle')}</label>
-                  <p className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-mono text-white">
-                    @{publicProfile.handle}
-                  </p>
+                  <label className="mb-1 block text-sm font-medium text-navy-300" htmlFor="public-handle">{t('settings.handle')}</label>
+                  <div className="flex gap-2">
+                    <input
+                      id="public-handle"
+                      value={editHandle}
+                      onChange={(e) => setEditHandle(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24))}
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-mono text-white"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={savingPublic || editHandle.length < 3 || editHandle === publicProfile.handle}
+                      onClick={() => savePublicProfile('handle', editHandle)}
+                    >
+                      Save
+                    </Button>
+                  </div>
+                  <p className="mt-1 text-xs text-navy-400">3–24 characters. Letters, numbers, and underscore only.</p>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border border-white/10 p-3">
                   <div className="flex items-center gap-3">

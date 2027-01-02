@@ -49,6 +49,7 @@ export interface ExamData {
     marking_scheme: Record<string, unknown>;
     mode: string;
     access?: string;
+    proctoring_profile?: string | null;
     meta_json: Record<string, unknown> | null;
   };
   questions: {

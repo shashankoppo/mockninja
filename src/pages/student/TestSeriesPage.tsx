@@ -168,8 +168,16 @@ export function TestSeriesPage() {
                   return (
                     <Card
                       key={s.id}
+                      role="button"
+                      tabIndex={0}
                       className="group cursor-pointer border-white/10 bg-[#11121c] transition-colors hover:border-white/20"
                       onClick={() => setSelectedSeriesId(s.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedSeriesId(s.id);
+                        }
+                      }}
                     >
                       <CardContent className="flex flex-col gap-3 p-5">
                         <div className="flex items-start justify-between gap-2">
@@ -251,7 +259,7 @@ export function TestSeriesPage() {
                             </div>
                           </div>
                           <div className="border-t border-white/10 p-3">
-                            <Link to={session ? `/mocks/${m.id}` : '/login'}>
+                            <Link to={session ? `/mocks/${m.id}` : `/login?next=${encodeURIComponent(`/mocks/${m.id}`)}`}>
                               <Button variant="outline" fullWidth className="group-hover:border-govt-400 group-hover:text-govt-300">
                                 {session ? 'View details' : 'Sign in to start'} <ChevronRight className="h-4 w-4" />
                               </Button>

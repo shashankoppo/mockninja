@@ -78,7 +78,7 @@ export function MockTestsPage() {
     <PortalOrPublicLayout>
       <div className="container-app py-10">
         <div className="mb-8 rounded-3xl border border-white/10 bg-gradient-to-br from-white/[.08] to-vibe-500/[.08] p-6 sm:p-8">
-          <p className="text-sm font-semibold uppercase tracking-[.18em] text-govt-300">Curated test series</p>
+          <p className="text-sm font-semibold uppercase tracking-[.18em] text-govt-300">Published mock tests</p>
           <h1 className="mt-3 text-3xl font-bold text-navy-900 govt-heading sm:text-4xl">{t('page.mockTestsTitle')}</h1>
           <p className="mt-2 max-w-2xl text-navy-500">{t('page.mockTestsDesc')}</p>
         </div>
@@ -113,7 +113,7 @@ export function MockTestsPage() {
         {isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((item) => <Skeleton key={item} className="h-52 w-full" />)}</div>
         ) : isError ? (
-          <div className="rounded-2xl border border-red-300/20 bg-red-500/10 p-8 text-center text-red-100">We couldn’t load the test series right now. Please try again shortly.</div>
+          <div className="rounded-2xl border border-red-300/20 bg-red-500/10 p-8 text-center text-red-100">We couldn’t load the mock tests right now. Please try again shortly.</div>
         ) : filtered.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/15 p-12 text-center">
             <Search className="mx-auto mb-3 h-12 w-12 text-navy-400" aria-hidden />

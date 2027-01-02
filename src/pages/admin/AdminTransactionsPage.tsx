@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -84,6 +85,8 @@ export function AdminTransactionsPage() {
   const [refundView, setRefundView] = useState<RefundRequest | null>(null);
   const [refundNote, setRefundNote] = useState('');
   const [page, setPage] = useState(0);
+  const [searchParams] = useSearchParams();
+  const refundsRef = useRef<HTMLDivElement>(null);
 
   const { data: transactions, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-transactions', statusFilter, page, search],
@@ -145,6 +148,10 @@ export function AdminTransactionsPage() {
       })) as RefundRequest[];
     },
   });
+
+  useEffect(() => {
+    if (searchParams.get('refunds') === 'open') refundsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [searchParams, refundRequests]);
 
   const filtered = transactions || [];
 
@@ -280,7 +287,8 @@ export function AdminTransactionsPage() {
         )}
 
         {/* Refund requests section */}
-        {(refundRequests || []).filter((r) => r.status === 'OPEN').length > 0 && (
+        <div ref={refundsRef} />
+        {(searchParams.get('refunds') === 'open' || (refundRequests || []).filter((r) => r.status === 'OPEN').length > 0) && (
           <Card className="border-amber-500/20 bg-amber-500/[.03]">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base text-white">
@@ -290,6 +298,9 @@ export function AdminTransactionsPage() {
               <CardDescription className="text-navy-400">Review and approve or reject student refund requests</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
+              {(refundRequests || []).filter((r) => r.status === 'OPEN').length === 0 && (
+                <p className="text-sm text-navy-400">No open refund requests.</p>
+              )}
               {(refundRequests || []).filter((r) => r.status === 'OPEN').map((rr) => (
                 <div key={rr.id} className="rounded-xl border border-white/10 bg-white/[.02] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">

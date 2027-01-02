@@ -223,6 +223,9 @@ export function DppStudentPage() {
               Create your DPP
               <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate('/dpp/custom/history')}>
+              Your DPPs
+            </Button>
           </div>
         </div>
 

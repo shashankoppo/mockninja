@@ -15,7 +15,8 @@ export type AdminNavBadge =
   | 'refunds'
   | 'deletions'
   | 'reconciliation'
-  | 'failed-mail';
+  | 'failed-mail'
+  | 'integrity-review';
 
 /** What kind of work a page is for. Shown as a small marking beside the page. */
 export type AdminNavKind = 'setup' | 'create' | 'review' | 'monitor' | 'settings';
@@ -404,6 +405,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         steps: ['Open a flagged case.', 'Check the evidence.', 'Record your decision.'],
         next: [{ label: 'Watermarks', to: '/admin/settings/watermark' }],
         icon: ClipboardCheck,
+        badge: 'integrity-review',
         keywords: ['integrity', 'flags', 'review'],
       },
     ],

@@ -58,6 +58,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 
   const quickLinks = [
     { to: '/mock-tests', label: t('nav.mockTests') },
+    { to: '/test-series', label: 'Test Series' },
     { to: '/previous-year-papers', label: t('nav.pyqs') },
     { to: '/chapters', label: t('nav.chapterPractice') },
     { to: '/about', label: 'About' },
@@ -101,6 +102,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               <Link to="/" className={navLinkClass('/')}>{t('nav.home')}</Link>
               <Link to="/previous-year-papers" className={navLinkClass('/previous-year-papers')}>{t('nav.pyqs')}</Link>
               <Link to="/chapters" className={navLinkClass('/chapters')}>{t('nav.chapterPractice')}</Link>
+              <Link to="/mock-tests" className={navLinkClass('/mock-tests')}>{t('nav.mockTests')}</Link>
               <Link to="/test-series" className={navLinkClass('/test-series')}>Test Series</Link>
               <div ref={moreRef} className="relative">
                 <button
