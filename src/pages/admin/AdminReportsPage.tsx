@@ -140,6 +140,7 @@ export function AdminReportsPage() {
           dayCounts[row.day] = Number(row.attempts);
         }
       } else {
+        if (!isMissingSchemaError(daily.error)) throw new Error(daily.error.message);
         const sevenDaysAgo = new Date();
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
         const { data: recentAtt, error: recentError } = await supabase

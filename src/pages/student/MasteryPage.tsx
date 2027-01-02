@@ -59,7 +59,7 @@ export function MasteryPage() {
     },
   });
 
-  const { data: productGate } = useQuery({
+  const { data: productGate, isLoading: gateLoading, isError: gateError, error: gateLoadError, refetch: refetchGate } = useQuery({
     queryKey: ['student-product-gate', user?.id],
     queryFn: async () => {
       if (!user) return null;
@@ -137,11 +137,13 @@ export function MasteryPage() {
           </CardContent>
         </Card>
 
-        {isLoading ? (
+        {isLoading || gateLoading ? (
           <div className="space-y-4">
             <Skeleton className="h-48 w-full" />
             <Skeleton className="h-48 w-full" />
           </div>
+        ) : gateError ? (
+          <ErrorState title="Could not check mastery access" description={gateLoadError instanceof Error ? gateLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchGate(); }}>Try again</Button>} />
         ) : isError ? (
           <ErrorState title="Could not load mastery" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
         ) : productGate ? (

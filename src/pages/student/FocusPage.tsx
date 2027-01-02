@@ -113,7 +113,10 @@ export function FocusPage() {
       supabase.from('student_focus_topics').update({ position: a.position }).eq('user_id', user.id).eq('chapter_id', b.chapter_id),
     ]);
     const failed = updates.find((result) => result.error);
-    if (failed?.error) throw failed.error;
+    if (failed?.error) {
+      toast.error(failed.error.message || 'Could not reorder focus topics.');
+      return;
+    }
     queryClient.invalidateQueries({ queryKey: ['focus-topics', user.id] });
   };
 
@@ -124,7 +127,7 @@ export function FocusPage() {
         c.subject.name.toLowerCase().includes(search.toLowerCase());
     }
     return true;
-  }).slice(0, 20);
+  });
 
   const focusList = [...(focusTopics || [])].sort((a, b) => a.position - b.position);
 

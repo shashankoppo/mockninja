@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { firstRelation } from '@/lib/nested';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 type AttemptRow = {
   id: string;
@@ -57,6 +58,8 @@ export function CustomPracticeHistoryPage() {
       let rows: Omit<CustomSetRow, 'attempts'>[] = [];
       if (!setsRes.error) {
         rows = (setsRes.data || []) as unknown as Omit<CustomSetRow, 'attempts'>[];
+      } else if (!isMissingSchemaError(setsRes.error)) {
+        throw setsRes.error;
       } else {
         const mocksRes = await supabase
           .from('mock_tests')

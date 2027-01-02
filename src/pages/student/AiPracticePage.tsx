@@ -120,7 +120,7 @@ export function AiPracticePage() {
   const selectedChapters = (chapters ?? []).filter((ch) => selected.includes(ch.id));
   const countChoices = questionCountChoices(aiLimits.min_questions, aiLimits.max_questions);
   const quotaBlocked = Boolean(quota && quota.remaining <= 0);
-  const canContinue = selected.length > 0 && aiLimits.enabled && !quotaBlocked;
+  const canContinue = selected.length > 0 && aiLimits.enabled && !quotaBlocked && !quotaPending;
 
   useEffect(() => {
     if (!Number.isFinite(seedChapter) || seedChapter < 1 || !chapters?.some((ch) => ch.id === seedChapter)) return;
@@ -155,7 +155,7 @@ export function AiPracticePage() {
 
   const generate = async () => {
     if (!canContinue) {
-      setError(selected.length === 0 ? 'Choose at least one chapter.' : 'AI practice is not available on this account right now.');
+      setError(selected.length === 0 ? 'Choose at least one chapter.' : quotaPending ? 'Checking your AI allowance. Try again in a moment.' : 'AI practice is not available on this account right now.');
       return;
     }
     setStep(3);

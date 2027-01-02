@@ -65,7 +65,7 @@ export const ADMIN_QUEUE_LABEL: Record<AdminNavBadge, { label: string; action: s
   refunds: { label: 'Refund requests', action: 'Decide', to: '/admin/transactions', urgent: true },
   reconciliation: { label: 'Stuck or mismatched payments', action: 'Resolve', to: '/admin/reconciliation', urgent: true },
   deletions: { label: 'Account deletion requests', action: 'Review', to: '/admin/users/deletions', urgent: true },
-  'failed-mail': { label: 'Failed or bounced emails', action: 'Inspect', to: '/admin/mail', urgent: true },
+  'failed-mail': { label: 'Failed or bounced emails', action: 'Inspect', to: '/admin/mail?status=failed', urgent: true },
   'question-reports': { label: 'Reported questions', action: 'Fix', to: '/admin/question-reports', urgent: false },
   'ai-review': { label: 'AI questions to review', action: 'Review', to: '/admin/ai', urgent: false },
   'expiring-subscriptions': { label: 'Paid plans ending soon', action: 'View', to: '/admin/user-subscriptions?filter=EXPIRING', urgent: false },

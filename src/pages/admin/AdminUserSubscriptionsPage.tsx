@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/lib/toast';
-import { EXPIRY_ALERT_DAYS } from '@/lib/subscription-expiry';
+import { countExpiringPaidSubscriptions, EXPIRY_ALERT_DAYS } from '@/lib/subscription-expiry';
 import { isMissingSchemaError } from '@/lib/schema-fallback';
 import { RefreshCw, Search, XCircle } from 'lucide-react';
 import { searchTerm, type PersonRef } from '@/lib/admin-data';
@@ -47,10 +47,6 @@ function formatDate(value: string | null) {
   return value ? dateFormatter.format(new Date(value)) : '—';
 }
 
-function isPaidActive(row: SubscriptionRow) {
-  return row.status === 'ACTIVE' && (row.plan?.price_inr ?? 0) > 0;
-}
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function daysUntil(value: string | null, now: number): number | null {
@@ -69,7 +65,7 @@ function ExpiryBadge({ days }: { days: number | null }) {
 
 export function AdminUserSubscriptionsPage() {
   const queryClient = useQueryClient();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(searchParams.get('filter') === 'EXPIRING' ? 'EXPIRING' : 'ALL');
   const [search, setSearch] = useState(searchParams.get('email') || '');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -87,7 +83,9 @@ export function AdminUserSubscriptionsPage() {
       setGrantLookup(email);
       setSearch(email);
     }
-    if (searchParams.get('filter') === 'EXPIRING') setStatusFilter('EXPIRING');
+    const filter = searchParams.get('filter');
+    if (filter === 'EXPIRING' || filter === 'ACTIVE' || filter === 'CANCELLED' || filter === 'EXPIRED') setStatusFilter(filter);
+    else setStatusFilter('ALL');
   }, [searchParams]);
   const [extendingId, setExtendingId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -152,10 +150,9 @@ export function AdminUserSubscriptionsPage() {
   const filtered = rows ?? [];
 
   const now = Date.now();
-  const expiringSoon = (rows ?? []).filter((row) => {
-    if (!isPaidActive(row)) return false;
-    const days = daysUntil(row.expires_at, now);
-    return days !== null && days >= 0 && days <= EXPIRY_ALERT_DAYS;
+  const { data: expiringCount = 0 } = useQuery({
+    queryKey: ['admin-expiring-paid-subscriptions'],
+    queryFn: countExpiringPaidSubscriptions,
   });
 
   const grantMatches = useQuery({
@@ -413,9 +410,9 @@ export function AdminUserSubscriptionsPage() {
           </CardContent>
         </Card>
 
-        {expiringSoon.length > 0 && (
+        {expiringCount > 0 && (
           <div role="status" className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-100">
-            {expiringSoon.length} paid {expiringSoon.length === 1 ? 'subscription expires' : 'subscriptions expire'} within {EXPIRY_ALERT_DAYS} days.
+            {expiringCount} paid {expiringCount === 1 ? 'subscription expires' : 'subscriptions expire'} within {EXPIRY_ALERT_DAYS} days.
           </div>
         )}
 
@@ -424,7 +421,7 @@ export function AdminUserSubscriptionsPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>Subscriptions</CardTitle>
-                <CardDescription>Newest first, up to 200 rows.</CardDescription>
+                <CardDescription>Newest first, 50 rows per page.</CardDescription>
               </div>
               <Button variant="outline" size="sm" onClick={() => refetch()}>
                 <RefreshCw className="h-4 w-4" /> Refresh
@@ -438,7 +435,14 @@ export function AdminUserSubscriptionsPage() {
                     type="button"
                     role="tab"
                     aria-selected={statusFilter === filter.value}
-                    onClick={() => { setStatusFilter(filter.value); setPage(0); }}
+                    onClick={() => {
+                      setStatusFilter(filter.value);
+                      setPage(0);
+                      const next = new URLSearchParams(searchParams);
+                      if (filter.value === 'ALL') next.delete('filter');
+                      else next.set('filter', filter.value);
+                      setSearchParams(next, { replace: true });
+                    }}
                     className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                       statusFilter === filter.value
                         ? 'border-govt-500 bg-govt-500 text-white'

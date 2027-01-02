@@ -55,7 +55,7 @@ export function AttemptedTestsPage() {
   const [page, setPage] = useState(0);
 
   const { data: attempts, isLoading, isError } = useQuery<AttemptRecord[]>({
-    queryKey: ['attempted-tests', user?.id, page, search],
+    queryKey: ['attempted-tests', user?.id, search],
     queryFn: async () => {
       if (!user) return [];
       const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -70,10 +70,9 @@ export function AttemptedTestsPage() {
         if (mockError) throw mockError;
         const ids = (mocks || []).map((row) => row.id as string);
         if (ids.length === 0) return [];
-        query = query.in('mock_test_id', ids).range(page * 20, page * 20 + 19);
-      } else {
-        query = query.range(page * 20, page * 20 + 19);
+        query = query.in('mock_test_id', ids);
       }
+      query = query.limit(500);
       const { data, error } = await query;
       if (error) throw error;
       return (data || []) as unknown as AttemptRecord[];
@@ -109,11 +108,12 @@ export function AttemptedTestsPage() {
       const percentage = percentageFor(attempt);
       const matchesSearch = !term || (test?.title || '').toLowerCase().includes(term);
       const matchesFilter = filter === 'all'
-        || (attempt.status === 'IN_PROGRESS' && filter === 'needs-review')
         || (attempt.status === 'SUBMITTED' && (filter === 'strong' ? percentage >= 60 : percentage < 60));
       return matchesSearch && matchesFilter;
     });
   }, [attempts, filter, search]);
+  const pageSize = 20;
+  const paged = filtered.slice(page * pageSize, page * pageSize + pageSize);
 
   return (
     <StudentLayout>
@@ -136,9 +136,9 @@ export function AttemptedTestsPage() {
           </div>
           <div className="grid grid-cols-2 border-t border-white/10 bg-white/5 sm:grid-cols-4">
             <StatCell label="Tests attempted" value={totals ? totals.submitted_attempts + totals.in_progress_attempts : stats.total} icon={FileText} />
-            <StatCell label="Average on this page" value={`${stats.average}%`} icon={TrendingUp} tone="blue" />
-            <StatCell label="Best on this page" value={`${stats.best}%`} icon={Award} tone="saffron" />
-            <StatCell label="Need review on this page" value={stats.needsReview} icon={RotateCcw} tone="red" />
+            <StatCell label="Average score" value={`${stats.average}%`} icon={TrendingUp} tone="blue" />
+            <StatCell label="Best score" value={`${stats.best}%`} icon={Award} tone="saffron" />
+            <StatCell label="Need review" value={stats.needsReview} icon={RotateCcw} tone="red" />
           </div>
         </section>
 
@@ -153,9 +153,9 @@ export function AttemptedTestsPage() {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <FilterButton active={filter === 'all'} onClick={() => setFilter('all')}>All tests <span>{stats.total}</span></FilterButton>
-            <FilterButton active={filter === 'strong'} onClick={() => setFilter('strong')}>60% and above</FilterButton>
-            <FilterButton active={filter === 'needs-review'} onClick={() => setFilter('needs-review')}>Needs review <span>{stats.needsReview}</span></FilterButton>
+            <FilterButton active={filter === 'all'} onClick={() => { setFilter('all'); setPage(0); }}>All tests <span>{stats.total}</span></FilterButton>
+            <FilterButton active={filter === 'strong'} onClick={() => { setFilter('strong'); setPage(0); }}>60% and above</FilterButton>
+            <FilterButton active={filter === 'needs-review'} onClick={() => { setFilter('needs-review'); setPage(0); }}>Needs review <span>{stats.needsReview}</span></FilterButton>
           </div>
         </div>
 
@@ -172,11 +172,11 @@ export function AttemptedTestsPage() {
           />
         ) : (
           <div className="space-y-3">
-            {filtered.map((attempt) => <AttemptCard key={attempt.id} attempt={attempt} />)}
+            {paged.map((attempt) => <AttemptCard key={attempt.id} attempt={attempt} />)}
             <div className="flex items-center justify-end gap-2">
               <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
               <span className="text-xs text-navy-400">Page {page + 1}</span>
-              <Button variant="outline" size="sm" disabled={(attempts || []).length < 20} onClick={() => setPage((p) => p + 1)}>Next</Button>
+              <Button variant="outline" size="sm" disabled={(page + 1) * pageSize >= filtered.length} onClick={() => setPage((p) => p + 1)}>Next</Button>
             </div>
           </div>
         )}

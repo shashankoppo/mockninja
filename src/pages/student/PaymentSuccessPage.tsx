@@ -110,7 +110,7 @@ export function PaymentSuccessPage() {
   const { data: supportEmail = DEFAULT_SUPPORT_EMAIL } = useSupportEmail();
   const { data: publicSettings } = usePublicSettings();
   const txnId = searchParams.get('txn') || '';
-  const [pollCount] = useState(0);
+  const [pollCount, setPollCount] = useState(0);
 
   const { data: txn, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['checkout-txn', txnId],
@@ -129,6 +129,12 @@ export function PaymentSuccessPage() {
       return status === 'PENDING' && pollCount < 10 ? 3000 : false;
     },
   });
+
+  useEffect(() => {
+    if (txn?.status !== 'PENDING' || pollCount >= 10) return;
+    const timer = window.setTimeout(() => setPollCount((count) => count + 1), 3000);
+    return () => window.clearTimeout(timer);
+  }, [txn?.status, pollCount]);
 
   useEffect(() => {
     if (txn?.status === 'PENDING') {

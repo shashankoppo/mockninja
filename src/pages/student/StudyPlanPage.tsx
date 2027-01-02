@@ -147,15 +147,16 @@ export function StudyPlanPage() {
     enabled: !!user,
   });
 
-  const { data: focusTopics } = useQuery({
+  const { data: focusTopics, isError: focusError, error: focusLoadError, refetch: refetchFocus } = useQuery({
     queryKey: ['focus-topics-plan', user?.id],
     queryFn: async () => {
       if (!user) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('student_focus_topics')
         .select('chapter_id, position')
         .eq('user_id', user.id)
         .order('position');
+      if (error) throw error;
       return data || [];
     },
     enabled: !!user,
@@ -192,7 +193,7 @@ export function StudyPlanPage() {
 
   const masteryMap = new Map((mastery || []).map((m: any) => [m.chapter_id, m]));
 
-  const weakChapters = (chapters || [])
+  const weakChapterPool = (chapters || [])
     .map((ch: any) => {
       const m = masteryMap.get(ch.id) as any;
       const isFocus = (focusTopics || []).some((f: any) => f.chapter_id === ch.id);
@@ -211,8 +212,8 @@ export function StudyPlanPage() {
       if (a.isFocus && !b.isFocus) return -1;
       if (!a.isFocus && b.isFocus) return 1;
       return a.score - b.score;
-    })
-    .slice(0, 5);
+    });
+  const weakChapters = weakChapterPool.slice(0, 5);
 
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const weekPlan = days.map((day, i) => {
@@ -236,7 +237,10 @@ export function StudyPlanPage() {
   const totalAttempts = totals?.submitted_attempts ?? (attempts || []).length;
   const recentCount = (attempts || []).length;
   const avgScore = recentCount > 0
-    ? Math.round((attempts || []).reduce((s: number, a: any) => s + (a.score ?? 0), 0) / recentCount)
+    ? Math.round((attempts || []).reduce((s: number, a: any) => {
+      const total = (a.mock_test as { total_marks?: number } | null)?.total_marks ?? 0;
+      return s + (total > 0 ? ((a.score ?? 0) / total) * 100 : 0);
+    }, 0) / recentCount)
     : 0;
 
   const completedCount = completedDays.size;
@@ -317,6 +321,14 @@ export function StudyPlanPage() {
     );
   }
 
+  if (focusError) {
+    return (
+      <StudentLayout>
+        <ErrorState title="Could not load focus topics" description={focusLoadError instanceof Error ? focusLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchFocus(); }}>Try again</Button>} />
+      </StudentLayout>
+    );
+  }
+
   return (
     <StudentLayout>
       <div className="space-y-4 sm:space-y-6">
@@ -341,7 +353,7 @@ export function StudyPlanPage() {
               <TrendingUp className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-white">{avgScore}</p>
+              <p className="text-2xl font-bold text-white">{avgScore}%</p>
               <p className="text-xs text-navy-400">Avg score</p>
             </div>
           </div>
@@ -359,7 +371,7 @@ export function StudyPlanPage() {
               <BookOpen className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-white">{weakChapters.length}</p>
+              <p className="text-2xl font-bold text-white">{weakChapterPool.length}</p>
               <p className="text-xs text-navy-400">Weak chapters</p>
             </div>
           </div>

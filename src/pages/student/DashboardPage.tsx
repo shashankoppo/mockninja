@@ -131,6 +131,7 @@ export function DashboardPage() {
     queryFn: () => fetchHasPaidAccess(user!.id),
     enabled: !!user,
   });
+  const historyPath = paidAccess ? '/progress' : '/attempted-tests';
 
   const { data: wrongCount, isError: wrongCountError } = useQuery({
     queryKey: ['wrong-count', user?.id],
@@ -363,7 +364,7 @@ export function DashboardPage() {
     { icon: Flame, label: 'Daily Practice', desc: "Today's DPP set", to: '/dpp', color: 'bg-saffron-500/20 text-saffron-300 ring-saffron-500/20' },
     { icon: NotebookPen, label: 'Mistake Notebook', desc: 'Review mistakes', to: '/mistake-notebook', color: 'bg-amber-500/20 text-amber-300 ring-amber-500/20' },
     { icon: Bookmark, label: 'Bookmarks', desc: `${bookmarkCount ?? 0} saved`, to: '/bookmarks', color: 'bg-sky-500/20 text-sky-300 ring-sky-500/20' },
-    { icon: BarChart3, label: 'Performance', desc: paidAccess ? 'Track progress' : 'Attempt history and mastery', to: paidAccess ? '/progress' : '/attempted-tests', color: 'bg-sky-500/20 text-sky-300 ring-sky-500/20' },
+    { icon: BarChart3, label: 'Performance', desc: paidAccess === undefined ? 'Checking your plan' : paidAccess ? 'Track progress' : 'Attempt history and mastery', to: paidAccess === undefined ? '/attempted-tests' : historyPath, color: 'bg-sky-500/20 text-sky-300 ring-sky-500/20' },
     { icon: Award, label: 'Mastery', desc: 'Belt levels', to: '/mastery', color: 'bg-govt-500/20 text-govt-300 ring-govt-500/20' },
     { icon: Calendar, label: 'Study Plan', desc: 'Your schedule', to: '/study-plan', color: 'bg-cyan-500/20 text-cyan-300 ring-cyan-500/20' },
     { icon: Trophy, label: 'Leaderboard', desc: 'See rankings', to: '/leaderboard', color: 'bg-orange-500/20 text-orange-300 ring-orange-500/20' },
@@ -671,7 +672,7 @@ export function DashboardPage() {
               <Card className="overflow-hidden">
                 <CardHeader className="flex-row items-center justify-between border-b border-navy-100 pb-3">
                   <CardTitle className="text-lg">{t('dashboard.recentAttempts')}</CardTitle>
-                  <Button variant="ghost" size="sm" onClick={() => navigate(paidAccess ? '/progress' : '/attempted-tests')}>
+                  <Button variant="ghost" size="sm" disabled={paidAccess === undefined} onClick={() => navigate(historyPath)}>
                     Full history <ChevronRight className="h-4 w-4" />
                   </Button>
                 </CardHeader>

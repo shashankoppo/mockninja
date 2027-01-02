@@ -85,15 +85,17 @@ export function AdminAiPage() {
   });
 
   const { data: monthUsage } = useQuery({
-    queryKey: ['admin-ai-month-usage'],
+    queryKey: ['admin-ai-month-usage', data],
     queryFn: async () => {
       const summary = await supabase.rpc('admin_report_summary');
       if (!summary.error && summary.data && typeof summary.data === 'object') {
         const row = summary.data as { ai_cost_paise_month?: number; ai_tokens_month?: number };
-        return {
-          spend: Number(row.ai_cost_paise_month ?? 0),
-          tokens: Number(row.ai_tokens_month ?? 0),
-        };
+        if (row.ai_cost_paise_month != null || row.ai_tokens_month != null) {
+          return {
+            spend: Number(row.ai_cost_paise_month ?? 0),
+            tokens: Number(row.ai_tokens_month ?? 0),
+          };
+        }
       }
       const monthRows = (data ?? []).filter((r) => new Date(r.created_at).getTime() >= startOfMonth());
       return {
@@ -209,10 +211,11 @@ export function AdminAiPage() {
                   </Card>
                   <Card>
                     <CardHeader>
-                      <CardTitle className="text-sm font-medium text-navy-600">Recorded calls</CardTitle>
+                      <CardTitle className="text-sm font-medium text-navy-600">Recent recorded calls</CardTitle>
                     </CardHeader>
                     <CardContent>
                       <p className="text-2xl font-bold tabular-nums text-white">{usage.length}</p>
+                      <p className="mt-1 text-xs text-navy-400">Latest {usage.length === 200 ? '200' : usage.length} ledger rows</p>
                     </CardContent>
                   </Card>
                 </div>

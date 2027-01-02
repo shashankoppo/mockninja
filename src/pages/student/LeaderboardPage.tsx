@@ -94,7 +94,7 @@ export function LeaderboardPage() {
     },
   });
 
-  const { data: mockLeaderboard, isLoading: mockLbLoading } = useQuery({
+  const { data: mockLeaderboard, isLoading: mockLbLoading, isError: mockLbError, refetch: refetchMockLb } = useQuery({
     queryKey: ['mock-leaderboard-page', selectedMock],
     enabled: !!selectedMock,
     queryFn: async () => {
@@ -120,7 +120,7 @@ export function LeaderboardPage() {
     },
   });
 
-  const { data: seriesLeaderboard, isLoading: seriesLbLoading } = useQuery({
+  const { data: seriesLeaderboard, isLoading: seriesLbLoading, isError: seriesLbError, refetch: refetchSeriesLb } = useQuery({
     queryKey: ['series-leaderboard-page', selectedSeries],
     enabled: !!selectedSeries,
     queryFn: async () => {
@@ -219,7 +219,9 @@ export function LeaderboardPage() {
                   <option key={mock.id} value={mock.id} className="bg-navy-900">{mock.title}</option>
                 ))}
               </select>
-              {selectedMock && (mockLbLoading ? <Skeleton className="h-24 w-full" /> : (mockLeaderboard || []).length === 0 ? (
+              {selectedMock && (mockLbLoading ? <Skeleton className="h-24 w-full" /> : mockLbError ? (
+                <ErrorState title="Could not load mock ranks" action={<Button variant="secondary" onClick={() => { void refetchMockLb(); }}>Try again</Button>} />
+              ) : (mockLeaderboard || []).length === 0 ? (
                 <p className="text-sm text-navy-300">No opted-in ranks for this mock yet.</p>
               ) : (
                 <div className="space-y-1.5">
@@ -252,7 +254,9 @@ export function LeaderboardPage() {
                   <option key={series.id} value={series.id} className="bg-navy-900">{series.title}</option>
                 ))}
               </select>
-              {selectedSeries && (seriesLbLoading ? <Skeleton className="h-24 w-full" /> : (seriesLeaderboard || []).length === 0 ? (
+              {selectedSeries && (seriesLbLoading ? <Skeleton className="h-24 w-full" /> : seriesLbError ? (
+                <ErrorState title="Could not load series ranks" action={<Button variant="secondary" onClick={() => { void refetchSeriesLb(); }}>Try again</Button>} />
+              ) : (seriesLeaderboard || []).length === 0 ? (
                 <p className="text-sm text-navy-300">No opted-in series ranks yet. Finish every mock in the series to appear here.</p>
               ) : (
                 <div className="space-y-1.5">

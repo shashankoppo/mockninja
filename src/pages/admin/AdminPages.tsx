@@ -166,8 +166,11 @@ export function AdminAttemptsPage() {
   useEffect(() => {
     const next = searchParams.get('status');
     if (next === 'IN_PROGRESS' || next === 'SUBMITTED') setStatusFilter(next);
-    if (!next) setStatusFilter('ALL');
-  }, [searchParams]);
+    else setStatusFilter('ALL');
+    if (next && next !== 'IN_PROGRESS' && next !== 'SUBMITTED' && next !== 'ALL') {
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
   const { data: attempts, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['admin-attempts', page, search, statusFilter, integrityFilter, rangeFilter],
     queryFn: async () => {
@@ -322,7 +325,10 @@ export function AdminUsersPage() {
     const next = searchParams.get('status') || 'ALL';
     setStatusFilter(allowedStatus.includes(next) ? next : 'ALL');
     setPage(0);
-  }, [searchParams]);
+    if (searchParams.get('status') && !allowedStatus.includes(searchParams.get('status') || '')) {
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const copyEmail = async (email: string) => {
     try {
@@ -957,7 +963,7 @@ export function AdminRankingsPage() {
         .select('id, score, user_id, mock_test:mock_test_id(title, total_marks)')
         .eq('status', 'SUBMITTED')
         .order('score', { ascending: false, nullsFirst: false })
-        .limit(200);
+        .limit(500);
       if (error) throw error;
       const rows = data || [];
       const ids = [...new Set(rows.map((row) => row.user_id as string).filter(Boolean))];
@@ -969,8 +975,14 @@ export function AdminRankingsPage() {
         .eq('opt_in_leaderboard', true);
       if (handleError) throw handleError;
       const byUser = new Map((handles || []).filter((h) => !h.hidden_by_admin).map((h) => [h.user_id as string, h]));
+      const percentage = (row: (typeof rows)[number]) => {
+        const mock = firstRelation(row.mock_test as { total_marks?: number } | { total_marks?: number }[] | null);
+        const total = Number(mock?.total_marks) || 0;
+        return total > 0 ? ((Number(row.score) || 0) / total) * 100 : 0;
+      };
       return rows
         .filter((row) => byUser.has(row.user_id as string))
+        .sort((a, b) => percentage(b) - percentage(a))
         .slice(0, 20)
         .map((row) => ({ ...row, public_profiles: byUser.get(row.user_id as string) }));
     },
@@ -1225,6 +1237,7 @@ export function AdminSupportPage() {
   useEffect(() => {
     const next = searchParams.get('status');
     if (next === 'ALL' || next === 'OPEN' || next === 'IN_PROGRESS' || next === 'RESOLVED') setStatusFilter(next);
+    else setStatusFilter('OPEN');
   }, [searchParams]);
 
   const { data: notifications, isLoading: notificationsLoading, isError: notificationsError, error: notificationsLoadError, refetch: refetchNotifications } = useQuery({
@@ -1248,9 +1261,9 @@ export function AdminSupportPage() {
         let query = supabase
           .from('staff_support_inquiries')
           .select(columns)
-          .order('created_at', { ascending: false })
           .range(supportPage * 50, supportPage * 50 + 49);
         if (withPriority) query = query.order('priority', { ascending: false });
+        query = query.order('created_at', { ascending: false });
         if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
         if (term) query = query.or(`name.ilike.%${term}%,email.ilike.%${term}%,subject.ilike.%${term}%`);
         return query;

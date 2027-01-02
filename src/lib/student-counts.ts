@@ -30,6 +30,7 @@ export async function fetchStudentConsoleCounts(userId: string): Promise<Student
   if (submitted.error) throw submitted.error;
   if (inProgress.error) throw inProgress.error;
   if (daily.error) throw daily.error;
+  if (custom.error && !isMissingSchemaError(custom.error)) throw custom.error;
   return {
     submitted_attempts: submitted.count ?? 0,
     in_progress_attempts: inProgress.count ?? 0,

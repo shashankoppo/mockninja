@@ -113,6 +113,21 @@ export function NotificationsSupportPage() {
     enabled: !!user,
   });
 
+  const { data: ticketCounts } = useQuery({
+    queryKey: ['my-support-ticket-counts', user?.id],
+    queryFn: async () => {
+      if (!user) return { open: 0, resolved: 0 };
+      const [open, resolved] = await Promise.all([
+        supabase.from('support_inquiries').select('id', { count: 'exact', head: true }).eq('user_id', user.id).in('status', ['OPEN', 'IN_PROGRESS']),
+        supabase.from('support_inquiries').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'RESOLVED'),
+      ]);
+      if (open.error) throw open.error;
+      if (resolved.error) throw resolved.error;
+      return { open: open.count ?? 0, resolved: resolved.count ?? 0 };
+    },
+    enabled: !!user,
+  });
+
   const { data: notifications, isLoading: notifLoading, isError: notifError, error: notifLoadError, refetch: refetchNotifications } = useQuery({
     queryKey: ['my-notifications', user?.id],
     queryFn: async () => {
@@ -122,6 +137,7 @@ export function NotificationsSupportPage() {
         .select('notif_mock_reminders, notif_streak_alerts, notif_weekly_report, notif_leaderboard_updates, notif_new_tests')
         .eq('id', user.id)
         .maybeSingle();
+      if (prefs.error && !isMissingSchemaError(prefs.error)) throw prefs.error;
       const allowed = (type: string) => {
         if (type === 'DAILY_PRACTICE') return prefs.data?.notif_mock_reminders !== false;
         if (type === 'INACTIVE_2D' || type === 'INACTIVE_3D') return prefs.data?.notif_streak_alerts !== false;
@@ -210,6 +226,7 @@ export function NotificationsSupportPage() {
       setTicketSubject('');
       setTicketMessage('');
       queryClient.invalidateQueries({ queryKey: ['my-support-inquiries'] });
+      queryClient.invalidateQueries({ queryKey: ['my-support-ticket-counts'] });
     },
     onError: () => {
       toast.error('Could not submit your ticket. Please try again.');
@@ -222,8 +239,8 @@ export function NotificationsSupportPage() {
       inq.message.toLowerCase().includes(search.toLowerCase());
   });
 
-  const openCount = (inquiries || []).filter((i) => i.status === 'OPEN' || i.status === 'IN_PROGRESS').length;
-  const resolvedCount = (inquiries || []).filter((i) => i.status === 'RESOLVED').length;
+  const openCount = ticketCounts?.open ?? (inquiries || []).filter((i) => i.status === 'OPEN' || i.status === 'IN_PROGRESS').length;
+  const resolvedCount = ticketCounts?.resolved ?? (inquiries || []).filter((i) => i.status === 'RESOLVED').length;
   const unreadCount = (notifications || []).filter((n) => !n.read_at).length;
 
   const markRead = async (id: string) => {
@@ -403,6 +420,7 @@ export function NotificationsSupportPage() {
                                 input.value = '';
                                 toast.success('Follow-up sent.');
                                 void queryClient.invalidateQueries({ queryKey: ['my-support-inquiries'] });
+                                void queryClient.invalidateQueries({ queryKey: ['my-support-ticket-counts'] });
                                 try {
                                   const { data: sessionData } = await supabase.auth.getSession();
                                   await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/support-notify`, {

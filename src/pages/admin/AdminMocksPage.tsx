@@ -72,7 +72,7 @@ const CATEGORY_FILTERS = ['All', 'Full Syllabus', 'Subject Test', 'Chapter Test'
 export function AdminMocksPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [showForm, setShowForm] = useState(false);
   const [showQuestions, setShowQuestions] = useState(false);
   const [form, setForm] = useState<MockForm>(emptyMockForm);
@@ -83,10 +83,11 @@ export function AdminMocksPage() {
   const [questionChapter, setQuestionChapter] = useState('');
   const [linkedIds, setLinkedIds] = useState<Set<string>>(new Set());
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
-  const [statusFilter, setStatusFilter] = useState<string>(searchParams.get('status') === 'DRAFT' ? 'DRAFT' : 'All');
+  const [statusFilter, setStatusFilter] = useState<string>(searchParams.get('status') === 'DRAFT' || searchParams.get('status') === 'PUBLISHED' || searchParams.get('status') === 'ARCHIVED' ? searchParams.get('status') as string : 'All');
   useEffect(() => {
     const next = searchParams.get('status');
     if (next === 'DRAFT' || next === 'PUBLISHED' || next === 'ARCHIVED') setStatusFilter(next);
+    else setStatusFilter('All');
   }, [searchParams]);
   const [publishHelp, setPublishHelp] = useState<{ id: string; title: string; blocked: number; ready: number } | null>(null);
   const [showPrivate, setShowPrivate] = useState(false);
@@ -397,7 +398,13 @@ export function AdminMocksPage() {
             {['All', 'DRAFT', 'PUBLISHED', 'ARCHIVED'].map((status) => (
               <button
                 key={status}
-                onClick={() => setStatusFilter(status)}
+                onClick={() => {
+                  setStatusFilter(status);
+                  const next = new URLSearchParams(searchParams);
+                  if (status === 'All') next.delete('status');
+                  else next.set('status', status);
+                  setSearchParams(next, { replace: true });
+                }}
                 className={cn(
                   'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
                   statusFilter === status ? 'bg-white text-navy-900' : 'bg-white/5 text-navy-300 hover:bg-white/10',
@@ -436,6 +443,23 @@ export function AdminMocksPage() {
             />
           </div>
         </div>
+
+        {searchParams.get('id') && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-sm text-navy-300">
+            <p>Showing one mock from a linked page.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.delete('id');
+                setSearchParams(next, { replace: true });
+              }}
+            >
+              Show all mocks
+            </Button>
+          </div>
+        )}
 
         {isLoading ? (
           <div className="space-y-3">

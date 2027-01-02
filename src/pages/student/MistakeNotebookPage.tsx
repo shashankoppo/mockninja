@@ -66,10 +66,10 @@ export function MistakeNotebookPage() {
   }, [user]);
 
   const { data: mistakes, isLoading, isError, error: loadError, refetch } = useQuery({
-    queryKey: ['mistake-notebook', user?.id, filter],
+    queryKey: ['mistake-notebook', user?.id],
     queryFn: async () => {
       if (!user) return [];
-      let q = supabase
+      const { data, error } = await supabase
         .from('responses')
         .select(`
           question_id, is_correct, awarded_marks, answer, flagged, time_spent_sec,
@@ -78,11 +78,6 @@ export function MistakeNotebookPage() {
         .eq('attempt.user_id', user.id)
         .eq('attempt.status', 'SUBMITTED')
         .order('question_id');
-
-      if (filter === 'wrong') q = q.eq('is_correct', false);
-      if (filter === 'flagged') q = q.eq('flagged', true);
-
-      const { data, error } = await q;
       if (error) throw error;
       const rows = data || [];
       const questions = await fetchStudentReviewQuestions(rows.map((row: { question_id: string }) => row.question_id));
@@ -109,6 +104,8 @@ export function MistakeNotebookPage() {
   const subjects = [...new Set(allMistakes.map((m: any) => m.question?.chapter?.subject?.name).filter(Boolean))] as string[];
 
   const filtered = allMistakes.filter((m: any) => {
+    if (filter === 'wrong' && m.is_correct !== false) return false;
+    if (filter === 'flagged' && !m.flagged) return false;
     if (!showArchived && archived.has(m.question_id)) return false;
     if (showArchived && !archived.has(m.question_id)) return false;
     const subjName = m.question?.chapter?.subject?.name;

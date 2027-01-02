@@ -147,10 +147,31 @@ export function AdminTransactionsPage() {
 
   const filtered = transactions || [];
 
-  const totalRevenue = (transactions || []).filter((t) => t.status === 'SUCCESS').reduce((s, t) => s + t.amount_inr, 0);
-  const successCount = (transactions || []).filter((t) => t.status === 'SUCCESS').length;
-  const failedCount = (transactions || []).filter((t) => t.status === 'FAILED').length;
-  const refundPending = (transactions || []).filter((t) => t.status === 'REFUND_PENDING').length;
+  const { data: paymentStats } = useQuery({
+    queryKey: ['admin-transaction-stats'],
+    queryFn: async () => {
+      const [success, failed, refundPending] = await Promise.all([
+        supabase.from('transactions').select('amount_inr').eq('status', 'SUCCESS'),
+        supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('status', 'FAILED'),
+        supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('status', 'REFUND_PENDING'),
+      ]);
+      if (success.error) throw success.error;
+      if (failed.error) throw failed.error;
+      if (refundPending.error) throw refundPending.error;
+      const successRows = success.data || [];
+      return {
+        revenue: successRows.reduce((sum, row) => sum + Number(row.amount_inr || 0), 0),
+        successCount: successRows.length,
+        failedCount: failed.count ?? 0,
+        refundPending: refundPending.count ?? 0,
+      };
+    },
+  });
+
+  const totalRevenue = paymentStats?.revenue ?? 0;
+  const successCount = paymentStats?.successCount ?? 0;
+  const failedCount = paymentStats?.failedCount ?? 0;
+  const refundPending = paymentStats?.refundPending ?? 0;
   const openRefunds = (refundRequests || []).filter((r) => r.status === 'OPEN').length;
 
   const approveRefund = async (rr: RefundRequest) => {

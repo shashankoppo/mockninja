@@ -36,7 +36,7 @@ const INPUT_CLASS =
 export function AdminIntegrityPage() {
   const [searchParams] = useSearchParams();
   const [eventType, setEventType] = useState('');
-  const [minCount, setMinCount] = useState(1);
+  const [minCount, setMinCount] = useState(0);
   const [fromDate, setFromDate] = useState('');
   const [mockId, setMockId] = useState('');
   const [page, setPage] = useState(0);
@@ -56,13 +56,13 @@ export function AdminIntegrityPage() {
   });
 
   const { data: attempts, isLoading, isError } = useQuery({
-    queryKey: ['admin-integrity-attempts', mockId, fromDate, page],
+    queryKey: ['admin-integrity-attempts', mockId, fromDate],
     queryFn: async () => {
       let query = supabase
         .from('attempts')
         .select('id, user_id, status, started_at, mock_test_id, mock_test:mock_test_id(title)')
         .order('started_at', { ascending: false })
-        .range(page * 50, page * 50 + 49);
+        .limit(500);
       if (mockId) query = query.eq('mock_test_id', mockId);
       if (fromDate) query = query.gte('started_at', new Date(fromDate).toISOString());
       const { data, error } = await query;
@@ -76,12 +76,16 @@ export function AdminIntegrityPage() {
   const { data: events = [], isError: eventsError } = useQuery({
     queryKey: ['admin-integrity-events', attemptIds.join(',')],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('integrity_events')
-        .select('attempt_id, event_type, occurred_at')
-        .in('attempt_id', attemptIds);
-      if (error) throw error;
-      return (data ?? []) as EventRow[];
+      const rows: EventRow[] = [];
+      for (let i = 0; i < attemptIds.length; i += 80) {
+        const { data, error } = await supabase
+          .from('integrity_events')
+          .select('attempt_id, event_type, occurred_at')
+          .in('attempt_id', attemptIds.slice(i, i + 80));
+        if (error) throw error;
+        rows.push(...((data ?? []) as EventRow[]));
+      }
+      return rows;
     },
     enabled: attemptIds.length > 0,
   });
@@ -102,6 +106,8 @@ export function AdminIntegrityPage() {
       return { attempt, counts, total, matching };
     }).filter((row) => row.matching >= minCount);
   }, [attempts, events, eventType, minCount]);
+  const pageSize = 50;
+  const pagedRows = rows.slice(page * pageSize, page * pageSize + pageSize);
 
   return (
     <AdminLayout>
@@ -149,7 +155,7 @@ export function AdminIntegrityPage() {
         ) : isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : rows.length === 0 ? (
-          <p className="text-sm text-navy-500">No attempts match these filters. Set minimum events to 0 to include papers with no logged events.</p>
+          <p className="text-sm text-navy-500">No attempts match these filters.</p>
         ) : (
           <Card>
             <CardContent className="overflow-x-auto p-0">
@@ -165,7 +171,7 @@ export function AdminIntegrityPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-navy-100">
-                  {rows.map(({ attempt, counts, total }) => (
+                  {pagedRows.map(({ attempt, counts, total }) => (
                     <tr key={attempt.id} className={selectedAttemptId === attempt.id ? 'bg-govt-50' : undefined}>
                       <td className="px-4 py-3 font-medium text-navy-800">{attempt.mock_test?.title ?? '—'}</td>
                       <td className="px-4 py-3 font-mono text-xs text-navy-500">{attempt.user_id.slice(0, 8)}…</td>
@@ -194,7 +200,7 @@ export function AdminIntegrityPage() {
         <div className="flex items-center justify-end gap-2">
           <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</Button>
           <span className="text-xs text-navy-400">Page {page + 1}</span>
-          <Button variant="outline" size="sm" disabled={(attempts || []).length < 50} onClick={() => setPage((current) => current + 1)}>Next</Button>
+          <Button variant="outline" size="sm" disabled={(page + 1) * pageSize >= rows.length} onClick={() => setPage((current) => current + 1)}>Next</Button>
         </div>
 
         {selectedAttemptId && (

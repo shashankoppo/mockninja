@@ -82,16 +82,16 @@ export function ResourcesPage() {
   });
 
   const subjects = [...new Set((chapters || []).map((c: any) => (c.subject as any)?.name || 'Other'))];
+  const difficultyKnown = Object.values(questionCounts || {}).some((counts) => counts.easy + counts.medium + counts.hard > 0);
 
   const filtered = (chapters || []).filter((c: any) => {
     const subjName = (c.subject as any)?.name || 'Other';
     if (subjectFilter !== 'all' && subjName !== subjectFilter) return false;
     if (search && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
     if (difficultyFilter !== 'all') {
+      if (!difficultyKnown) return false;
       const counts = (questionCounts as Record<number, { total: number; easy: number; medium: number; hard: number }> | undefined)?.[c.id];
-      if (!counts) return true;
-      const difficultyKnown = counts.easy + counts.medium + counts.hard > 0;
-      if (!difficultyKnown) return true;
+      if (!counts) return false;
       const filteredCount = difficultyFilter === 'EASY' ? counts.easy : difficultyFilter === 'MEDIUM' ? counts.medium : counts.hard;
       if (filteredCount === 0) return false;
     }
@@ -204,15 +204,19 @@ export function ResourcesPage() {
             {DIFFICULTY_FILTERS.map((d) => (
               <button
                 key={d.key}
+                disabled={d.key !== 'all' && !difficultyKnown}
                 onClick={() => setDifficultyFilter(d.key)}
                 className={cn(
-                  'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                  'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                   difficultyFilter === d.key ? 'bg-govt-500 text-white' : 'bg-white/5 border border-white/10 text-navy-300 hover:bg-white/10',
                 )}
               >
                 {d.label}
               </button>
             ))}
+            {!difficultyKnown && (
+              <p className="self-center text-xs text-navy-400">Difficulty counts are not available yet.</p>
+            )}
           </div>
           <div className="relative max-w-sm">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-500" />

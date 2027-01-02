@@ -79,16 +79,29 @@ export function AdminReconciliationPage() {
 
   const filtered = transactions || [];
 
-  const stalePending = (transactions || []).filter((t) => {
-    if (t.status !== 'PENDING') return false;
-    const age = Date.now() - new Date(t.created_at).getTime();
-    return age > 10 * 60 * 1000;
-  }).length;
+  const { data: reconStats } = useQuery({
+    queryKey: ['admin-reconciliation-stats'],
+    queryFn: async () => {
+      const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const [stale, failed, pending] = await Promise.all([
+        supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('status', 'PENDING').lt('created_at', staleBefore),
+        supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('status', 'FAILED'),
+        supabase.from('transactions').select('amount_inr').eq('status', 'PENDING'),
+      ]);
+      if (stale.error) throw stale.error;
+      if (failed.error) throw failed.error;
+      if (pending.error) throw pending.error;
+      return {
+        stalePending: stale.count ?? 0,
+        failedCount: failed.count ?? 0,
+        totalAtRisk: (pending.data || []).reduce((sum, row) => sum + Number(row.amount_inr || 0), 0),
+      };
+    },
+  });
 
-  const failedCount = (transactions || []).filter((t) => t.status === 'FAILED').length;
-  const totalAtRisk = (transactions || [])
-    .filter((t) => t.status === 'PENDING')
-    .reduce((s, t) => s + t.amount_inr, 0);
+  const stalePending = reconStats?.stalePending ?? 0;
+  const failedCount = reconStats?.failedCount ?? 0;
+  const totalAtRisk = reconStats?.totalAtRisk ?? 0;
 
   const forceStatus = async (txn: ReconciliationTxn, newStatus: string) => {
     setActioningId(txn.id);

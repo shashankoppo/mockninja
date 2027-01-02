@@ -141,7 +141,7 @@ export function AdminTestFeedbackPage() {
         {!isLoading && !isError && (
           <div className="space-y-4">
             {(data?.total ?? 0) > 50 && (
-              <p className="text-xs text-navy-400">Showing page {page + 1} of {data?.total} responses.</p>
+              <p className="text-xs text-navy-400">Showing page {page + 1} of {Math.max(1, Math.ceil((data?.total ?? 0) / 50))} · {data?.total} responses.</p>
             )}
             {(feedback || []).map((item) => (
               <Card key={item.id}>

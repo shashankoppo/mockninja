@@ -35,7 +35,7 @@ export function ReattemptPage() {
     enabled: !!user && !!attemptId,
   });
 
-  const { data: wrongCount } = useQuery({
+  const { data: wrongCount, isPending: wrongPending } = useQuery({
     queryKey: ['wrong-count', user?.id, attemptId],
     queryFn: async () => {
       if (!user || !attemptId) return 0;
@@ -50,7 +50,7 @@ export function ReattemptPage() {
     enabled: !!user && !!attemptId,
   });
 
-  const { data: unattemptedCount } = useQuery({
+  const { data: unattemptedCount, isPending: unattemptedPending } = useQuery({
     queryKey: ['unattempted-count', user?.id, attemptId],
     queryFn: async () => {
       if (!user || !attemptId || !attempt?.mock_test_id) return 0;
@@ -132,8 +132,8 @@ export function ReattemptPage() {
       iconBg: 'bg-red-500',
       action: handleRetryIncorrect,
       loadingKey: 'retry',
-      disabled: (wrongCount ?? 0) === 0,
-      badge: `${wrongCount ?? 0} wrong`,
+      disabled: wrongPending || (wrongCount ?? 0) === 0,
+      badge: wrongPending ? 'Checking…' : `${wrongCount ?? 0} wrong`,
     },
     {
       icon: FileText,
@@ -143,8 +143,8 @@ export function ReattemptPage() {
       iconBg: 'bg-amber-500',
       action: handleUnanswered,
       loadingKey: 'unanswered',
-      disabled: (unattemptedCount ?? 0) === 0,
-      badge: `${unattemptedCount ?? 0} skipped`,
+      disabled: unattemptedPending || (unattemptedCount ?? 0) === 0,
+      badge: unattemptedPending ? 'Checking…' : `${unattemptedCount ?? 0} skipped`,
     },
     {
       icon: BookOpen,

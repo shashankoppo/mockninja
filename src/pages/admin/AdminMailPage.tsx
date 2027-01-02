@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Search } from 'lucide-react';
@@ -16,6 +16,7 @@ import { isMissingSchemaError } from '@/lib/schema-fallback';
 import { cn } from '@/lib/utils';
 
 type MailStatus = 'ALL' | 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'bounced';
+const MAIL_STATUSES: MailStatus[] = ['ALL', 'pending', 'sending', 'sent', 'failed', 'skipped', 'bounced'];
 
 interface MailRow {
   id: string;
@@ -58,11 +59,22 @@ export function AdminMailPage() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tab: 'log' | 'setup' = params.get('tab') === 'setup' ? 'setup' : 'log';
-  const setTab = (next: 'log' | 'setup') => setParams(next === 'setup' ? { tab: 'setup' } : {}, { replace: true });
+  const setTab = (next: 'log' | 'setup') => {
+    const nextParams = new URLSearchParams(params);
+    if (next === 'setup') nextParams.set('tab', 'setup');
+    else nextParams.delete('tab');
+    setParams(nextParams, { replace: true });
+  };
   const { data: settings } = useAdminMailStatus();
-  const [status, setStatus] = useState<MailStatus>('ALL');
+  const urlStatus = params.get('status');
+  const [status, setStatus] = useState<MailStatus>(MAIL_STATUSES.includes(urlStatus as MailStatus) ? urlStatus as MailStatus : 'ALL');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
+  useEffect(() => {
+    const next = params.get('status');
+    setStatus(MAIL_STATUSES.includes(next as MailStatus) ? next as MailStatus : 'ALL');
+    setPage(0);
+  }, [params]);
   const [busy, setBusy] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const MAIL_PAGE = 250;
@@ -76,7 +88,8 @@ export function AdminMailPage() {
         .select('id, to_email, subject, template_key, kind, status, attempts, last_error, created_at, sent_at, resend_id, html', { count: 'exact' })
         .order('created_at', { ascending: false })
         .range(page * MAIL_PAGE, page * MAIL_PAGE + MAIL_PAGE - 1);
-      if (status !== 'ALL') query = query.eq('status', status);
+      if (status === 'failed') query = query.in('status', ['failed', 'bounced']);
+      else if (status !== 'ALL') query = query.eq('status', status);
       if (term) query = query.or(`to_email.ilike.%${term}%,subject.ilike.%${term}%,template_key.ilike.%${term}%`);
       const { data, error: loadError, count } = await query;
       if (loadError) throw loadError;
@@ -178,12 +191,20 @@ export function AdminMailPage() {
             <AdminPanel flush>
               <div className="flex flex-col gap-3 border-b border-white/[0.06] p-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-wrap gap-1">
-                  {(['ALL', 'pending', 'sending', 'sent', 'failed', 'skipped', 'bounced'] as MailStatus[]).map((item) => (
+                  {MAIL_STATUSES.map((item) => (
                     <button
                       key={item}
                       type="button"
                       aria-pressed={status === item}
-                      onClick={() => { setStatus(item); setPage(0); setPreviewId(null); }}
+                      onClick={() => {
+                        setStatus(item);
+                        setPage(0);
+                        setPreviewId(null);
+                        const next = new URLSearchParams(params);
+                        if (item === 'ALL') next.delete('status');
+                        else next.set('status', item);
+                        setParams(next, { replace: true });
+                      }}
                       className={cn('rounded-md px-2.5 py-1 text-xs font-medium', status === item ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-white')}
                     >
                       {humanizeStatus(item)}
