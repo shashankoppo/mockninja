@@ -67,7 +67,7 @@ export function RankPredictorPage() {
             {!loading && !error && estimate?.state === 'locked' && (
               <div className="space-y-3">
                 <p className="text-sm text-navy-600">The rank predictor is available on paid plans.</p>
-                <Button variant="primary" size="sm" onClick={() => navigate('/pricing')}>
+                <Button variant="primary" size="sm" onClick={() => navigate('/subscription')}>
                   View plans
                 </Button>
               </div>

@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Belt } from '@/components/common/Belt';
 import { firstRelation } from '@/lib/nested';
+import { toast } from '@/lib/toast';
 
 interface FocusTopic {
   chapter_id: number;
@@ -80,8 +81,8 @@ export function FocusPage() {
       .from('student_focus_topics')
       .insert({ user_id: user.id, chapter_id: chapterId, position: focusIds.size });
     if (error) {
-      if (error.code === 'P0001') return;
-      throw error;
+      toast.error(error.message || 'Could not add this focus topic.');
+      return;
     }
     queryClient.invalidateQueries({ queryKey: ['focus-topics', user.id] });
   };

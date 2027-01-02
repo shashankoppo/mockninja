@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Belt, beltProgress } from '@/components/common/Belt';
+import { fetchProductGate } from '@/lib/revision';
 import { Link } from 'react-router-dom';
 
 interface BeltDefinition {
@@ -56,6 +57,15 @@ export function MasteryPage() {
       if (error) throw error;
       return data || [];
     },
+  });
+
+  const { data: productGate } = useQuery({
+    queryKey: ['student-product-gate', user?.id],
+    queryFn: async () => {
+      if (!user) return null;
+      return fetchProductGate(user.id);
+    },
+    enabled: !!user,
   });
 
   const { data: mastery, isLoading, isError, error, refetch } = useQuery({
@@ -134,6 +144,14 @@ export function MasteryPage() {
           </div>
         ) : isError ? (
           <ErrorState title="Could not load mastery" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+        ) : productGate ? (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <Award className="mx-auto mb-3 h-12 w-12 text-navy-300" />
+              <p className="font-medium text-white">Mastery is locked for this account</p>
+              <p className="mt-1 text-sm text-navy-300">{productGate}</p>
+            </CardContent>
+          </Card>
         ) : !hasData ? (
           <Card>
             <CardContent className="py-12 text-center">

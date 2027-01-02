@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/lib/supabase';
 import { AdminIntegrityAttemptPanel } from '@/pages/admin/AdminIntegrityAttemptPanel';
 import { AdminIntegrityRetentionCard } from '@/components/admin/IntegrityRetentionCard';
+import { Button } from '@/components/ui/button';
 
 interface AttemptRow {
   id: string;
@@ -38,6 +39,7 @@ export function AdminIntegrityPage() {
   const [minCount, setMinCount] = useState(1);
   const [fromDate, setFromDate] = useState('');
   const [mockId, setMockId] = useState('');
+  const [page, setPage] = useState(0);
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(searchParams.get('attempt'));
   useEffect(() => {
     const attempt = searchParams.get('attempt');
@@ -54,13 +56,13 @@ export function AdminIntegrityPage() {
   });
 
   const { data: attempts, isLoading, isError } = useQuery({
-    queryKey: ['admin-integrity-attempts', mockId, fromDate],
+    queryKey: ['admin-integrity-attempts', mockId, fromDate, page],
     queryFn: async () => {
       let query = supabase
         .from('attempts')
         .select('id, user_id, status, started_at, mock_test_id, mock_test:mock_test_id(title)')
         .order('started_at', { ascending: false })
-        .limit(200);
+        .range(page * 50, page * 50 + 49);
       if (mockId) query = query.eq('mock_test_id', mockId);
       if (fromDate) query = query.gte('started_at', new Date(fromDate).toISOString());
       const { data, error } = await query;
@@ -98,7 +100,7 @@ export function AdminIntegrityPage() {
       const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
       const matching = eventType ? (counts[eventType] ?? 0) : total;
       return { attempt, counts, total, matching };
-    }).filter((row) => row.matching >= minCount && row.matching > 0);
+    }).filter((row) => row.matching >= minCount);
   }, [attempts, events, eventType, minCount]);
 
   return (
@@ -117,22 +119,22 @@ export function AdminIntegrityPage() {
           <CardContent className="grid gap-4 p-4 md:grid-cols-4">
             <label className="space-y-1.5 text-sm font-medium text-navy-700">
               Event type
-              <select value={eventType} onChange={(e) => setEventType(e.target.value)} className={INPUT_CLASS}>
+              <select value={eventType} onChange={(e) => { setEventType(e.target.value); setPage(0); }} className={INPUT_CLASS}>
                 <option value="">All types</option>
                 {eventTypes.map((type) => <option key={type} value={type}>{type}</option>)}
               </select>
             </label>
             <label className="space-y-1.5 text-sm font-medium text-navy-700">
               Minimum events
-              <input type="number" min={1} value={minCount} onChange={(e) => setMinCount(Math.max(1, Number(e.target.value) || 1))} className={INPUT_CLASS} />
+              <input type="number" min={0} value={minCount} onChange={(e) => { setMinCount(Math.max(0, Number(e.target.value) || 0)); setPage(0); }} className={INPUT_CLASS} />
             </label>
             <label className="space-y-1.5 text-sm font-medium text-navy-700">
               Started on or after
-              <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={INPUT_CLASS} />
+              <input type="date" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(0); }} className={INPUT_CLASS} />
             </label>
             <label className="space-y-1.5 text-sm font-medium text-navy-700">
               Mock
-              <select value={mockId} onChange={(e) => setMockId(e.target.value)} className={INPUT_CLASS}>
+              <select value={mockId} onChange={(e) => { setMockId(e.target.value); setPage(0); }} className={INPUT_CLASS}>
                 <option value="">All mocks</option>
                 {mocks.map((mock) => <option key={mock.id} value={mock.id}>{mock.title}</option>)}
               </select>
@@ -147,7 +149,7 @@ export function AdminIntegrityPage() {
         ) : isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : rows.length === 0 ? (
-          <p className="text-sm text-navy-500">No attempts match these filters.</p>
+          <p className="text-sm text-navy-500">No attempts match these filters. Set minimum events to 0 to include papers with no logged events.</p>
         ) : (
           <Card>
             <CardContent className="overflow-x-auto p-0">
@@ -188,6 +190,12 @@ export function AdminIntegrityPage() {
             </CardContent>
           </Card>
         )}
+
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</Button>
+          <span className="text-xs text-navy-400">Page {page + 1}</span>
+          <Button variant="outline" size="sm" disabled={(attempts || []).length < 50} onClick={() => setPage((current) => current + 1)}>Next</Button>
+        </div>
 
         {selectedAttemptId && (
           <AdminIntegrityAttemptPanel

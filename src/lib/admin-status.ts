@@ -13,7 +13,7 @@ async function count(query: PromiseLike<CountResult>): Promise<number | null> {
   return result.error ? null : result.count ?? 0;
 }
 
-const head = (table: string, columns = '*') => supabase.from(table).select(columns, { count: 'exact', head: true });
+const head = (table: string, columns = 'id') => supabase.from(table).select(columns, { count: 'exact', head: true });
 
 export interface AdminQueue {
   badges: Record<AdminNavBadge, number | null>;
@@ -157,7 +157,6 @@ export function useAdminDailyOps() {
     queryFn: async () => {
       const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const soon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       const minorYear = new Date().getFullYear() - 18;
       const [pendingGuardian, suspended, inProgress, signupsToday, inactiveWeek, expiringSoon] = await Promise.all([
         count(head('profiles', 'id').eq('role', 'STUDENT').is('guardian_consent_at', null).gt('birth_year', minorYear)),
@@ -165,7 +164,7 @@ export function useAdminDailyOps() {
         count(head('attempts', 'id').eq('status', 'IN_PROGRESS')),
         count(head('profiles', 'id').eq('role', 'STUDENT').gte('created_at', dayAgo)),
         count(head('profiles', 'id').eq('role', 'STUDENT').eq('status', 'ACTIVE').or(`last_active_at.is.null,last_active_at.lt.${weekAgo}`)),
-        count(head('user_subscriptions', 'id').eq('status', 'ACTIVE').gte('expires_at', new Date().toISOString()).lte('expires_at', soon)),
+        countExpiringPaidSubscriptions().catch(() => null),
       ]);
       return { pendingGuardian, suspended, inProgress, signupsToday, inactiveWeek, expiringSoon };
     },

@@ -68,7 +68,8 @@ export function AdminQuestionReportsPage() {
       const rows = (data || []) as unknown as QuestionReport[];
       const userIds = [...new Set(rows.map((row) => row.user_id))];
       if (userIds.length === 0) return rows;
-      const { data: profiles } = await supabase.from('profiles').select('id, full_name, email').in('id', userIds);
+      const { data: profiles, error: profileError } = await supabase.from('profiles').select('id, full_name, email').in('id', userIds);
+      if (profileError) throw profileError;
       const byId = new Map((profiles || []).map((row) => [row.id, { full_name: row.full_name, email: row.email }]));
       return rows.map((row) => ({ ...row, user: byId.get(row.user_id) ?? null }));
     },

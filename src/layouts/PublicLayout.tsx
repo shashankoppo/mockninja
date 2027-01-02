@@ -101,7 +101,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
               <Link to="/" className={navLinkClass('/')}>{t('nav.home')}</Link>
               <Link to="/previous-year-papers" className={navLinkClass('/previous-year-papers')}>{t('nav.pyqs')}</Link>
               <Link to="/chapters" className={navLinkClass('/chapters')}>{t('nav.chapterPractice')}</Link>
-              <Link to="/mock-tests" className={navLinkClass('/mock-tests')}>Test Series</Link>
+              <Link to="/test-series" className={navLinkClass('/test-series')}>Test Series</Link>
               <div ref={moreRef} className="relative">
                 <button
                   type="button"

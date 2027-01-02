@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
 import { fetchHasPaidAccess } from '@/lib/revision';
+import { fetchStudentConsoleCounts } from '@/lib/student-counts';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { Link } from 'react-router-dom';
 
@@ -97,6 +98,15 @@ export function ProgressPage() {
         .limit(10);
       if (error) throw error;
       return data || [];
+    },
+    enabled: !!user,
+  });
+
+  const { data: totals } = useQuery({
+    queryKey: ['student-console-counts', user?.id],
+    queryFn: async () => {
+      if (!user) return null;
+      return fetchStudentConsoleCounts(user.id);
     },
     enabled: !!user,
   });
@@ -255,7 +265,7 @@ export function ProgressPage() {
               </div>
               <div>
                 <p className="text-xs text-navy-500">{t('progress.mocksTaken')}</p>
-                <p className="text-2xl font-bold text-navy-900">{attempts?.length ?? 0}</p>
+                <p className="text-2xl font-bold text-navy-900">{totals?.submitted_attempts ?? attempts?.length ?? 0}</p>
               </div>
             </CardContent>
           </Card>

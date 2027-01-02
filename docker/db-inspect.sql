@@ -22,7 +22,7 @@ DECLARE
   v_jobs jsonb := '[]'::jsonb;
   v_buckets jsonb := '[]'::jsonb;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'ADMIN') THEN
+  IF NOT public.is_staff() THEN
     RAISE EXCEPTION 'Not authorised' USING ERRCODE = '42501';
   END IF;
 
@@ -114,7 +114,7 @@ AS $$
 DECLARE
   v_oid oid;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'ADMIN') THEN
+  IF NOT public.is_staff() THEN
     RAISE EXCEPTION 'Not authorised' USING ERRCODE = '42501';
   END IF;
   SELECT c.oid INTO v_oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace

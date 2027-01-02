@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageSquareText, RefreshCw, Search, Star } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -67,13 +67,29 @@ export function AdminTestFeedbackPage() {
   });
 
   const feedback = data?.rows;
-  const summary = useMemo(() => {
-    const rows = feedback || [];
-    return {
-      count: rows.length,
-      average: rows.length ? (rows.reduce((total, row) => total + row.rating, 0) / rows.length).toFixed(1) : '—',
-    };
-  }, [feedback]);
+  const { data: feedbackSummary } = useQuery({
+    queryKey: ['admin-feedback-summary'],
+    queryFn: async () => {
+      const summary = await supabase.rpc('admin_report_summary');
+      if (!summary.error && summary.data && typeof summary.data === 'object') {
+        const row = summary.data as { feedback_count?: number; feedback_avg?: number };
+        if (row.feedback_count != null) {
+          return { count: Number(row.feedback_count), average: Number(row.feedback_avg ?? 0).toFixed(1) };
+        }
+      }
+      const { data, error, count } = await supabase.from('test_feedback').select('rating', { count: 'exact' }).limit(1000);
+      if (error) throw error;
+      const rows = data || [];
+      return {
+        count: count ?? rows.length,
+        average: rows.length ? (rows.reduce((total, row) => total + Number(row.rating), 0) / rows.length).toFixed(1) : '—',
+      };
+    },
+  });
+  const summary = {
+    count: feedbackSummary?.count ?? data?.total ?? 0,
+    average: feedbackSummary?.average ?? '—',
+  };
 
   return (
     <AdminLayout>
@@ -90,7 +106,7 @@ export function AdminTestFeedbackPage() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Card><CardContent className="p-4"><p className="text-xs uppercase tracking-wider text-navy-400">Responses shown</p><p className="mt-1 text-2xl font-bold text-white">{isLoading ? '—' : summary.count}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-xs uppercase tracking-wider text-navy-400">Responses</p><p className="mt-1 text-2xl font-bold text-white">{isLoading ? '—' : summary.count}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-xs uppercase tracking-wider text-navy-400">Average rating</p><div className="mt-1 flex items-center gap-2"><p className="text-2xl font-bold text-white">{isLoading ? '—' : summary.average}</p>{summary.average !== '—' && <Stars rating={Math.round(Number(summary.average))} />}</div></CardContent></Card>
         </div>
 

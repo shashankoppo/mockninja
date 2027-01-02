@@ -26,6 +26,7 @@ import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { hidePersonalCatalog } from '@/lib/public-catalog';
+import { fetchHasPaidAccess } from '@/lib/revision';
 
 interface SubjectMastery {
   subject_id: number;
@@ -125,7 +126,13 @@ export function DashboardPage() {
     enabled: !!user,
   });
 
-  const { data: wrongCount } = useQuery({
+  const { data: paidAccess } = useQuery({
+    queryKey: ['dashboard-paid-access', user?.id],
+    queryFn: () => fetchHasPaidAccess(user!.id),
+    enabled: !!user,
+  });
+
+  const { data: wrongCount, isError: wrongCountError } = useQuery({
     queryKey: ['wrong-count', user?.id],
     queryFn: async () => {
       if (!user) return 0;
@@ -259,7 +266,7 @@ export function DashboardPage() {
       if (!user) return 0;
       const { count, error } = await supabase
         .from('question_bookmarks')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('user_id', user.id);
       if (error) throw error;
       return count || 0;
@@ -273,7 +280,7 @@ export function DashboardPage() {
       if (!user) return 0;
       const { count, error } = await supabase
         .from('student_focus_topics')
-        .select('*', { count: 'exact', head: true })
+        .select('chapter_id', { count: 'exact', head: true })
         .eq('user_id', user.id);
       if (error) throw error;
       return count || 0;
@@ -347,7 +354,7 @@ export function DashboardPage() {
     { icon: Trophy, label: t('dashboard.bestScore'), value: stats ? `${stats.bestScore}%` : '—', color: 'text-govt-300', bg: 'bg-govt-500/20', ring: 'ring-govt-500/20', delay: '0ms', trend: stats && stats.bestScore >= 70 ? 'strong' : 'steady' },
     { icon: TrendingUp, label: t('dashboard.avgScore'), value: stats ? `${stats.avgScore}%` : '—', color: 'text-emerald-300', bg: 'bg-emerald-500/20', ring: 'ring-emerald-500/20', delay: '70ms', trend: stats && stats.avgScore >= 50 ? 'up' : 'steady' },
     { icon: BookOpen, label: t('dashboard.totalMocks'), value: stats?.totalAttempts ?? 0, color: 'text-saffron-300', bg: 'bg-saffron-500/20', ring: 'ring-saffron-500/20', delay: '140ms', trend: 'steady' },
-    { icon: Target, label: t('dashboard.focusCount'), value: wrongCount ?? 0, color: 'text-red-400', bg: 'bg-red-500/20', ring: 'ring-red-500/20', delay: '210ms', trend: 'steady' },
+    { icon: Target, label: t('dashboard.focusCount'), value: wrongCountError ? '—' : (wrongCount ?? 0), color: 'text-red-400', bg: 'bg-red-500/20', ring: 'ring-red-500/20', delay: '210ms', trend: 'steady' },
   ];
 
   const quickActions = [
@@ -356,7 +363,7 @@ export function DashboardPage() {
     { icon: Flame, label: 'Daily Practice', desc: "Today's DPP set", to: '/dpp', color: 'bg-saffron-500/20 text-saffron-300 ring-saffron-500/20' },
     { icon: NotebookPen, label: 'Mistake Notebook', desc: 'Review mistakes', to: '/mistake-notebook', color: 'bg-amber-500/20 text-amber-300 ring-amber-500/20' },
     { icon: Bookmark, label: 'Bookmarks', desc: `${bookmarkCount ?? 0} saved`, to: '/bookmarks', color: 'bg-sky-500/20 text-sky-300 ring-sky-500/20' },
-    { icon: BarChart3, label: 'Performance', desc: 'Track progress', to: '/progress', color: 'bg-sky-500/20 text-sky-300 ring-sky-500/20' },
+    { icon: BarChart3, label: 'Performance', desc: paidAccess ? 'Track progress' : 'Attempt history and mastery', to: paidAccess ? '/progress' : '/attempted-tests', color: 'bg-sky-500/20 text-sky-300 ring-sky-500/20' },
     { icon: Award, label: 'Mastery', desc: 'Belt levels', to: '/mastery', color: 'bg-govt-500/20 text-govt-300 ring-govt-500/20' },
     { icon: Calendar, label: 'Study Plan', desc: 'Your schedule', to: '/study-plan', color: 'bg-cyan-500/20 text-cyan-300 ring-cyan-500/20' },
     { icon: Trophy, label: 'Leaderboard', desc: 'See rankings', to: '/leaderboard', color: 'bg-orange-500/20 text-orange-300 ring-orange-500/20' },
@@ -664,7 +671,7 @@ export function DashboardPage() {
               <Card className="overflow-hidden">
                 <CardHeader className="flex-row items-center justify-between border-b border-navy-100 pb-3">
                   <CardTitle className="text-lg">{t('dashboard.recentAttempts')}</CardTitle>
-                  <Button variant="ghost" size="sm" onClick={() => navigate('/progress')}>
+                  <Button variant="ghost" size="sm" onClick={() => navigate(paidAccess ? '/progress' : '/attempted-tests')}>
                     Full history <ChevronRight className="h-4 w-4" />
                   </Button>
                 </CardHeader>

@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { Belt } from '@/components/common/Belt';
 import { fetchHasEliteAccess } from '@/lib/plan-access';
+import { fetchStudentConsoleCounts } from '@/lib/student-counts';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { toast } from '@/lib/toast';
 import { Skeleton as PlanSkeleton } from '@/components/ui/skeleton';
@@ -137,6 +138,15 @@ export function StudyPlanPage() {
     enabled: !!user,
   });
 
+  const { data: totals } = useQuery({
+    queryKey: ['student-console-counts', user?.id],
+    queryFn: async () => {
+      if (!user) return null;
+      return fetchStudentConsoleCounts(user.id);
+    },
+    enabled: !!user,
+  });
+
   const { data: focusTopics } = useQuery({
     queryKey: ['focus-topics-plan', user?.id],
     queryFn: async () => {
@@ -223,9 +233,10 @@ export function StudyPlanPage() {
     return { pct, title: mt?.title || '', score: a.score ?? 0, total: mt?.total_marks ?? 0, date: a.submitted_at };
   });
 
-  const totalAttempts = (attempts || []).length;
-  const avgScore = totalAttempts > 0
-    ? Math.round((attempts || []).reduce((s: number, a: any) => s + (a.score ?? 0), 0) / totalAttempts)
+  const totalAttempts = totals?.submitted_attempts ?? (attempts || []).length;
+  const recentCount = (attempts || []).length;
+  const avgScore = recentCount > 0
+    ? Math.round((attempts || []).reduce((s: number, a: any) => s + (a.score ?? 0), 0) / recentCount)
     : 0;
 
   const completedCount = completedDays.size;

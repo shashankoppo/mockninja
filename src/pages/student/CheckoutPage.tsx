@@ -181,7 +181,10 @@ export function CheckoutPage() {
         p_code: stored,
         p_amount: remaining,
       });
-      if (error) return;
+      if (error) {
+        toast.error('Saved referral code could not be applied. Enter it again if you want the discount.');
+        return;
+      }
       const row = Array.isArray(preview) ? preview[0] : preview;
       if (row?.valid) {
         setReferralCode(stored.toUpperCase());

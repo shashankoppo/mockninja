@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { dailyMockGenerate, type DailyMockDifficulty } from '@/lib/exam-api';
 import { cn } from '@/lib/utils';
 import { ErrorState } from '@/components/common/ErrorState';
+import { fetchStudentConsoleCounts } from '@/lib/student-counts';
 
 interface MockTestInfo {
   id: string;
@@ -95,6 +96,15 @@ export function DppStudentPage() {
         .limit(40);
       if (loadError) throw loadError;
       return (data || []) as DailyMockRow[];
+    },
+    enabled: !!user,
+  });
+
+  const { data: totals } = useQuery({
+    queryKey: ['student-console-counts', user?.id],
+    queryFn: async () => {
+      if (!user) return null;
+      return fetchStudentConsoleCounts(user.id);
     },
     enabled: !!user,
   });
@@ -188,7 +198,7 @@ export function DppStudentPage() {
   const stats = [
     { icon: Flame, label: 'Current Streak', value: `${streak ?? 0}`, suffix: 'days', color: 'text-amber-300', bg: 'bg-amber-500/20', ring: 'ring-amber-500/20' },
     { icon: Calendar, label: 'This Week', value: `${weeklyCount ?? 0}`, suffix: 'sets', color: 'text-govt-300', bg: 'bg-govt-500/20', ring: 'ring-govt-500/20' },
-    { icon: Target, label: 'Total Sets', value: `${history?.length ?? 0}`, suffix: 'all-time', color: 'text-emerald-300', bg: 'bg-emerald-500/20', ring: 'ring-emerald-500/20' },
+    { icon: Target, label: 'Total Sets', value: `${totals?.daily_mocks ?? history?.length ?? 0}`, suffix: 'all-time', color: 'text-emerald-300', bg: 'bg-emerald-500/20', ring: 'ring-emerald-500/20' },
   ];
 
   return (

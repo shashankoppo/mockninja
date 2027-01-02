@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { examBegin, examGet, examSave, examSubmit, type ExamData } from '@/lib/exam-api';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { toast } from '@/lib/toast';
 import { NumericalKeypad } from '@/components/exam/NumericalKeypad';
 import { Scratchpad } from '@/components/exam/Scratchpad';
 import { PaletteLegend } from '@/components/exam/PaletteSymbol';
@@ -523,7 +524,7 @@ export function ExamPage() {
       .then(({ count, error }) => {
         if (cancelled) return;
         if (error) {
-          console.error('integrity count load failed', error);
+          toast.error('Window-switch history could not be loaded. New switches are still recorded when the save succeeds.');
           return;
         }
         setSwitchCount(count ?? 0);
@@ -548,7 +549,7 @@ export function ExamPage() {
           event_type: 'WINDOW_SWITCH',
           occurred_at: new Date(now).toISOString(),
         }).then(({ error }) => {
-          if (error) console.error('integrity event save failed', error);
+          if (error) toast.error('This window switch could not be saved. Stay on the exam screen and continue.');
         });
       }
     };

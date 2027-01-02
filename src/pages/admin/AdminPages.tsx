@@ -794,11 +794,16 @@ export function AdminDeletionRequestsPage() {
       toast.error(data?.error ?? removeError?.message ?? 'Could not complete deletion');
       return;
     }
-    await supabase
+    const { error: statusError } = await supabase
       .from('deletion_requests')
       .update({ status: 'COMPLETED', completed_at: new Date().toISOString() })
       .eq('id', req.id as string);
     setActingId(null);
+    if (statusError) {
+      toast.error('The account was deleted, but the request status could not be updated. Refresh and check the list.');
+      queryClient.invalidateQueries({ queryKey: ['admin-deletion-requests'] });
+      return;
+    }
     toast.success('Account deleted.');
     queryClient.invalidateQueries({ queryKey: ['admin-deletion-requests'] });
   };
@@ -1034,7 +1039,7 @@ export function AdminRankingsPage() {
                     <span className="text-sm font-bold text-navy-800 tabular-nums">{Math.round(Number(row.subject_score ?? row.score))}</span>
                   </div>
                 ))}
-                {(!leaderboard || leaderboard.length === 0) && <p className="py-4 text-center text-sm text-navy-400">No leaderboard data yet.</p>}
+                {(!leaderboard || leaderboard.length === 0) && <p className="py-4 text-center text-sm text-navy-400">No ranking rows yet. The leaderboard may be off, the opted-in cohort may be below the minimum, or students may not have enough mastery evidence.</p>}
               </div>
             )}
           </CardContent>

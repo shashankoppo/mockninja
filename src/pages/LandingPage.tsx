@@ -224,7 +224,7 @@ export function LandingPage() {
                     <ArrowRight className="h-5 w-5" />
                   </Button>
                 </Link>
-                <Link to="/mock-tests">
+                <Link to="/test-series">
                   <Button size="lg" variant="outline" className="hero-secondary-button w-full sm:w-auto">
                     <FileText className="h-5 w-5" />
                     {hero?.ctaSecondary ?? t('landing.heroSecondary')}

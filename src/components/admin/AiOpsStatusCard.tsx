@@ -45,10 +45,10 @@ export function AiOpsStatusCard() {
       since.setDate(since.getDate() - 7);
       const iso = since.toISOString();
       const [failed, running, review, studentMonth] = await Promise.all([
-        supabase.from('ai_generation_jobs').select('*', { count: 'exact', head: true }).eq('status', 'FAILED').gte('created_at', iso),
-        supabase.from('ai_generation_jobs').select('*', { count: 'exact', head: true }).eq('status', 'RUNNING'),
-        supabase.from('questions').select('*', { count: 'exact', head: true }).eq('source', 'AI_GENERATED').eq('review_status', 'REVIEW'),
-        supabase.from('ai_usage_ledger').select('*', { count: 'exact', head: true }).eq('purpose', 'STUDENT_DPP').gte('created_at', new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()),
+        supabase.from('ai_generation_jobs').select('id', { count: 'exact', head: true }).eq('status', 'FAILED').gte('created_at', iso),
+        supabase.from('ai_generation_jobs').select('id', { count: 'exact', head: true }).eq('status', 'RUNNING'),
+        supabase.from('questions').select('id', { count: 'exact', head: true }).eq('source', 'AI_GENERATED').eq('review_status', 'REVIEW'),
+        supabase.from('ai_usage_ledger').select('id', { count: 'exact', head: true }).eq('purpose', 'STUDENT_DPP').gte('created_at', new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()),
       ]);
       for (const result of [failed, running, review, studentMonth]) {
         if (result.error) throw result.error;

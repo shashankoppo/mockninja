@@ -76,7 +76,7 @@ export function AdminAiPage() {
     queryFn: async () => {
       const result = await supabase
         .from('questions')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('source', 'AI_GENERATED')
         .eq('review_status', 'REVIEW');
       if (result.error) throw new Error(result.error.message);
@@ -84,9 +84,26 @@ export function AdminAiPage() {
     },
   });
 
-  const monthRows = (data ?? []).filter((r) => new Date(r.created_at).getTime() >= startOfMonth());
-  const monthSpend = monthRows.reduce((sum, r) => sum + r.cost_paise, 0);
-  const monthTokens = monthRows.reduce((sum, r) => sum + r.tokens_in + r.tokens_out, 0);
+  const { data: monthUsage } = useQuery({
+    queryKey: ['admin-ai-month-usage'],
+    queryFn: async () => {
+      const summary = await supabase.rpc('admin_report_summary');
+      if (!summary.error && summary.data && typeof summary.data === 'object') {
+        const row = summary.data as { ai_cost_paise_month?: number; ai_tokens_month?: number };
+        return {
+          spend: Number(row.ai_cost_paise_month ?? 0),
+          tokens: Number(row.ai_tokens_month ?? 0),
+        };
+      }
+      const monthRows = (data ?? []).filter((r) => new Date(r.created_at).getTime() >= startOfMonth());
+      return {
+        spend: monthRows.reduce((sum, r) => sum + r.cost_paise, 0),
+        tokens: monthRows.reduce((sum, r) => sum + r.tokens_in + r.tokens_out, 0),
+      };
+    },
+  });
+  const monthSpend = monthUsage?.spend ?? 0;
+  const monthTokens = monthUsage?.tokens ?? 0;
 
   const setTab = (next: TabId) => {
     const nextParams = new URLSearchParams(params);

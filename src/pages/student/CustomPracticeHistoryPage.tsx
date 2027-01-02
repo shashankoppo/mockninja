@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { ArrowLeft, Clock, RefreshCw, Sparkles } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { StudentLayout } from '@/layouts/StudentLayout';
@@ -40,9 +41,10 @@ const DIFFICULTY_LABEL: Record<string, string> = {
 export function CustomPracticeHistoryPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [page, setPage] = useState(0);
 
   const { data: sets, isLoading, isError, refetch } = useQuery({
-    queryKey: ['custom-practice-history', user?.id],
+    queryKey: ['custom-practice-history', user?.id, page],
     queryFn: async () => {
       if (!user) return [];
       const setsRes = await supabase
@@ -50,7 +52,7 @@ export function CustomPracticeHistoryPage() {
         .select('id, mock_test_id, chapter_ids, difficulty, question_count, created_at, mock_test:mock_test_id(title, total_marks, kind)')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
-        .limit(50);
+        .range(page * 20, page * 20 + 19);
 
       let rows: Omit<CustomSetRow, 'attempts'>[] = [];
       if (!setsRes.error) {
@@ -62,7 +64,7 @@ export function CustomPracticeHistoryPage() {
           .eq('owner_user_id', user.id)
           .in('kind', ['CUSTOM_TOPICS', 'AI_STUDIO'])
           .order('created_at', { ascending: false })
-          .limit(50);
+          .range(page * 20, page * 20 + 19);
         if (mocksRes.error) throw mocksRes.error;
         rows = (mocksRes.data || []).map((mock) => {
           const meta = (mock.meta_json || {}) as { chapter_ids?: number[]; difficulty?: string; delivered?: number; requested?: number };
@@ -220,6 +222,11 @@ export function CustomPracticeHistoryPage() {
                 </Card>
               );
             })}
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {page + 1}</span>
+              <Button variant="outline" size="sm" disabled={(sets || []).length < 20} onClick={() => setPage((current) => current + 1)}>Next</Button>
+            </div>
           </div>
         )}
       </div>

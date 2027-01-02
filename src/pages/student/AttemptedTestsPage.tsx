@@ -15,6 +15,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
+import { fetchStudentConsoleCounts } from '@/lib/student-counts';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -69,13 +70,22 @@ export function AttemptedTestsPage() {
         if (mockError) throw mockError;
         const ids = (mocks || []).map((row) => row.id as string);
         if (ids.length === 0) return [];
-        query = query.in('mock_test_id', ids).range(0, 99);
+        query = query.in('mock_test_id', ids).range(page * 20, page * 20 + 19);
       } else {
         query = query.range(page * 20, page * 20 + 19);
       }
       const { data, error } = await query;
       if (error) throw error;
       return (data || []) as unknown as AttemptRecord[];
+    },
+    enabled: !!user,
+  });
+
+  const { data: totals } = useQuery({
+    queryKey: ['student-console-counts', user?.id],
+    queryFn: async () => {
+      if (!user) return null;
+      return fetchStudentConsoleCounts(user.id);
     },
     enabled: !!user,
   });
@@ -125,10 +135,10 @@ export function AttemptedTestsPage() {
             </div>
           </div>
           <div className="grid grid-cols-2 border-t border-white/10 bg-white/5 sm:grid-cols-4">
-            <StatCell label="Tests attempted" value={stats.total} icon={FileText} />
-            <StatCell label="Average score" value={`${stats.average}%`} icon={TrendingUp} tone="blue" />
-            <StatCell label="Best score" value={`${stats.best}%`} icon={Award} tone="saffron" />
-            <StatCell label="Need review" value={stats.needsReview} icon={RotateCcw} tone="red" />
+            <StatCell label="Tests attempted" value={totals ? totals.submitted_attempts + totals.in_progress_attempts : stats.total} icon={FileText} />
+            <StatCell label="Average on this page" value={`${stats.average}%`} icon={TrendingUp} tone="blue" />
+            <StatCell label="Best on this page" value={`${stats.best}%`} icon={Award} tone="saffron" />
+            <StatCell label="Need review on this page" value={stats.needsReview} icon={RotateCcw} tone="red" />
           </div>
         </section>
 

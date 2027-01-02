@@ -35,9 +35,9 @@ export function AdminReportsPage() {
     queryFn: async () => {
       const [attempts, students, questions, publishedQ] = await Promise.all([
         supabase.from('attempts').select('id, score, submitted_at, mock_test_id, user_id', { count: 'exact' }).eq('status', 'SUBMITTED').order('submitted_at', { ascending: false }).limit(10),
-        supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'STUDENT'),
-        supabase.from('questions').select('*', { count: 'exact', head: true }),
-        supabase.from('questions').select('*', { count: 'exact', head: true }).eq('review_status', 'PUBLISHED'),
+        supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'STUDENT'),
+        supabase.from('questions').select('id', { count: 'exact', head: true }),
+        supabase.from('questions').select('id', { count: 'exact', head: true }).eq('review_status', 'PUBLISHED'),
       ]);
 
       if (attempts.error) throw new Error(attempts.error.message);
@@ -95,7 +95,7 @@ export function AdminReportsPage() {
       }
 
       const difficultyCounts = await Promise.all(['EASY', 'MEDIUM', 'HARD'].map(async (difficulty) => {
-        const result = await supabase.from('questions').select('*', { count: 'exact', head: true })
+        const result = await supabase.from('questions').select('id', { count: 'exact', head: true })
           .eq('review_status', 'PUBLISHED').eq('difficulty', difficulty);
         return { difficulty, count: requireCount(result, `${difficulty.toLowerCase()} questions`) };
       }));
@@ -133,20 +133,27 @@ export function AdminReportsPage() {
       }));
 
       // Daily attempts (last 7 days)
-      const sevenDaysAgo = new Date();
-      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-      const { data: recentAtt, error: recentError } = await supabase
-        .from('attempts')
-        .select('submitted_at')
-        .eq('status', 'SUBMITTED')
-        .gte('submitted_at', sevenDaysAgo.toISOString());
-      if (recentError) throw new Error(recentError.message);
-
+      const daily = await supabase.rpc('admin_daily_attempt_counts', { p_days: 7 });
       const dayCounts: Record<string, number> = {};
-      for (const a of recentAtt || []) {
-        if (!a.submitted_at) continue;
-        const day = new Date(a.submitted_at).toISOString().split('T')[0];
-        dayCounts[day] = (dayCounts[day] || 0) + 1;
+      if (!daily.error) {
+        for (const row of (daily.data || []) as { day: string; attempts: number }[]) {
+          dayCounts[row.day] = Number(row.attempts);
+        }
+      } else {
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        const { data: recentAtt, error: recentError } = await supabase
+          .from('attempts')
+          .select('submitted_at')
+          .eq('status', 'SUBMITTED')
+          .gte('submitted_at', sevenDaysAgo.toISOString())
+          .limit(5000);
+        if (recentError) throw new Error(recentError.message);
+        for (const a of recentAtt || []) {
+          if (!a.submitted_at) continue;
+          const day = new Date(a.submitted_at).toISOString().split('T')[0];
+          dayCounts[day] = (dayCounts[day] || 0) + 1;
+        }
       }
       const dailyAttempts = Object.entries(dayCounts)
         .map(([date, count]) => ({ date, count }))

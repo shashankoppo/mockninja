@@ -158,7 +158,7 @@ export function useMockTestQuestionCount(id: string | undefined) {
       if (!id) throw new Error('No id');
       const { count, error } = await supabase
         .from('mock_test_questions')
-        .select('*', { count: 'exact', head: true })
+        .select('question_id', { count: 'exact', head: true })
         .eq('mock_test_id', id);
       if (error) throw error;
       return count;
@@ -341,30 +341,30 @@ export function useQuestionCounts() {
     queryFn: async () => {
       const { count: total } = await supabase
         .from('questions')
-        .select('*', { count: 'exact', head: true });
+        .select('id', { count: 'exact', head: true });
       const { count: published } = await supabase
         .from('questions')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('review_status', 'PUBLISHED');
       const { count: draft } = await supabase
         .from('questions')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('review_status', 'DRAFT');
       const { count: review } = await supabase
         .from('questions')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('review_status', 'REVIEW');
       const { count: mcq } = await supabase
         .from('questions')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('type', 'MCQ');
       const { count: numerical } = await supabase
         .from('questions')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('type', 'NUMERICAL');
       const { count: unknownLicence } = await supabase
         .from('questions')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('licence', 'UNKNOWN');
       return {
         total: total ?? 0,

@@ -40,7 +40,7 @@ export function AccountPage() {
     enabled: !!user,
   });
 
-  const { data: referralCount } = useQuery({
+  const { data: referralCount, isError: referralError } = useQuery({
     queryKey: ['referral-count', user?.id],
     queryFn: async () => {
       if (!user) return 0;
@@ -58,19 +58,20 @@ export function AccountPage() {
         .maybeSingle();
       if (!ownCode.error && (ownCode.data?.times_used ?? 0) > 0) return ownCode.data?.times_used ?? 0;
       if (!redemptions.error) return redemptions.count ?? 0;
-      return 0;
+      throw rpc.error || redemptions.error || ownCode.error || new Error('Could not load referral count');
     },
     enabled: !!user,
   });
 
-  const { data: masteryCount } = useQuery({
+  const { data: masteryCount, isError: masteryError } = useQuery({
     queryKey: ['mastery-count-account', user?.id],
     queryFn: async () => {
       if (!user) return { rated: 0, black: 0 };
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('mastery_scores')
         .select('belt')
         .eq('user_id', user.id);
+      if (error) throw error;
       const rated = (data || []).filter((m: { belt: string }) => m.belt !== 'UNRATED').length;
       const black = (data || []).filter((m: { belt: string }) => m.belt === 'BLACK').length;
       return { rated, black };
@@ -182,7 +183,7 @@ export function AccountPage() {
     { icon: Target, label: 'Tests Taken', value: totalAttempts, color: 'text-govt-300', bg: 'bg-govt-500/15' },
     { icon: TrendingUp, label: 'Avg Score', value: avgScore, color: 'text-emerald-300', bg: 'bg-emerald-500/15' },
     { icon: Award, label: 'Best Score', value: bestScore, color: 'text-amber-300', bg: 'bg-amber-500/15' },
-    { icon: Award, label: 'Chapters Rated', value: (masteryCount as { rated: number })?.rated ?? 0, color: 'text-navy-200', bg: 'bg-white/10' },
+    { icon: Award, label: 'Chapters Rated', value: masteryError ? '—' : ((masteryCount as { rated: number })?.rated ?? 0), color: 'text-navy-200', bg: 'bg-white/10' },
   ];
 
   const quickLinks = [
@@ -313,7 +314,7 @@ export function AccountPage() {
                 </div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-govt-300">{referralCount ?? 0}</div>
+                <div className="text-3xl font-bold text-govt-300">{referralError ? '—' : (referralCount ?? 0)}</div>
                 <div className="text-xs text-navy-300">Friends referred</div>
               </div>
             </div>

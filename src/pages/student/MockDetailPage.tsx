@@ -97,7 +97,7 @@ export function MockDetailPage() {
     }
     if (mock.access === 'PREMIUM' && !hasPaidAccess) {
       setStarting(false);
-      navigate('/pricing');
+      navigate('/subscription');
       return;
     }
 

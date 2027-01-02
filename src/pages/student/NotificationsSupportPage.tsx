@@ -140,14 +140,29 @@ export function NotificationsSupportPage() {
       if (!isMissingSchemaError(preferred.error)) throw preferred.error;
       const fallback = await supabase
         .from('notification_log')
-        .select('id, type, sent_at, message')
+        .select('id, type, sent_at, message, read_at')
         .eq('user_id', user.id)
         .order('sent_at', { ascending: false })
         .limit(50);
+      if (fallback.error && isMissingSchemaError(fallback.error)) {
+        const legacy = await supabase
+          .from('notification_log')
+          .select('id, type, sent_at, message')
+          .eq('user_id', user.id)
+          .order('sent_at', { ascending: false })
+          .limit(50);
+        if (legacy.error) throw legacy.error;
+        return ((legacy.data || []) as Array<{ id: string; type: string; sent_at: string; message: string | null }>).map((row) => ({
+          ...row,
+          read_at: null,
+          title: null,
+          body: row.message,
+        })).filter((row) => allowed(row.type));
+      }
       if (fallback.error) throw fallback.error;
-      return ((fallback.data || []) as Array<{ id: string; type: string; sent_at: string; message: string | null }>).map((row) => ({
+      return ((fallback.data || []) as Array<{ id: string; type: string; sent_at: string; message: string | null; read_at?: string | null }>).map((row) => ({
         ...row,
-        read_at: null,
+        read_at: row.read_at ?? null,
         title: null,
         body: row.message,
       })).filter((row) => allowed(row.type));

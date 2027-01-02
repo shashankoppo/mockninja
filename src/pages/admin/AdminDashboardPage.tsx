@@ -150,7 +150,7 @@ export function AdminDashboardPage() {
               { label: 'In-progress attempts', value: ops?.inProgress, to: '/admin/attempts?status=IN_PROGRESS' },
               { label: 'Inactive for 7 days', value: ops?.inactiveWeek, to: '/admin/users?status=INACTIVE' },
               { label: 'Suspended accounts', value: ops?.suspended, to: '/admin/users?status=SUSPENDED' },
-              { label: 'Plans ending soon', value: ops?.expiringSoon, to: '/admin/user-subscriptions?filter=EXPIRING' },
+              { label: 'Paid plans ending soon', value: ops?.expiringSoon, to: '/admin/user-subscriptions?filter=EXPIRING' },
               { label: 'New students today', value: ops?.signupsToday, to: '/admin/users?status=NEW' },
             ].map((item) => (
               <Link key={item.label} to={item.to} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 hover:border-sky-400/40 hover:bg-white/[0.05]">

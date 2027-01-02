@@ -109,13 +109,15 @@ export function AdminUserSubscriptionsPage() {
       }
       let query = supabase
         .from('user_subscriptions')
-        .select('id, user_id, status, started_at, expires_at, plan:plan_id(name, price_inr, billing_period)')
+        .select(statusFilter === 'EXPIRING'
+          ? 'id, user_id, status, started_at, expires_at, plan:plan_id!inner(name, price_inr, billing_period)'
+          : 'id, user_id, status, started_at, expires_at, plan:plan_id(name, price_inr, billing_period)')
         .order('started_at', { ascending: false })
         .range(page * 50, page * 50 + 49);
       if (statusFilter === 'EXPIRING') {
         const nowIso = new Date().toISOString();
         const soonIso = new Date(Date.now() + EXPIRY_ALERT_DAYS * DAY_MS).toISOString();
-        query = query.eq('status', 'ACTIVE').gte('expires_at', nowIso).lte('expires_at', soonIso);
+        query = query.eq('status', 'ACTIVE').gte('expires_at', nowIso).lte('expires_at', soonIso).gt('plan.price_inr', 0);
       } else if (statusFilter !== 'ALL') {
         query = query.eq('status', statusFilter);
       }
