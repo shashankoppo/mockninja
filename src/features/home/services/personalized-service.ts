@@ -7,7 +7,7 @@ export async function fetchPersonalizedSummary(userId: string): Promise<Personal
   const [attemptsResult, masteryResult] = await Promise.all([
     supabase
       .from('attempts')
-      .select('id, score, started_at, status')
+      .select('id, score, started_at, status, mock_test:mock_test_id(total_marks)')
       .eq('user_id', userId)
       .eq('status', 'SUBMITTED')
       .order('started_at', { ascending: false })
@@ -34,7 +34,11 @@ export async function fetchPersonalizedSummary(userId: string): Promise<Personal
     chapter: { name: string } | null;
   }>;
 
-  const scores = attempts.map((a) => Number(a.score) || 0);
+  const scores = attempts.map((a) => {
+    const mock = Array.isArray(a.mock_test) ? a.mock_test[0] : a.mock_test;
+    const total = Number((mock as { total_marks?: number } | null)?.total_marks) || 0;
+    return total > 0 ? Math.round(((Number(a.score) || 0) / total) * 100) : 0;
+  });
   const totalAttempts = attempts.length;
   const avgScore = scores.length > 0 ? scores.reduce((s, v) => s + v, 0) / scores.length : 0;
   const bestScore = scores.length > 0 ? Math.max(...scores) : 0;

@@ -65,7 +65,7 @@ export function buildInvoiceHtml(input: InvoiceDocumentInput): string {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Invoice ${escapeHtml(input.invoiceNumber)}</title>
+  <title>${gstin ? 'Tax invoice' : 'Payment receipt'} ${escapeHtml(input.invoiceNumber)}</title>
   <style>
     body { font-family: Georgia, serif; color: #12263f; margin: 32px; }
     h1 { font-size: 22px; margin: 0 0 4px; }
@@ -78,7 +78,7 @@ export function buildInvoiceHtml(input: InvoiceDocumentInput): string {
 </head>
 <body>
   <h1>${escapeHtml(sellerName)}</h1>
-  <p class="muted">Tax invoice · Secured by ELSxGlobal · Technical partner of Mock Ninja.</p>
+  <p class="muted">${gstin ? 'Tax invoice' : 'Payment receipt'} · Secured by ELSxGlobal · Technical partner of Mock Ninja.</p>
   ${gstin ? `<p class="muted">GSTIN: ${escapeHtml(gstin)}</p>` : ''}
   ${address ? `<p class="muted">${escapeHtml(address)}</p>` : ''}
   <p><strong>Invoice No:</strong> ${escapeHtml(input.invoiceNumber)}<br />
@@ -96,7 +96,7 @@ export function buildInvoiceHtml(input: InvoiceDocumentInput): string {
     </tbody>
   </table>
   <p class="muted">Payment method: ${escapeHtml(input.paymentMethod || 'N/A')}</p>
-  <p class="muted">This is a computer-generated invoice and does not require a physical signature. Billing queries: ${escapeHtml(support)}</p>
+  <p class="muted">This is a computer-generated ${gstin ? 'invoice' : 'receipt'} and does not require a physical signature. Billing queries: ${escapeHtml(support)}</p>
 </body>
 </html>`;
 }

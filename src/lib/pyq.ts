@@ -186,6 +186,24 @@ export async function requestPyqAccess(paperId: string, intent: 'view' | 'downlo
     error.status = response.status;
     throw error;
   }
+  if (intent === 'view') {
+    const fileResponse = await fetch(payload.url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+      },
+    });
+    if (!fileResponse.ok) {
+      const fileError = await fileResponse.json().catch(() => ({})) as { error?: string };
+      throw new Error(fileError.error || 'Could not open this paper.');
+    }
+    const blob = await fileResponse.blob();
+    return {
+      url: URL.createObjectURL(blob),
+      file_name: payload.file_name || 'paper.pdf',
+      can_download: Boolean(payload.can_download),
+    };
+  }
   return payload as { url: string; file_name: string; can_download: boolean };
 }
 

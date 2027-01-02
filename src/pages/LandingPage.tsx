@@ -129,10 +129,26 @@ export function LandingPage() {
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
+  const { data: subjectChapterCounts } = useQuery({
+    queryKey: ['home-subject-chapter-counts'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('chapters').select('id, subject:subject_id(name)');
+      if (error) throw error;
+      const counts: Record<string, number> = {};
+      for (const row of data || []) {
+        const subject = Array.isArray(row.subject) ? row.subject[0] : row.subject;
+        const name = (subject as { name?: string } | null)?.name;
+        if (!name) continue;
+        counts[name] = (counts[name] ?? 0) + 1;
+      }
+      return counts;
+    },
+  });
+
   const subjectCards = [
-    { name: 'Physics', icon: Atom, color: 'bg-govt-600', chapters: 10 },
-    { name: 'Chemistry', icon: FlaskConical, color: 'bg-saffron-600', chapters: 10 },
-    { name: 'Mathematics', icon: Sigma, color: 'bg-india-600', chapters: 10 },
+    { name: 'Physics', icon: Atom, color: 'bg-govt-600' },
+    { name: 'Chemistry', icon: FlaskConical, color: 'bg-saffron-600' },
+    { name: 'Mathematics', icon: Sigma, color: 'bg-india-600' },
   ];
 
   const hero = getSectionContent<{
@@ -158,13 +174,9 @@ export function LandingPage() {
         tone: (s.tone && toneMap[s.tone]) || defaultStats[i]?.tone || 'text-govt-300 bg-govt-500/15',
       }))
     : defaultStats.map((s, i) => ({ ...s, value: liveStatValues?.[i] ?? s.value }));
-  const { data: subPlans } = useSubscriptionPlans();
+  const { data: subPlans, isError: plansError, isLoading: plansLoading, refetch: refetchPlans } = useSubscriptionPlans();
   const adsContent = getSectionContent<{ items?: AdItem[] }>(homeContent, 'advertisements');
-  const subPlanData = (subPlans && subPlans.length > 0 ? subPlans : [
-    { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['Daily practice set', '5 question-bank DPPs each month', 'Chapter practice within the monthly DPP allowance', 'Free mock tests', '2 AI DPPs each month'], is_active: true, sort_order: 0, mock_quota: null },
-    { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['Everything in Free', '30 question-bank DPPs each month', 'Premium mock tests', 'Full performance analytics', 'Rank predictor and revision vault', 'Previous-year paper downloads', '15 AI DPPs each month'], is_active: true, sort_order: 1, mock_quota: null },
-    { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', 'Unlimited question-bank DPPs', '40 AI DPPs each month', 'Personalised study plan', 'Priority support'], is_active: true, sort_order: 2, mock_quota: null },
-  ]) as { id: string; name: string; slug: string; description: string; price_inr: number; billing_period: string; features_json: string[]; is_active: boolean; sort_order: number }[];
+  const subPlanData = (subPlans ?? []) as { id: string; name: string; slug: string; description: string; price_inr: number; billing_period: string; features_json: string[]; is_active: boolean; sort_order: number }[];
   const landingFaqs = sanitizeFaqItems(faqs && faqs.length > 0 ? faqs : defaultLandingFaqs);
   const { data: todayDpp } = useQuery({
     queryKey: ['home-today-dpp', session?.user?.id],
@@ -428,7 +440,11 @@ export function LandingPage() {
                   <div className={`${s.color} p-6 text-white`}>
                     <Icon className="h-10 w-10" />
                     <h3 className="mt-3 text-xl font-bold">{s.name}</h3>
-                    <p className="text-sm text-white/80">{s.chapters} chapters</p>
+                    <p className="text-sm text-white/80">
+                      {typeof subjectChapterCounts?.[s.name] === 'number'
+                        ? `${subjectChapterCounts[s.name]} chapters`
+                        : 'Browse published chapters'}
+                    </p>
                   </div>
                   <CardContent className="flex-1 p-5">
                     <Link to="/chapters" className="mt-auto block">
@@ -498,7 +514,7 @@ export function LandingPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-white">Today's Target Mock</h3>
-                  <p className="text-sm text-govt-300">10 questions · 20 min · from your weak chapters</p>
+                  <p className="text-sm text-govt-300">A short daily set built after you sign in. Size follows your plan settings.</p>
                 </div>
               </div>
               <Link to={session ? '/dashboard' : '/signup'} className="mt-4 block">
@@ -588,7 +604,7 @@ export function LandingPage() {
               <h2 className="text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('study_plan', 'Personalized Study Plan', 'Recommended chapters, daily goals, and next tests — all driven by your real performance data. No fabricated suggestions.').title}</h2>
               <p className="mt-3 text-navy-300">{copy('study_plan', 'Personalized Study Plan', 'Recommended chapters, daily goals, and next tests — all driven by your real performance data. No fabricated suggestions.').subtitle}</p>
               <Link to={session ? '/study-plan' : '/signup'} className="mt-6 inline-block">
-                <Button variant="primary">Get your study plan <ChevronRight className="h-4 w-4" /></Button>
+                <Button variant="primary">Open the Elite study plan <ChevronRight className="h-4 w-4" /></Button>
               </Link>
             </div>
             <Card>
@@ -745,6 +761,16 @@ export function LandingPage() {
             <h2 className="mt-3 text-2xl font-bold text-white govt-heading sm:text-3xl">{copy('pricing', 'Choose Your Plan', 'Simple, transparent pricing. No fake timers or scarcity.').title}</h2>
             <p className="mx-auto mt-2 max-w-xl text-navy-400">{copy('pricing', 'Choose Your Plan', 'Simple, transparent pricing. No fake timers or scarcity.').subtitle}</p>
           </div>
+          {plansError ? (
+            <p className="text-center text-sm text-amber-200">
+              Live plan prices could not load.{' '}
+              <button type="button" onClick={() => { void refetchPlans(); }} className="font-semibold underline">Try again</button>
+            </p>
+          ) : plansLoading ? (
+            <p className="text-center text-sm text-navy-400">Loading the latest plan details…</p>
+          ) : subPlanData.length === 0 ? (
+            <p className="text-center text-sm text-navy-400">Plans will appear here once they are published.</p>
+          ) : (
           <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2 lg:grid-cols-3">
             {subPlanData.map((plan) => {
               const isFree = isFreePlan(plan);
@@ -779,6 +805,7 @@ export function LandingPage() {
               );
             })}
           </div>
+          )}
         </div>
       </section>
       )}
@@ -922,8 +949,8 @@ export function LandingPage() {
                 <ul className="mt-3 space-y-1.5 text-xs text-navy-500">
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-teal-400" /> Server-side exam grading</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-teal-400" /> Row-level security on all tables</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-teal-400" /> Exam integrity &amp; proctoring</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-teal-400" /> Encrypted payment processing</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-teal-400" /> Integrity event logging for staff review</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-teal-400" /> Payments through Razorpay when the gateway is connected</li>
                 </ul>
               </CardContent>
             </Card>

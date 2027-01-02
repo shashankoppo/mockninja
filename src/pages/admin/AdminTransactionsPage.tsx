@@ -60,12 +60,13 @@ interface RefundRequest {
   user?: { email: string; full_name: string | null } | null;
 }
 
-type StatusFilter = 'ALL' | 'SUCCESS' | 'FAILED' | 'PENDING' | 'REFUND_PENDING' | 'REFUNDED' | 'AMOUNT_MISMATCH';
+type StatusFilter = 'ALL' | 'SUCCESS' | 'FAILED' | 'PENDING' | 'CANCELLED' | 'REFUND_PENDING' | 'REFUNDED' | 'AMOUNT_MISMATCH';
 
 const statusConfig: Record<string, { label: string; variant: 'success' | 'error' | 'warning' | 'neutral' }> = {
   SUCCESS: { label: 'Success', variant: 'success' },
   FAILED: { label: 'Failed', variant: 'error' },
   PENDING: { label: 'Pending', variant: 'warning' },
+  CANCELLED: { label: 'Cancelled', variant: 'neutral' },
   REFUND_PENDING: { label: 'Refund Pending', variant: 'warning' },
   REFUNDED: { label: 'Refunded', variant: 'neutral' },
   AMOUNT_MISMATCH: { label: 'Amount mismatch', variant: 'error' },
@@ -147,31 +148,28 @@ export function AdminTransactionsPage() {
 
   const filtered = transactions || [];
 
-  const { data: paymentStats } = useQuery({
+  const { data: paymentStats, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ['admin-transaction-stats'],
     queryFn: async () => {
-      const [success, failed, refundPending] = await Promise.all([
-        supabase.from('transactions').select('amount_inr').eq('status', 'SUCCESS'),
-        supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('status', 'FAILED'),
-        supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('status', 'REFUND_PENDING'),
-      ]);
-      if (success.error) throw success.error;
-      if (failed.error) throw failed.error;
-      if (refundPending.error) throw refundPending.error;
-      const successRows = success.data || [];
+      const totals = await supabase.rpc('admin_payment_totals');
+      if (totals.error) throw totals.error;
+      if (!totals.data || typeof totals.data !== 'object') {
+        throw new Error('Payment totals could not be loaded.');
+      }
+      const row = totals.data as { revenue?: number; success_count?: number; failed_count?: number; refund_pending?: number };
       return {
-        revenue: successRows.reduce((sum, row) => sum + Number(row.amount_inr || 0), 0),
-        successCount: successRows.length,
-        failedCount: failed.count ?? 0,
-        refundPending: refundPending.count ?? 0,
+        revenue: Number(row.revenue ?? 0),
+        successCount: Number(row.success_count ?? 0),
+        failedCount: Number(row.failed_count ?? 0),
+        refundPending: Number(row.refund_pending ?? 0),
       };
     },
   });
 
-  const totalRevenue = paymentStats?.revenue ?? 0;
-  const successCount = paymentStats?.successCount ?? 0;
-  const failedCount = paymentStats?.failedCount ?? 0;
-  const refundPending = paymentStats?.refundPending ?? 0;
+  const totalRevenue = paymentStats?.revenue;
+  const successCount = paymentStats?.successCount;
+  const failedCount = paymentStats?.failedCount;
+  const refundPending = paymentStats?.refundPending;
   const openRefunds = (refundRequests || []).filter((r) => r.status === 'OPEN').length;
 
   const approveRefund = async (rr: RefundRequest) => {
@@ -258,7 +256,7 @@ export function AdminTransactionsPage() {
     queryClient.invalidateQueries({ queryKey: ['admin-transactions'] });
   };
 
-  const statusFilters: StatusFilter[] = ['ALL', 'SUCCESS', 'FAILED', 'PENDING', 'REFUND_PENDING', 'REFUNDED', 'AMOUNT_MISMATCH'];
+  const statusFilters: StatusFilter[] = ['ALL', 'SUCCESS', 'FAILED', 'PENDING', 'CANCELLED', 'REFUND_PENDING', 'REFUNDED', 'AMOUNT_MISMATCH'];
 
   return (
     <AdminLayout>
@@ -269,13 +267,17 @@ export function AdminTransactionsPage() {
         </div>
 
         {/* Stats */}
+        {statsError ? (
+          <ErrorState title="Payment totals could not load" action={<Button variant="outline" size="sm" onClick={() => { void refetchStats(); }}>Try again</Button>} />
+        ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-300"><DollarSign className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">₹{totalRevenue}</p><p className="text-xs text-navy-400">Revenue</p></div></div></CardContent></Card>
-          <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-govt-500/10 text-govt-300"><TrendingUp className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">{successCount}</p><p className="text-xs text-navy-400">Successful</p></div></div></CardContent></Card>
-          <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-vibe-500/10 text-vibe-300"><XCircle className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">{failedCount}</p><p className="text-xs text-navy-400">Failed</p></div></div></CardContent></Card>
-          <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10 text-amber-300"><RotateCcw className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">{refundPending}</p><p className="text-xs text-navy-400">Refund Pending</p></div></div></CardContent></Card>
+          <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-300"><DollarSign className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">{totalRevenue == null ? '—' : `₹${totalRevenue}`}</p><p className="text-xs text-navy-400">Revenue</p></div></div></CardContent></Card>
+          <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-govt-500/10 text-govt-300"><TrendingUp className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">{successCount ?? '—'}</p><p className="text-xs text-navy-400">Successful</p></div></div></CardContent></Card>
+          <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-vibe-500/10 text-vibe-300"><XCircle className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">{failedCount ?? '—'}</p><p className="text-xs text-navy-400">Failed</p></div></div></CardContent></Card>
+          <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10 text-amber-300"><RotateCcw className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">{refundPending ?? '—'}</p><p className="text-xs text-navy-400">Refund Pending</p></div></div></CardContent></Card>
           <Card className="border-white/10 bg-[#11121c]"><CardContent className="p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-rose-500/10 text-rose-300"><AlertCircle className="h-5 w-5" /></div><div><p className="text-2xl font-bold text-white">{openRefunds}</p><p className="text-xs text-navy-400">Open Requests</p></div></div></CardContent></Card>
         </div>
+        )}
 
         {/* Refund requests section */}
         {(refundRequests || []).filter((r) => r.status === 'OPEN').length > 0 && (

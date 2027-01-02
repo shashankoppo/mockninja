@@ -36,7 +36,7 @@ const INPUT_CLASS =
 export function AdminIntegrityPage() {
   const [searchParams] = useSearchParams();
   const [eventType, setEventType] = useState('');
-  const [minCount, setMinCount] = useState(0);
+  const [minCount, setMinCount] = useState(1);
   const [fromDate, setFromDate] = useState('');
   const [mockId, setMockId] = useState('');
   const [page, setPage] = useState(0);
@@ -157,6 +157,10 @@ export function AdminIntegrityPage() {
         ) : rows.length === 0 ? (
           <p className="text-sm text-navy-500">No attempts match these filters.</p>
         ) : (
+          <>
+          {(attempts?.length ?? 0) >= 500 && (
+            <p className="text-sm text-amber-700">Showing the latest 500 attempts. Narrow the mock or date filter to see older attempts.</p>
+          )}
           <Card>
             <CardContent className="overflow-x-auto p-0">
               <table className="w-full text-sm">
@@ -195,6 +199,7 @@ export function AdminIntegrityPage() {
               </table>
             </CardContent>
           </Card>
+          </>
         )}
 
         <div className="flex items-center justify-end gap-2">

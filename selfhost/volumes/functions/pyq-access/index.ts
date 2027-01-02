@@ -1,33 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { corsHeadersFor } from "../_shared/cors.ts";
-
-function isMissingRpc(error: { message?: string; code?: string } | null) {
-  const message = error?.message || "";
-  return error?.code === "PGRST202" || /could not find the function|schema cache/i.test(message);
-}
-
-async function resolveStudentGate(
-  client: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>; from: (table: string) => any },
-  userId: string,
-): Promise<{ error?: string; message?: string | null }> {
-  const { data, error } = await client.rpc("student_product_gate", { p_user: userId });
-  if (!error) return { message: typeof data === "string" && data ? data : null };
-  if (!isMissingRpc(error)) return { error: "Could not confirm account access. Try again." };
-  const preferred = await client.from("profiles").select("role, status, birth_year, guardian_consent_at").eq("id", userId).maybeSingle();
-  const profile = preferred.error
-    ? (await client.from("profiles").select("role, birth_year, guardian_consent_at").eq("id", userId).maybeSingle()).data
-    : preferred.data;
-  if (!profile) return { error: "Your profile could not be found." };
-  if (profile.status === "SUSPENDED") return { message: "Your account is suspended." };
-  if (profile.role === "ADMIN") return { message: null };
-  if (profile.birth_year == null) return { message: "Finish onboarding before using this feature." };
-  const year = new Date().getFullYear();
-  if (profile.birth_year > year || profile.birth_year < year - 90) return { message: "Enter a valid birth year before using this feature." };
-  if (year - profile.birth_year < 18 && !profile.guardian_consent_at) {
-    return { message: "A parent or guardian must approve this account first." };
-  }
-  return { message: null };
-}
+import { requireAal2, resolveStudentGate } from "../_shared/access.ts";
 
 type Intent = "view" | "download";
 type Asset = "paper" | "answer_key" | "solution";
@@ -66,18 +39,18 @@ function timingSafeEqual(a: string, b: string) {
   return out === 0;
 }
 
-async function makeViewTicket(secret: string, paperId: string, asset: Asset, exp: number) {
-  const payload = `${paperId}|${asset}|${exp}`;
+async function makeViewTicket(secret: string, paperId: string, asset: Asset, exp: number, viewer: string) {
+  const payload = `${paperId}|${asset}|${exp}|${viewer}`;
   const sig = await hmacHex(secret, payload);
-  return `${exp}.${sig}`;
+  return `${exp}.${viewer}.${sig}`;
 }
 
 async function readViewTicket(secret: string, paperId: string, asset: Asset, ticket: string) {
-  const [expRaw, sig] = ticket.split(".");
+  const [expRaw, viewer, sig] = ticket.split(".");
   const exp = Number(expRaw);
-  if (!Number.isFinite(exp) || exp * 1000 < Date.now() || !sig) return false;
-  const expected = await hmacHex(secret, `${paperId}|${asset}|${exp}`);
-  return timingSafeEqual(expected, sig);
+  if (!Number.isFinite(exp) || exp * 1000 < Date.now() || !viewer || !sig) return null;
+  const expected = await hmacHex(secret, `${paperId}|${asset}|${exp}|${viewer}`);
+  return timingSafeEqual(expected, sig) ? viewer : null;
 }
 
 function assetPath(paper: Record<string, string | null>, asset: Asset) {
@@ -110,8 +83,19 @@ Deno.serve(async (req: Request) => {
       const paperId = url.searchParams.get("paper_id") || "";
       const asset = asAsset(url.searchParams.get("asset"));
       const ticket = url.searchParams.get("ticket") || "";
-      if (!paperId || !(await readViewTicket(serviceRoleKey, paperId, asset, ticket))) {
+      const viewer = paperId ? await readViewTicket(serviceRoleKey, paperId, asset, ticket) : null;
+      if (!paperId || !viewer) {
         return json({ error: "This view link has expired." }, 403);
+      }
+      if (viewer !== "anon") {
+        const authHeader = req.headers.get("Authorization") ?? "";
+        const ticketClient = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: authHeader } },
+        });
+        const { data: ticketUser } = await ticketClient.auth.getUser();
+        if (!ticketUser.user || ticketUser.user.id !== viewer) {
+          return json({ error: "This view link is bound to the signed-in reader." }, 403);
+        }
       }
       const { data: paper } = await admin
         .from("pyq_papers")
@@ -167,6 +151,8 @@ Deno.serve(async (req: Request) => {
       const { data: profile } = await admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle();
       isStaff = profile?.role === "ADMIN" && profile?.status !== "SUSPENDED";
       if (!isStaff) {
+        const mfaError = await requireAal2(userClient);
+        if (mfaError) return json({ error: mfaError }, 403);
         const gate = await resolveStudentGate(admin, user.id);
         if (gate.error) return json({ error: gate.error }, 403);
         if (gate.message) return json({ error: gate.message }, 403);
@@ -201,7 +187,7 @@ Deno.serve(async (req: Request) => {
 
     if (intent === "view") {
       const exp = Math.floor(Date.now() / 1000) + VIEW_TTL_SEC;
-      const ticket = await makeViewTicket(serviceRoleKey, paper.id, asset, exp);
+      const ticket = await makeViewTicket(serviceRoleKey, paper.id, asset, exp, user?.id || "anon");
       return json({
         url: `${publicUrl}/functions/v1/pyq-access?paper_id=${encodeURIComponent(paper.id)}&asset=${asset}&ticket=${encodeURIComponent(ticket)}`,
         expires_in: VIEW_TTL_SEC,

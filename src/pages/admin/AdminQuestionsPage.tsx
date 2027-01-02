@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, Fragment, type FormEvent } from 'react';
+import { useState, useMemo, useEffect, useRef, Fragment, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Plus, Search, Pencil, Trash2, X, Eye, Check, Copy, FileQuestion, Ban,
@@ -152,6 +152,7 @@ export function AdminQuestionsPage() {
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(
     new Set(['status', 'type', 'difficulty', 'licence', 'chapter', 'statement']),
   );
+  const openedDeepLink = useRef<string | null>(null);
 
   const { data: subjects } = useSubjects();
   const { data: chapters } = useChapters();
@@ -273,6 +274,28 @@ export function AdminQuestionsPage() {
     setError(null);
     setShowForm(true);
   };
+
+  useEffect(() => {
+    const id = (searchParams.get('id') || '').trim();
+    if (!id || openedDeepLink.current === id) return;
+    const match = questions.find((question) => question.id === id);
+    if (match) {
+      openedDeepLink.current = id;
+      openEdit(match);
+      return;
+    }
+    void supabase
+      .from('questions')
+      .select('*, chapter:chapter_id(id, name, subject_id, subject:subject_id(id, name))')
+      .eq('id', id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) {
+          openedDeepLink.current = id;
+          openEdit(data as QuestionWithChapter);
+        }
+      });
+  }, [questions, searchParams]);
 
   const handleDuplicate = (q: QuestionWithChapter) => {
     const opts = (q.options_json ?? []) as { id: string; text: string }[];

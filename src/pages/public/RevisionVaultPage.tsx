@@ -48,7 +48,7 @@ const sections: VaultSection[] = [
 
 export function RevisionVaultPage() {
   const { user } = useAuth();
-  const { data: counts } = useQuery({
+  const { data: counts, isError: countsError, refetch: refetchCounts } = useQuery({
     queryKey: ['revision-vault-counts', user?.id],
     enabled: !!user,
     queryFn: async () => {
@@ -56,6 +56,8 @@ export function RevisionVaultPage() {
         supabase.from('revision_notes').select('*', { count: 'exact', head: true }).eq('is_published', true),
         supabase.from('formula_cards').select('*', { count: 'exact', head: true }).eq('is_published', true),
       ]);
+      if (notes.error) throw notes.error;
+      if (cards.error) throw cards.error;
       return {
         notes: notes.count ?? 0,
         cards: cards.count ?? 0,
@@ -74,6 +76,13 @@ export function RevisionVaultPage() {
           </p>
         </header>
 
+        {countsError && user && (
+          <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-amber-200">
+            Published note and card counts could not load.{' '}
+            <button type="button" onClick={() => { void refetchCounts(); }} className="font-semibold underline">Try again</button>
+          </p>
+        )}
+
         <div className="mx-auto mt-12 grid max-w-4xl gap-5 sm:grid-cols-2">
           {sections.map((section) => {
             const Icon = section.icon;
@@ -90,10 +99,10 @@ export function RevisionVaultPage() {
                 <h2 className="mt-5 text-lg font-semibold text-white">{section.title}</h2>
                 <p className="mt-2 flex-1 text-sm leading-relaxed text-navy-300">{section.description}</p>
                 {user && section.title === 'Chapter notes' && (
-                  <p className="mt-2 text-xs text-navy-400">{counts?.notes ?? 0} published notes</p>
+                  <p className="mt-2 text-xs text-navy-400">{countsError ? 'Note count unavailable' : `${counts?.notes ?? 0} published notes`}</p>
                 )}
                 {user && section.title === 'Formula flashcards' && (
-                  <p className="mt-2 text-xs text-navy-400">{counts?.cards ?? 0} published cards</p>
+                  <p className="mt-2 text-xs text-navy-400">{countsError ? 'Card count unavailable' : `${counts?.cards ?? 0} published cards`}</p>
                 )}
                 {section.to && (
                   <div className="mt-5">

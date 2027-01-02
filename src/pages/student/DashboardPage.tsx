@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { refreshStudentPlan } from '@/lib/plan-refresh';
 import { hidePersonalCatalog } from '@/lib/public-catalog';
 import { fetchHasPaidAccess } from '@/lib/revision';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 interface SubjectMastery {
   subject_id: number;
@@ -94,6 +95,17 @@ export function DashboardPage() {
     queryKey: ['dashboard-stats', user?.id],
     queryFn: async () => {
       if (!user) return { totalAttempts: 0, avgScore: 0, bestScore: 0, totalQuestions: 0 };
+      const summary = await supabase.rpc('student_attempt_summary');
+      if (!summary.error && summary.data && typeof summary.data === 'object') {
+        const row = summary.data as { total_attempts?: number; avg_score?: number; best_score?: number; total_questions?: number };
+        return {
+          totalAttempts: Number(row.total_attempts ?? 0),
+          avgScore: Number(row.avg_score ?? 0),
+          bestScore: Number(row.best_score ?? 0),
+          totalQuestions: Number(row.total_questions ?? 0),
+        };
+      }
+      if (summary.error && !isMissingSchemaError(summary.error)) throw summary.error;
       const { data, error } = await supabase
         .from('attempts')
         .select('id, score, mock_test:mock_test_id ( total_marks )')
@@ -133,7 +145,7 @@ export function DashboardPage() {
   });
   const historyPath = paidAccess ? '/progress' : '/attempted-tests';
 
-  const { data: wrongCount, isError: wrongCountError } = useQuery({
+  const { data: wrongCount, isError: wrongCountError, isPending: wrongCountPending } = useQuery({
     queryKey: ['wrong-count', user?.id],
     queryFn: async () => {
       if (!user) return 0;
@@ -355,7 +367,7 @@ export function DashboardPage() {
     { icon: Trophy, label: t('dashboard.bestScore'), value: stats ? `${stats.bestScore}%` : '—', color: 'text-govt-300', bg: 'bg-govt-500/20', ring: 'ring-govt-500/20', delay: '0ms', trend: stats && stats.bestScore >= 70 ? 'strong' : 'steady' },
     { icon: TrendingUp, label: t('dashboard.avgScore'), value: stats ? `${stats.avgScore}%` : '—', color: 'text-emerald-300', bg: 'bg-emerald-500/20', ring: 'ring-emerald-500/20', delay: '70ms', trend: stats && stats.avgScore >= 50 ? 'up' : 'steady' },
     { icon: BookOpen, label: t('dashboard.totalMocks'), value: stats?.totalAttempts ?? 0, color: 'text-saffron-300', bg: 'bg-saffron-500/20', ring: 'ring-saffron-500/20', delay: '140ms', trend: 'steady' },
-    { icon: Target, label: t('dashboard.focusCount'), value: wrongCountError ? '—' : (wrongCount ?? 0), color: 'text-red-400', bg: 'bg-red-500/20', ring: 'ring-red-500/20', delay: '210ms', trend: 'steady' },
+    { icon: Target, label: t('dashboard.focusCount'), value: wrongCountError || wrongCountPending ? '—' : (wrongCount ?? 0), color: 'text-red-400', bg: 'bg-red-500/20', ring: 'ring-red-500/20', delay: '210ms', trend: 'steady' },
   ];
 
   const quickActions = [
@@ -399,7 +411,7 @@ export function DashboardPage() {
               <div className="mt-3 flex flex-wrap items-center gap-2 sm:gap-3">
                 <div className="flex items-center gap-2 rounded-lg bg-[rgba(255,255,255,0.12)] px-3 py-1.5 text-[#f8fafc] backdrop-blur-sm">
                   <Flame className="h-4 w-4 shrink-0 text-[#fb923c]" />
-                  <span className="text-sm font-semibold">{dashboardData?.streak.streak_days ?? 0} day streak</span>
+                  <span className="text-sm font-semibold">{ddLoading ? '—' : `${dashboardData?.streak.streak_days ?? 0} day streak`}</span>
                 </div>
                 <div className="flex items-center gap-2 rounded-lg bg-[rgba(255,255,255,0.12)] px-3 py-1.5 text-[#f8fafc] backdrop-blur-sm">
                   <CalendarCheck className="h-4 w-4 shrink-0 text-[#6ee7b7]" />
@@ -426,7 +438,7 @@ export function DashboardPage() {
               : resumeAttempt.mock_test,
           } : null}
           lastAttemptId={lastAttempt?.id ?? null}
-          wrongCount={wrongCount ?? 0}
+          wrongCount={wrongCountPending || wrongCountError ? 0 : (wrongCount ?? 0)}
         />
 
         {/* Stats row */}
@@ -764,7 +776,9 @@ export function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-navy-300">
-                    {(wrongCount ?? 0) > 0
+                    {wrongCountPending
+                      ? 'Checking your mistake notebook…'
+                      : (wrongCount ?? 0) > 0
                       ? `You have ${wrongCount} wrong questions to re-attempt. Reviewing mistakes is the fastest way to improve your score.`
                       : 'Take a mock test to identify your weak areas. Consistent daily practice beats last-minute cramming.'
                     }
@@ -775,7 +789,7 @@ export function DashboardPage() {
                     className="mt-3"
                     onClick={() => navigate((wrongCount ?? 0) > 0 ? '/mistake-notebook' : '/mocks')}
                   >
-                    {(wrongCount ?? 0) > 0 ? 'Review mistakes' : 'Take a mock'}
+                    {!wrongCountPending && (wrongCount ?? 0) > 0 ? 'Review mistakes' : 'Take a mock'}
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                 </CardContent>

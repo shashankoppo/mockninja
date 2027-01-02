@@ -1,34 +1,7 @@
 // Mistake Re-attempt Edge Function: build a private mock from the student's wrong or unanswered questions
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 import { corsHeadersFor } from "../_shared/cors.ts";
-
-function isMissingRpc(error: { message?: string; code?: string } | null) {
-  const message = error?.message || '';
-  return error?.code === 'PGRST202' || /could not find the function|schema cache/i.test(message);
-}
-
-async function resolveStudentGate(
-  client: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>; from: (table: string) => any },
-  userId: string,
-): Promise<{ error?: string; message?: string | null }> {
-  const { data, error } = await client.rpc('student_product_gate', { p_user: userId });
-  if (!error) return { message: typeof data === 'string' && data ? data : null };
-  if (!isMissingRpc(error)) return { error: 'Could not confirm account access. Try again.' };
-  const preferred = await client.from('profiles').select('role, status, birth_year, guardian_consent_at').eq('id', userId).maybeSingle();
-  const profile = preferred.error
-    ? (await client.from('profiles').select('role, birth_year, guardian_consent_at').eq('id', userId).maybeSingle()).data
-    : preferred.data;
-  if (!profile) return { error: 'Your profile could not be found.' };
-  if (profile.status === 'SUSPENDED') return { message: 'Your account is suspended.' };
-  if (profile.role === 'ADMIN') return { message: null };
-  if (profile.birth_year == null) return { message: 'Finish onboarding before using this feature.' };
-  const year = new Date().getFullYear();
-  if (profile.birth_year > year || profile.birth_year < year - 90) return { message: 'Enter a valid birth year before using this feature.' };
-  if (year - profile.birth_year < 18 && !profile.guardian_consent_at) {
-    return { message: 'A parent or guardian must approve this account first.' };
-  }
-  return { message: null };
-}
+import { requireAal2, resolveStudentGate } from "../_shared/access.ts";
 
 type AttemptRow = { id: string; status: string; user_id: string; mock_test_id: string };
 
@@ -63,6 +36,13 @@ Deno.serve(async (req: Request) => {
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) as { attempt_id?: string; mode?: string } : {};
     const attemptId = typeof body.attempt_id === 'string' ? body.attempt_id : '';
     const mode = body.mode === 'unanswered' ? 'unanswered' : 'wrong';
+
+    const mfaError = await requireAal2(userClient);
+    if (mfaError) {
+      return new Response(JSON.stringify({ error: mfaError }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
     const gate = await resolveStudentGate(serviceClient, user.id);

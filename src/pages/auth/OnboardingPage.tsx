@@ -259,7 +259,7 @@ export function OnboardingPage() {
 
                 <div className="mt-8 flex items-center gap-2 text-xs text-slate-500">
                   <Users className="h-3.5 w-3.5" />
-                  <span>Trusted by 10,000+ aspirants</span>
+                  <span>Practice papers, daily sets, and progress tracking in one account</span>
                 </div>
               </div>
             </div>

@@ -62,7 +62,12 @@ export function RankPredictorPage() {
           <CardContent>
             {loading && <Skeleton className="h-32 w-full" />}
 
-            {!loading && error && <p className="text-sm text-red-600">{error}</p>}
+            {!loading && error && (
+              <div className="space-y-3">
+                <p className="text-sm text-red-600">{error}</p>
+                <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Try again</Button>
+              </div>
+            )}
 
             {!loading && !error && estimate?.state === 'locked' && (
               <div className="space-y-3">

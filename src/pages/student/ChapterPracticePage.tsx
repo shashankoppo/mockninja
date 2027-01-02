@@ -69,10 +69,28 @@ export function ChapterPracticePage() {
   });
   const bankExhausted = Boolean(bankQuota && !bankQuota.unlimited && (bankQuota.remaining ?? 0) <= 0);
 
+  const { data: availableCount, isError: availableError } = useQuery({
+    queryKey: ['chapter-available-questions', id, difficulty],
+    enabled: Number.isFinite(id) && id > 0,
+    queryFn: async () => {
+      const { data, error: countError } = await supabase.rpc('student_published_question_count', {
+        p_chapter_ids: [id],
+        p_difficulty: difficulty,
+      });
+      if (countError) throw countError;
+      return typeof data === 'number' ? data : 0;
+    },
+  });
+  const notEnoughQuestions = typeof availableCount === 'number' && availableCount < count;
+
   const start = async () => {
     if (!chapter) return;
     if (bankExhausted) {
       setError('Your plan has no question-bank DPPs left this month. Daily practice is still available.');
+      return;
+    }
+    if (notEnoughQuestions) {
+      setError(`Only ${availableCount} published questions match this chapter and difficulty. Choose a smaller set.`);
       return;
     }
     setSubmitting(true);
@@ -161,9 +179,14 @@ export function ChapterPracticePage() {
                 </div>
               </div>
 
+              {availableError ? (
+                <p className="text-sm text-amber-300">Could not count published questions for this chapter.</p>
+              ) : typeof availableCount === 'number' ? (
+                <p className="text-sm text-navy-400">{availableCount} published questions match this chapter and difficulty.</p>
+              ) : null}
               {error && <p className="text-sm text-red-300">{error}</p>}
-              <Button variant="primary" fullWidth loading={submitting} disabled={bankExhausted} onClick={() => void start()}>
-                {bankExhausted ? 'Monthly DPP allowance used' : 'Start chapter practice'}
+              <Button variant="primary" fullWidth loading={submitting} disabled={bankExhausted || notEnoughQuestions} onClick={() => void start()}>
+                {bankExhausted ? 'Monthly DPP allowance used' : notEnoughQuestions ? 'Not enough published questions' : 'Start chapter practice'}
               </Button>
             </CardContent>
           </Card>

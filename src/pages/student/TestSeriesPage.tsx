@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layers, Clock, FileText, Award, ChevronRight, Search, BookOpen, Zap, Target } from 'lucide-react';
-import { StudentLayout } from '@/layouts/StudentLayout';
+import { PortalOrPublicLayout } from '@/layouts/PortalOrPublicLayout';
+import { useAuth } from '@/lib/auth';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export function TestSeriesPage() {
+  const { session } = useAuth();
   const [search, setSearch] = useState('');
   const [selectedSeriesId, setSelectedSeriesId] = useState<string | null>(null);
 
@@ -131,7 +133,7 @@ export function TestSeriesPage() {
   });
 
   return (
-    <StudentLayout>
+    <PortalOrPublicLayout>
       <div className="space-y-4 sm:space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-white">Test Series</h1>
@@ -249,9 +251,9 @@ export function TestSeriesPage() {
                             </div>
                           </div>
                           <div className="border-t border-white/10 p-3">
-                            <Link to={`/mocks/${m.id}`}>
+                            <Link to={session ? `/mocks/${m.id}` : '/login'}>
                               <Button variant="outline" fullWidth className="group-hover:border-govt-400 group-hover:text-govt-300">
-                                View details <ChevronRight className="h-4 w-4" />
+                                {session ? 'View details' : 'Sign in to start'} <ChevronRight className="h-4 w-4" />
                               </Button>
                             </Link>
                           </div>
@@ -267,6 +269,6 @@ export function TestSeriesPage() {
           </div>
         )}
       </div>
-    </StudentLayout>
+    </PortalOrPublicLayout>
   );
 }

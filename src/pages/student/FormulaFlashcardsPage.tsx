@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, Shuffle } from 'lucide-react';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,10 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { FormulaFlashcard } from '@/components/student/revision/FormulaFlashcard';
 import { fetchFormulaCards, type FormulaCard } from '@/lib/revision';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/lib/auth';
+import { toast } from '@/lib/toast';
+import { isMissingSchemaError } from '@/lib/schema-fallback';
 
 function shuffleCards(cards: FormulaCard[]): FormulaCard[] {
   const copy = [...cards];
@@ -19,9 +23,27 @@ function shuffleCards(cards: FormulaCard[]): FormulaCard[] {
 }
 
 export function FormulaFlashcardsPage() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   const { data: cards, isLoading, isError, refetch } = useQuery({
     queryKey: ['formula-cards'],
     queryFn: fetchFormulaCards,
+  });
+  const { data: savedKnown, isError: progressError } = useQuery({
+    queryKey: ['flashcard-progress', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('flashcard_progress')
+        .select('card_id, known')
+        .eq('user_id', user!.id)
+        .eq('known', true);
+      if (error) {
+        if (isMissingSchemaError(error)) return [] as string[];
+        throw error;
+      }
+      return (data || []).map((row) => row.card_id as string);
+    },
   });
 
   const [subjectFilter, setSubjectFilter] = useState('all');
@@ -29,6 +51,11 @@ export function FormulaFlashcardsPage() {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [knownIds, setKnownIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!savedKnown) return;
+    setKnownIds(new Set(savedKnown));
+  }, [savedKnown]);
 
   const subjects = useMemo(
     () => [...new Set((cards ?? []).map((card) => card.subject.name))].sort(),
@@ -49,7 +76,6 @@ export function FormulaFlashcardsPage() {
     setDeck(nextDeck);
     setIndex(0);
     setFlipped(false);
-    setKnownIds(new Set());
   };
 
   const changeSubject = (value: string) => {
@@ -62,6 +88,21 @@ export function FormulaFlashcardsPage() {
     setFlipped(false);
   };
 
+  const persistKnown = async (cardId: string, known: boolean) => {
+    if (!user) return;
+    const { error } = await supabase.from('flashcard_progress').upsert({
+      user_id: user.id,
+      card_id: cardId,
+      known,
+      updated_at: new Date().toISOString(),
+    });
+    if (error && !isMissingSchemaError(error)) {
+      toast.error('Could not save this card. Try again.');
+      return;
+    }
+    void queryClient.invalidateQueries({ queryKey: ['flashcard-progress', user.id] });
+  };
+
   const markCard = (known: boolean) => {
     if (!current) return;
     setKnownIds((prev) => {
@@ -70,6 +111,7 @@ export function FormulaFlashcardsPage() {
       else next.delete(current.id);
       return next;
     });
+    void persistKnown(current.id, known);
     goTo(index + 1);
   };
 
@@ -97,8 +139,11 @@ export function FormulaFlashcardsPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300">Revision Vault</p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">Formula Flashcards</h1>
           <p className="mt-2 text-sm leading-relaxed text-navy-300">
-            Read the prompt, recall the formula, then flip the card to check yourself. Mark each card so you know where to focus.
+            Read the prompt, recall the formula, then flip the card to check yourself. Cards marked as known stay saved on your account.
           </p>
+          {progressError && (
+            <p className="mt-2 text-xs text-amber-300">Saved progress could not load. You can still review this deck.</p>
+          )}
         </section>
 
         {isLoading ? (

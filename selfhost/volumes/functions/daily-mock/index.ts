@@ -1,34 +1,7 @@
 // Daily Target Mock Edge Function: generate or fetch today's daily mock for the student
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 import { corsHeadersFor } from "../_shared/cors.ts";
-
-function isMissingRpc(error: { message?: string; code?: string } | null) {
-  const message = error?.message || '';
-  return error?.code === 'PGRST202' || /could not find the function|schema cache/i.test(message);
-}
-
-async function resolveStudentGate(
-  client: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>; from: (table: string) => any },
-  userId: string,
-): Promise<{ error?: string; message?: string | null }> {
-  const { data, error } = await client.rpc('student_product_gate', { p_user: userId });
-  if (!error) return { message: typeof data === 'string' && data ? data : null };
-  if (!isMissingRpc(error)) return { error: 'Could not confirm account access. Try again.' };
-  const preferred = await client.from('profiles').select('role, status, birth_year, guardian_consent_at').eq('id', userId).maybeSingle();
-  const profile = preferred.error
-    ? (await client.from('profiles').select('role, birth_year, guardian_consent_at').eq('id', userId).maybeSingle()).data
-    : preferred.data;
-  if (!profile) return { error: 'Your profile could not be found.' };
-  if (profile.status === 'SUSPENDED') return { message: 'Your account is suspended.' };
-  if (profile.role === 'ADMIN') return { message: null };
-  if (profile.birth_year == null) return { message: 'Finish onboarding before using this feature.' };
-  const year = new Date().getFullYear();
-  if (profile.birth_year > year || profile.birth_year < year - 90) return { message: 'Enter a valid birth year before using this feature.' };
-  if (year - profile.birth_year < 18 && !profile.guardian_consent_at) {
-    return { message: 'A parent or guardian must approve this account first.' };
-  }
-  return { message: null };
-}
+import { requireAal2, resolveStudentGate } from "../_shared/access.ts";
 
 function istDateKey(date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
@@ -59,6 +32,7 @@ async function fallbackDailyMock(
   if (questionError || !questions?.length) return null;
 
   const picked = [...questions].sort(() => Math.random() - 0.5).slice(0, count);
+  if (picked.length < count) return null;
   const { data: mock, error: mockError } = await serviceClient
     .from('mock_tests')
     .insert({
@@ -133,6 +107,13 @@ Deno.serve(async (req: Request) => {
     if (userError || !user) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const mfaError = await requireAal2(userClient);
+    if (mfaError) {
+      return new Response(JSON.stringify({ error: mfaError }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 

@@ -61,21 +61,16 @@ export function ChaptersPage() {
     },
   });
 
-  const { data: questionCounts } = useQuery({
+  const { data: questionCounts, isError: countsError, refetch: refetchCounts } = useQuery({
     queryKey: ['chapter-question-counts-public'],
     queryFn: async () => {
       const rpc = await supabase.rpc('public_chapter_question_counts');
-      if (!rpc.error && Array.isArray(rpc.data)) {
-        const counts: Record<number, number> = {};
-        for (const row of rpc.data as { chapter_id: number; question_count: number }[]) {
-          counts[row.chapter_id] = row.question_count;
-        }
-        return counts;
-      }
-      const { data, error } = await supabase.from('questions').select('chapter_id').eq('review_status', 'PUBLISHED');
-      if (error) return {} as Record<number, number>;
+      if (rpc.error) throw rpc.error;
+      if (!Array.isArray(rpc.data)) throw new Error('Chapter question counts could not load.');
       const counts: Record<number, number> = {};
-      for (const question of data || []) counts[question.chapter_id] = (counts[question.chapter_id] || 0) + 1;
+      for (const row of rpc.data as { chapter_id: number; question_count: number }[]) {
+        counts[row.chapter_id] = row.question_count;
+      }
       return counts;
     },
   });
@@ -162,6 +157,15 @@ export function ChaptersPage() {
           </div>
         </div>
 
+        {countsError && !isLoading && !isError && (
+          <div className="rounded-2xl border border-amber-300/20 bg-amber-500/10 p-4 text-center text-amber-100">
+            <p>Chapter question counts could not load.</p>
+            <button type="button" onClick={() => refetchCounts()} className="mt-2 text-sm font-semibold underline">
+              Retry counts
+            </button>
+          </div>
+        )}
+
         {isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((item) => (
@@ -210,7 +214,7 @@ export function ChaptersPage() {
                     </div>
                     <h3 className="mb-2 font-bold text-navy-900">{chapter.name}</h3>
                     <p className="mb-4 text-sm text-navy-500">
-                      {count} {t('chapters.questionCount')}
+                      {countsError ? 'Question count unavailable' : `${count} ${t('chapters.questionCount')}`}
                     </p>
                     <Link to={practiceTo(chapter.id)} className="mt-auto">
                       <Button variant="outline" fullWidth>

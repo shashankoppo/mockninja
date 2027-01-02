@@ -53,6 +53,19 @@ export function CustomPracticePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [collapsedSubjects, setCollapsedSubjects] = useState<Set<string>>(new Set());
+  const { data: availableCount, isError: availableError } = useQuery({
+    queryKey: ['custom-available-questions', selected, difficulty],
+    enabled: selected.length > 0,
+    queryFn: async () => {
+      const { data, error: countError } = await supabase.rpc('student_published_question_count', {
+        p_chapter_ids: selected,
+        p_difficulty: difficulty,
+      });
+      if (countError) throw countError;
+      return typeof data === 'number' ? data : 0;
+    },
+  });
+  const notEnoughQuestions = selected.length > 0 && typeof availableCount === 'number' && availableCount < count;
 
   const grouped = useMemo(() => {
     const map = new Map<string, { id: number; name: string }[]>();
@@ -123,6 +136,10 @@ export function CustomPracticePage() {
     }
     if (bankExhausted) {
       setError('Your plan has no question-bank DPPs left this month.');
+      return;
+    }
+    if (notEnoughQuestions) {
+      setError(`Only ${availableCount} published questions match these chapters and difficulty. Choose a smaller set.`);
       return;
     }
     setSubmitting(true);
@@ -340,10 +357,16 @@ export function CustomPracticePage() {
 
             <div className="flex flex-col gap-3 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-navy-400">
-                {selected.length === 0 ? 'Pick at least one chapter to continue.' : `${count} questions from ${selected.length} chapter${selected.length > 1 ? 's' : ''}`}
+                {selected.length === 0
+                  ? 'Pick at least one chapter to continue.'
+                  : availableError
+                    ? 'Could not count published questions for these chapters.'
+                    : typeof availableCount === 'number'
+                      ? `${availableCount} published questions match. Requesting ${count} from ${selected.length} chapter${selected.length > 1 ? 's' : ''}.`
+                      : `${count} questions from ${selected.length} chapter${selected.length > 1 ? 's' : ''}`}
               </p>
-              <Button onClick={handleBuild} loading={submitting} disabled={selected.length === 0 || submitting || bankExhausted}>
-                {submitting ? 'Building DPP' : 'Build and start DPP'}
+              <Button onClick={handleBuild} loading={submitting} disabled={selected.length === 0 || submitting || bankExhausted || notEnoughQuestions}>
+                {submitting ? 'Building DPP' : bankExhausted ? 'Monthly DPP allowance used' : notEnoughQuestions ? 'Not enough published questions' : 'Build and start DPP'}
               </Button>
             </div>
           </CardContent>

@@ -15,7 +15,7 @@ const trustAreas = [
 const partnerAreas = [
   { icon: BrainCircuit, title: 'AI-Powered Question Generation', text: 'ELSxGlobal sponsors the AI implementation behind Mock Ninja — multi-provider LLM integration for generating questions, DPPs, and mock tests, with automated validation and a full cost-tracking ledger. Every AI-generated question is reviewed by an admin before students see it.' },
   { icon: ShieldCheck, title: 'Server-Side Security Architecture', text: 'All exam grading happens on the server through edge functions — never in the browser. Row-level security policies protect every database table, and SECURITY DEFINER functions enforce privileged mutations with deny-by-default access control.' },
-  { icon: Server, title: 'Exam Integrity & Proctoring', text: 'Tab-switch detection, watermarking, and integrity event logging are provisioned by ELSxGlobal to keep the practice environment fair and tamper-resistant.' },
+  { icon: Server, title: 'Exam Integrity & Proctoring', text: 'Tab-switch detection, watermarking, and integrity event logging record what happened during a practice attempt so staff can review it. These signals do not automatically fail a student.' },
   { icon: Cloud, title: 'Cloud Provisioning & Scalability', text: 'Containerized deployment via Docker with nginx, automated cron-based daily mock generation, real-time leaderboard sync, and health-checked infrastructure built to handle exam-load reliably.' },
 ];
 

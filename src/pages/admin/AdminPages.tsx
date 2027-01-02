@@ -1491,9 +1491,9 @@ export function AdminSupportPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => updateInquiry(selected.id, { public_reply: selected.public_reply || '', status: 'RESOLVED' })}
-                    disabled={savingId === selected.id || !(selected.public_reply || '').trim()}
+                    disabled={savingId === selected.id}
                   >
-                    Reply and resolve
+                    { (selected.public_reply || '').trim() ? 'Reply and resolve' : 'Mark resolved' }
                   </Button>
                 </div>
               </div>
@@ -1744,7 +1744,7 @@ export function AdminSettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Feature Toggles</CardTitle>
-            <CardDescription>Enable or disable features visible to students. Changes take effect immediately.</CardDescription>
+            <CardDescription>Only toggles that the app actually reads are listed. Email OTP is the live control on this page.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {settingsError ? (

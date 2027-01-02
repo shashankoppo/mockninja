@@ -15,8 +15,7 @@ export async function fetchHasEliteAccess(userId: string): Promise<boolean> {
   return (rows || []).some((row) => {
     const plan = Array.isArray(row.plan) ? row.plan[0] : row.plan;
     const slug = String((plan as { slug?: string } | null)?.slug || '');
-    const price = Number((plan as { price_inr?: number } | null)?.price_inr ?? 0);
     const expires = row.expires_at ? new Date(row.expires_at).getTime() : null;
-    return (slug === 'elite' || price >= 999) && (expires == null || expires > now);
+    return slug === 'elite' && (expires == null || expires > now);
   });
 }

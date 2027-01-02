@@ -26,12 +26,6 @@ interface SubPlan {
   bank_dpp_monthly_quota?: number | null;
 }
 
-const FALLBACK_PLANS: SubPlan[] = [
-  { id: 'f', name: 'Free', slug: 'free', description: 'Start building your practice habit.', price_inr: 0, billing_period: 'MONTHLY', features_json: ['Daily practice set', '5 question-bank DPPs each month', 'Chapter practice within the monthly DPP allowance', 'Free mock tests', '2 AI DPPs each month'], is_active: true, sort_order: 0, mock_quota: null, ai_dpp_monthly_quota: 2, bank_dpp_monthly_quota: 5 },
-  { id: 'p', name: 'Pro', slug: 'pro', description: 'Go deeper with complete JEE practice tools.', price_inr: 499, billing_period: 'MONTHLY', features_json: ['Everything in Free', '30 question-bank DPPs each month', 'Premium mock tests', 'Full performance analytics', 'Rank predictor and revision vault', 'Previous-year paper downloads', '15 AI DPPs each month'], is_active: true, sort_order: 1, mock_quota: null, ai_dpp_monthly_quota: 15, bank_dpp_monthly_quota: 30 },
-  { id: 'e', name: 'Elite', slug: 'elite', description: 'Maximum prep with everything unlocked.', price_inr: 999, billing_period: 'MONTHLY', features_json: ['Everything in Pro', 'Unlimited question-bank DPPs', '40 AI DPPs each month', 'Personalised study plan', 'Priority support'], is_active: true, sort_order: 2, mock_quota: null, ai_dpp_monthly_quota: 40, bank_dpp_monthly_quota: null },
-];
-
 function periodLabel(billing: string): string {
   if (billing === 'YEARLY') return '/year';
   if (billing === 'QUARTERLY') return '/quarter';
@@ -43,8 +37,8 @@ function periodLabel(billing: string): string {
 export function PricingPage() {
   const { t } = useTranslation();
   const { session } = useAuth();
-  const { data: plans, isLoading } = useSubscriptionPlans();
-  const activePlans = (plans && plans.length > 0 ? plans : FALLBACK_PLANS) as SubPlan[];
+  const { data: plans, isLoading, isError, refetch } = useSubscriptionPlans();
+  const activePlans = (plans ?? []) as SubPlan[];
   const popularSlug = 'pro';
 
   return (
@@ -55,8 +49,17 @@ export function PricingPage() {
           <h1 className="mt-3 text-3xl font-bold text-navy-900 govt-heading sm:text-4xl">{t('pricing.title')}</h1>
           <p className="mx-auto mt-3 max-w-xl text-navy-500">{t('pricing.subtitle')}</p>
           {isLoading && <p className="mt-2 text-xs text-navy-400">Loading the latest plan details…</p>}
+          {isError && (
+            <p className="mt-2 text-sm text-red-600">
+              Live plan prices could not load.{' '}
+              <button type="button" onClick={() => { void refetch(); }} className="font-semibold underline">Try again</button>
+            </p>
+          )}
         </div>
 
+        {isError ? null : !isLoading && activePlans.length === 0 ? (
+          <p className="text-center text-sm text-navy-500">Plans will appear here once they are published.</p>
+        ) : isLoading ? null : (
         <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2 lg:grid-cols-3">
           {activePlans.map((plan) => {
             const isFree = isFreePlan(plan);
@@ -119,6 +122,7 @@ export function PricingPage() {
             );
           })}
         </div>
+        )}
       </div>
     </PortalOrPublicLayout>
   );

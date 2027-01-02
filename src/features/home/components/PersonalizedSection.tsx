@@ -71,11 +71,11 @@ export function PersonalizedSection() {
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-govt-200 bg-govt-50 p-5">
             <p className="text-xs text-govt-600">{t('home.yourAvgScore')}</p>
-            <p className="mt-1 text-2xl font-bold text-govt-800 govt-heading">{data.avgScore.toFixed(1)}</p>
+            <p className="mt-1 text-2xl font-bold text-govt-800 govt-heading">{data.avgScore.toFixed(1)}%</p>
           </div>
           <div className="rounded-xl border border-saffron-200 bg-saffron-50 p-5">
             <p className="text-xs text-saffron-700">{t('home.yourBestScore')}</p>
-            <p className="mt-1 text-2xl font-bold text-saffron-800 govt-heading">{data.bestScore.toFixed(1)}</p>
+            <p className="mt-1 text-2xl font-bold text-saffron-800 govt-heading">{data.bestScore.toFixed(1)}%</p>
           </div>
           <div className="rounded-xl border border-india-200 bg-india-50 p-5">
             <p className="text-xs text-india-700">{t('home.mocksTaken')}</p>

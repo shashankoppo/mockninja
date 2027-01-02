@@ -207,7 +207,7 @@ export function AdminProctoringPage() {
                       <td className="px-4 py-3 text-xs text-navy-300">{att.integrity_outcome ? humanizeStatus(att.integrity_outcome) : 'No decision'}</td>
                       <td className="px-4 py-3 text-xs text-navy-400">{new Date(att.started_at).toLocaleString()}</td>
                       <td className="px-4 py-3 text-right">
-                        <Link to={`/admin/attempts/${att.id}`} className="text-xs font-semibold text-govt-300 underline">Review</Link>
+                        <Link to={`/admin/integrity?attempt=${att.id}`} className="text-xs font-semibold text-govt-300 underline">Review</Link>
                       </td>
                     </tr>
                   ))}

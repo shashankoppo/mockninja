@@ -208,7 +208,7 @@ export function AdminReconciliationPage() {
                 </div>
                 <div>
                   <p className="text-2xl font-bold text-white">{(transactions || []).length}</p>
-                  <p className="text-xs text-navy-400">Total in View</p>
+                  <p className="text-xs text-navy-400">Rows on this page</p>
                 </div>
               </div>
             </CardContent>

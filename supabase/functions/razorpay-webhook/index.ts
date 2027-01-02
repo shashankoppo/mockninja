@@ -134,7 +134,7 @@ async function activateCapturedPayment(
         payment_method: paymentMethod?.toUpperCase() || "RAZORPAY",
       })
       .eq("id", txn.id)
-      .in("status", ["PENDING", "FAILED"])
+      .in("status", ["PENDING", "FAILED", "CANCELLED"])
       .select("id")
       .maybeSingle();
     if (!claimed) return { activated: false, claimed_now: false };
@@ -383,6 +383,16 @@ Deno.serve(async (req: Request) => {
 
     if (!txn) {
       console.error("No transaction found for razorpay_order_id:", razorpayOrderId);
+      await supabase.from("audit_log").insert({
+        actor_id: null,
+        action: "PAYMENT_WEBHOOK_UNMATCHED",
+        target: razorpayOrderId,
+        after_value: {
+          event,
+          razorpay_payment_id: razorpayPaymentId ?? null,
+          payment_status: paymentStatus ?? null,
+        },
+      });
       return new Response(JSON.stringify({ received: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -452,7 +462,7 @@ Deno.serve(async (req: Request) => {
           updated_at: new Date().toISOString(),
         })
         .eq("id", txn.id)
-        .in("status", ["PENDING", "FAILED"])
+        .in("status", ["PENDING", "FAILED", "CANCELLED"])
         .select("id")
         .maybeSingle();
       if (!failed) {

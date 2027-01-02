@@ -2,33 +2,11 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { corsHeadersFor } from "../_shared/cors.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { deliverMail, dispatchPendingMail, escapeHtml, isMissingSchema, renderProductEmail, siteUrl } from "../_shared/mail.ts";
+import { requireAal2, resolveStudentGate } from "../_shared/access.ts";
 
 function isMissingRpc(error: { message?: string; code?: string } | null) {
   const message = error?.message || "";
   return error?.code === "PGRST202" || /could not find the function|schema cache/i.test(message);
-}
-
-async function resolveStudentGate(
-  client: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string; code?: string } | null }>; from: (table: string) => any },
-  userId: string,
-): Promise<{ error?: string; message?: string | null }> {
-  const { data, error } = await client.rpc("student_product_gate", { p_user: userId });
-  if (!error) return { message: typeof data === "string" && data ? data : null };
-  if (!isMissingRpc(error)) return { error: "Could not confirm account access. Try again." };
-  const preferred = await client.from("profiles").select("role, status, birth_year, guardian_consent_at").eq("id", userId).maybeSingle();
-  const profile = preferred.error
-    ? (await client.from("profiles").select("role, birth_year, guardian_consent_at").eq("id", userId).maybeSingle()).data
-    : preferred.data;
-  if (!profile) return { error: "Your profile could not be found." };
-  if (profile.status === "SUSPENDED") return { message: "Your account is suspended." };
-  if (profile.role === "ADMIN") return { message: null };
-  if (profile.birth_year == null) return { message: "Finish onboarding before using this feature." };
-  const year = new Date().getFullYear();
-  if (profile.birth_year > year || profile.birth_year < year - 90) return { message: "Enter a valid birth year before using this feature." };
-  if (year - profile.birth_year < 18 && !profile.guardian_consent_at) {
-    return { message: "A parent or guardian must approve this account first." };
-  }
-  return { message: null };
 }
 
 type RazorpayConfig = {
@@ -132,7 +110,7 @@ async function activatePaidPlan(
   paymentId: string,
   signature: string,
   method: string | null,
-) {
+): Promise<boolean> {
   const { data: rpcResult, error: rpcError } = await admin.rpc("activate_paid_transaction", {
     p_transaction_id: txn.id,
     p_payment_id: paymentId,
@@ -149,10 +127,10 @@ async function activatePaidPlan(
       amount_inr?: number;
       user_id?: string;
     };
-    if (!result.activated) return;
+    if (!result.activated) return false;
     if (!result.claimed_now) {
       await dispatchPendingMail(admin, 10);
-      return;
+      return true;
     }
     const eventType = result.event || "PAYMENT_SUCCESS";
     const title = eventType === "PLAN_RENEWED" ? "Plan renewed" : eventType === "PLAN_UPGRADED" ? "Plan upgraded" : "Payment successful";
@@ -164,7 +142,7 @@ async function activatePaidPlan(
       title,
       `Your payment of ₹${result.amount_inr ?? txn.amount_inr} was successful. ${result.plan_name || "Your plan"} is now active.${until} This is a one-time payment for the selected period.`,
     );
-    return;
+    return true;
   }
   if (rpcError && !isMissingRpc(rpcError) && !isMissingSchema(rpcError)) throw rpcError;
 
@@ -179,7 +157,7 @@ async function activatePaidPlan(
         payment_method: method?.toUpperCase() || "RAZORPAY",
       })
       .eq("id", txn.id)
-      .in("status", ["PENDING", "FAILED"])
+      .in("status", ["PENDING", "FAILED", "CANCELLED"])
       .select("id")
       .maybeSingle();
     if (txnError) throw txnError;
@@ -187,11 +165,11 @@ async function activatePaidPlan(
       claimedNow = true;
     } else {
       const { data: latest } = await admin.from("transactions").select("status").eq("id", txn.id).maybeSingle();
-      if (latest?.status !== "SUCCESS") return;
+      if (latest?.status !== "SUCCESS") return false;
     }
   }
 
-  if (!txn.plan_id) return;
+  if (!txn.plan_id) return false;
 
   const { data: plan, error: planError } = await admin
     .from("subscription_plans")
@@ -199,7 +177,7 @@ async function activatePaidPlan(
     .eq("id", txn.plan_id)
     .maybeSingle();
   if (planError) throw planError;
-  if (!plan) return;
+  if (!plan) return false;
 
   const { data: alreadyActive } = await admin
     .from("user_subscriptions")
@@ -208,7 +186,7 @@ async function activatePaidPlan(
     .eq("status", "ACTIVE")
     .eq("razorpay_payment_id", paymentId)
     .maybeSingle();
-  if (alreadyActive) return;
+  if (alreadyActive) return true;
 
   const { data: current } = await admin
     .from("user_subscriptions")
@@ -250,7 +228,7 @@ async function activatePaidPlan(
 
   if (!claimedNow) {
     await dispatchPendingMail(admin, 10);
-    return;
+    return true;
   }
 
   const eventType = samePlan ? "PLAN_RENEWED" : upgrading ? "PLAN_UPGRADED" : "PAYMENT_SUCCESS";
@@ -263,6 +241,7 @@ async function activatePaidPlan(
     title,
     `Your payment of ₹${txn.amount_inr} was successful. ${plan.name} is now active.${until} This is a one-time payment for the selected period.`,
   );
+  return true;
 }
 
 Deno.serve(async (req: Request) => {
@@ -308,6 +287,19 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const userClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: `Bearer ${token}` } } },
+    );
+    const mfaError = await requireAal2(userClient);
+    if (mfaError) {
+      return new Response(JSON.stringify({ error: mfaError }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const body = await req.json();
 
     if (body?.action === "cancel") {
@@ -332,10 +324,15 @@ Deno.serve(async (req: Request) => {
       }
       if (pendingTxn.status === "PENDING") {
         await adminClient.from("transactions").update({
+          status: "CANCELLED",
           failure_reason: "Checkout closed; payment may still complete",
         }).eq("id", pendingTxn.id).eq("status", "PENDING");
       }
-      return new Response(JSON.stringify({ cancelled: false, pending: pendingTxn.status === "PENDING" }), {
+      return new Response(JSON.stringify({
+        cancelled: pendingTxn.status === "PENDING" || pendingTxn.status === "CANCELLED",
+        pending: false,
+        status: pendingTxn.status === "PENDING" ? "CANCELLED" : pendingTxn.status,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -628,7 +625,16 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      await activatePaidPlan(adminClient, txn, paymentId, signature, payment.method || "RAZORPAY");
+      const activated = await activatePaidPlan(adminClient, txn, paymentId, signature, payment.method || "RAZORPAY");
+      if (!activated) {
+        return new Response(JSON.stringify({
+          error: "Payment was captured, but the plan could not be activated yet. Check billing shortly.",
+          pending: true,
+        }), {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       return new Response(JSON.stringify({ verified: true, status: "SUCCESS" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -702,12 +708,6 @@ Deno.serve(async (req: Request) => {
     let promoCodeId: string | null = null;
     let referralDiscountInr = 0;
     let storedReferral: string | null = null;
-
-    const userClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: `Bearer ${token}` } } },
-    );
 
     if (promoCode && typeof promoCode === "string") {
       const { data: promoResult, error: promoErr } = await userClient.rpc("validate_promo_code", {
@@ -795,7 +795,13 @@ Deno.serve(async (req: Request) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      await activatePaidPlan(adminClient, freeTxn, `promo-${freeTxn.id}`, "", "PROMO");
+      const activated = await activatePaidPlan(adminClient, freeTxn, `promo-${freeTxn.id}`, "", "PROMO");
+      if (!activated) {
+        return new Response(JSON.stringify({ error: "The plan could not be activated. Try again." }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       return new Response(JSON.stringify({
         activated: true,
         amount: 0,

@@ -154,6 +154,7 @@ export function CheckoutPage() {
     },
   });
   const gatewayConfigured = gatewayStatus?.configured ?? null;
+  const gatewayPending = gatewayConfigured === null && !gatewayError;
   const paymentsOffline = gatewayConfigured === false || gatewayDown;
   const webhookMissing = gatewayStatus?.webhookConfigured === false;
 
@@ -299,6 +300,10 @@ export function CheckoutPage() {
       toast.error('Could not check the payment gateway. Please try again.');
       return;
     }
+    if (!zeroCheckout && gatewayPending) {
+      toast.error('Checking whether payments are available. Try again in a moment.');
+      return;
+    }
     if (!zeroCheckout && paymentsOffline) {
       toast.error('Payment gateway key is not configured.');
       return;
@@ -409,7 +414,7 @@ export function CheckoutPage() {
               },
               body: JSON.stringify({ action: 'cancel', txn_id: order.txnId }),
             });
-            toast.info('Checkout closed. If a payment was captured, the plan will activate automatically. Check billing before trying again.');
+            window.location.href = `/payment/failure?txn=${order.txnId}&state=cancelled`;
           },
         },
       });
@@ -550,7 +555,7 @@ export function CheckoutPage() {
             <Card className="border-white/10 bg-[#11121c]">
               <CardHeader>
                 <CardTitle className="text-base text-white">Payment Method</CardTitle>
-                <CardDescription className="text-navy-400">{paymentsOffline ? 'Payments are paused until the gateway is connected' : 'Pay securely via Razorpay'}</CardDescription>
+                <CardDescription className="text-navy-400">{gatewayPending ? 'Checking whether Razorpay is connected' : paymentsOffline ? 'Payments are paused until the gateway is connected' : 'Pay securely via Razorpay'}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.02] p-4">
@@ -691,9 +696,9 @@ export function CheckoutPage() {
                   </div>
                 </div>
 
-                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={paymentsOffline && totalAmount > 0 || gatewayError && totalAmount > 0 || downgradeBlocked}>
+                <Button variant="primary" fullWidth size="lg" onClick={handlePayment} loading={paying} disabled={(paymentsOffline || gatewayError || gatewayPending) && totalAmount > 0 || downgradeBlocked}>
                   <Lock className="h-4 w-4" />
-                  {totalAmount === 0 ? (paying ? 'Activating...' : 'Activate with promo') : gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payments open after Razorpay is connected' : downgradeBlocked ? 'Available after current plan ends' : paying ? 'Processing...' : renewingSame ? `Renew for ₹${totalAmount}` : `Pay ₹${totalAmount}`}
+                  {totalAmount === 0 ? (paying ? 'Activating...' : 'Activate with promo') : gatewayPending ? 'Checking payment gateway' : gatewayError ? 'Gateway check failed' : paymentsOffline ? 'Payments open after Razorpay is connected' : downgradeBlocked ? 'Available after current plan ends' : paying ? 'Processing...' : renewingSame ? `Renew for ₹${totalAmount}` : `Pay ₹${totalAmount}`}
                 </Button>
 
                 <p className="text-center text-xs text-navy-500">

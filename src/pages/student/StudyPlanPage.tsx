@@ -301,7 +301,7 @@ export function StudyPlanPage() {
     );
   }
 
-  if (isLoading) {
+  if (isLoading || completions.isLoading) {
     return (
       <StudentLayout>
         <div className="space-y-4">
@@ -317,6 +317,14 @@ export function StudyPlanPage() {
     return (
       <StudentLayout>
         <ErrorState title="Could not load your study plan" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} />
+      </StudentLayout>
+    );
+  }
+
+  if (completions.isError) {
+    return (
+      <StudentLayout>
+        <ErrorState title="Could not load this week's completed days" action={<Button variant="secondary" onClick={() => { void completions.refetch(); }}>Try again</Button>} />
       </StudentLayout>
     );
   }
@@ -354,7 +362,7 @@ export function StudyPlanPage() {
             </div>
             <div>
               <p className="text-2xl font-bold text-white">{avgScore}%</p>
-              <p className="text-xs text-navy-400">Avg score</p>
+              <p className="text-xs text-navy-400">Avg score · last 10</p>
             </div>
           </div>
           <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
@@ -372,7 +380,7 @@ export function StudyPlanPage() {
             </div>
             <div>
               <p className="text-2xl font-bold text-white">{weakChapterPool.length}</p>
-              <p className="text-xs text-navy-400">Weak chapters</p>
+              <p className="text-xs text-navy-400">Unrated or weak chapters</p>
             </div>
           </div>
         </div>
@@ -573,7 +581,7 @@ export function StudyPlanPage() {
                         {ch.subject} Practice — {ch.name}
                       </p>
                       <p className="text-xs text-navy-400">
-                        Focus on {ch.belt === 'UNRATED' ? 'new chapter' : `improve from ${Math.round(ch.score)}%`}
+                        Focus on {ch.belt === 'UNRATED' ? 'unrated chapter' : ch.belt === 'WHITE' || ch.belt === 'YELLOW' ? `weak chapter · ${Math.round(ch.score)}%` : `improve from ${Math.round(ch.score)}%`}
                       </p>
                     </div>
                   ))}

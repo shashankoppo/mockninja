@@ -203,7 +203,7 @@ export function PerformanceAnalytics() {
     { icon: Target, label: 'Overall Accuracy', value: `${data.overallAccuracy}%`, color: 'text-emerald-400', bg: 'bg-emerald-500/20' },
     { icon: Gauge, label: 'Avg Speed / Question', value: formatDuration(data.overallAvgTime), color: 'text-govt-400', bg: 'bg-govt-500/20' },
     { icon: TrendingUp, label: 'Best Score', value: `${data.bestPercentage}%`, color: 'text-saffron-400', bg: 'bg-saffron-500/20' },
-    { icon: BookOpen, label: 'Total Attempts', value: String(data.totalAttempts), color: 'text-india-400', bg: 'bg-india-500/20' },
+    { icon: BookOpen, label: 'Attempts in this window', value: String(data.totalAttempts), color: 'text-india-400', bg: 'bg-india-500/20' },
   ];
 
   const maxPct = 100;
@@ -243,7 +243,7 @@ export function PerformanceAnalytics() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2 text-white">
               <TrendingUp className="h-4 w-4 text-govt-400" />
-              Score Trend
+              Score trend · last {data.trend.length} attempts
             </CardTitle>
           </CardHeader>
           <CardContent>

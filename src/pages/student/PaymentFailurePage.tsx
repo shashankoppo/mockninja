@@ -42,15 +42,12 @@ export function PaymentFailurePage() {
     enabled: !!txnId,
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      const waiting = isPendingRoute || status === 'PENDING';
+      const waiting = isPendingRoute || status === 'PENDING' || status === 'CANCELLED';
       return waiting && pollCount < 20 ? 3000 : false;
     },
   });
 
   useEffect(() => {
-    if (txn?.status === 'PENDING' || (isPendingRoute && !txn)) {
-      setPollCount((c) => c + 1);
-    }
     if (txn?.status === 'SUCCESS') {
       void refreshStudentPlan().then(() => {
         void queryClient.invalidateQueries({ queryKey: ['paid-access'] });
@@ -58,12 +55,20 @@ export function PaymentFailurePage() {
       });
       navigate(`/payment/success?txn=${txnId}`, { replace: true });
     }
-  }, [txn?.status, isPendingRoute, txn, navigate, txnId, queryClient]);
+  }, [txn?.status, navigate, txnId, queryClient]);
+
+  useEffect(() => {
+    const waiting = isPendingRoute || txn?.status === 'PENDING' || txn?.status === 'CANCELLED';
+    if (!waiting || pollCount >= 20) return;
+    const timer = window.setTimeout(() => setPollCount((count) => count + 1), 3000);
+    return () => window.clearTimeout(timer);
+  }, [isPendingRoute, txn?.status, pollCount]);
 
   const isPending = isPendingRoute || txn?.status === 'PENDING';
-  const Icon = isCancelled && !isPending ? Ban : isPending ? Clock : XCircle;
-  const title = isCancelled && !isPending ? 'Payment Cancelled' : isPending ? 'Payment Pending' : 'Payment Failed';
-  const message = isCancelled && !isPending
+  const cancelledView = (isCancelled || txn?.status === 'CANCELLED') && txn?.status !== 'SUCCESS';
+  const Icon = cancelledView && !isPending ? Ban : isPending ? Clock : XCircle;
+  const title = cancelledView && !isPending ? 'Payment Cancelled' : isPending ? 'Payment Pending' : 'Payment Failed';
+  const message = cancelledView && !isPending
     ? 'Checkout was closed. If a payment was captured, this page will update after verification.'
     : isPending
       ? (pollCount >= 20
@@ -76,8 +81,8 @@ export function PaymentFailurePage() {
       <div className="mx-auto max-w-lg py-8">
         <Card className="border-white/10 bg-[#11121c]">
           <CardContent className="p-8 text-center">
-            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${isCancelled && !isPending ? 'bg-white/10' : isPending ? 'bg-amber-500/15' : 'bg-vibe-500/15'}`}>
-              <Icon className={`h-9 w-9 ${isCancelled && !isPending ? 'text-navy-400' : isPending ? 'text-amber-400' : 'text-vibe-400'}`} />
+            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${cancelledView && !isPending ? 'bg-white/10' : isPending ? 'bg-amber-500/15' : 'bg-vibe-500/15'}`}>
+              <Icon className={`h-9 w-9 ${cancelledView && !isPending ? 'text-navy-400' : isPending ? 'text-amber-400' : 'text-vibe-400'}`} />
             </div>
             <h1 className="text-2xl font-bold text-white">{title}</h1>
             <p className="mt-2 text-sm text-navy-400">{message}</p>
@@ -106,14 +111,14 @@ export function PaymentFailurePage() {
                 <div className="flex justify-between">
                   <span className="text-navy-400">Status</span>
                   <Badge variant={isPending ? 'warning' : 'error'}>
-                    {isCancelled && !isPending ? 'CANCELLED' : isPending ? 'PENDING' : 'FAILED'}
+                    {cancelledView && !isPending ? 'CANCELLED' : isPending ? 'PENDING' : 'FAILED'}
                   </Badge>
                 </div>
               </div>
             )}
 
             <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-              {isCancelled && !isPending ? (
+              {cancelledView && !isPending ? (
                 <>
                   <Button variant="primary" onClick={() => navigate('/subscription')}>
                     <RotateCcw className="h-4 w-4" /> Browse Plans

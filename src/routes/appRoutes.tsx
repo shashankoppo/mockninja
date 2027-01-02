@@ -212,8 +212,8 @@ export const appRoutes: AppRoute[] = [
   { path: '/billing/transactions', element: withAuth(<BillingPage />) },
   { path: '/dashboard/billing', element: withAuth(<BillingPage />) },
   { path: '/report-question', element: withAuth(<ReportQuestionPage />) },
-  { path: '/series', element: withAuth(<TestSeriesPage />) },
-  { path: '/test-series', element: withAuth(<TestSeriesPage />) },
+  { path: '/series', element: withSuspense(<TestSeriesPage />) },
+  { path: '/test-series', element: withSuspense(<TestSeriesPage />) },
   { path: '/analytics', element: withAuth(<AnalyticsPage />) },
 
   // Admin

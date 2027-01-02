@@ -164,12 +164,16 @@ export function AccountPage() {
     return plan;
   })();
 
+  const scoredAttempts = (attempts || []).map((a: { score?: number; mock_test: { total_marks?: number } | { total_marks?: number }[] | null }) => {
+    const mt = firstRelation(a.mock_test);
+    return mt?.total_marks ? Math.round(((a.score ?? 0) / mt.total_marks) * 100) : 0;
+  });
   const totalAttempts = (attempts || []).length;
   const avgScore = totalAttempts > 0
-    ? Math.round((attempts || []).reduce((s: number, a: { score?: number }) => s + (a.score ?? 0), 0) / totalAttempts)
+    ? Math.round(scoredAttempts.reduce((s: number, pct: number) => s + pct, 0) / totalAttempts)
     : 0;
   const bestScore = totalAttempts > 0
-    ? Math.max(...(attempts || []).map((a: { score?: number }) => a.score ?? 0))
+    ? Math.max(...scoredAttempts)
     : 0;
 
   const referralCode = profile?.referral_code || '';
@@ -181,8 +185,8 @@ export function AccountPage() {
 
   const stats = [
     { icon: Target, label: 'Tests Taken', value: totalAttempts, color: 'text-govt-300', bg: 'bg-govt-500/15' },
-    { icon: TrendingUp, label: 'Avg Score', value: avgScore, color: 'text-emerald-300', bg: 'bg-emerald-500/15' },
-    { icon: Award, label: 'Best Score', value: bestScore, color: 'text-amber-300', bg: 'bg-amber-500/15' },
+    { icon: TrendingUp, label: 'Avg Score', value: `${avgScore}%`, color: 'text-emerald-300', bg: 'bg-emerald-500/15' },
+    { icon: Award, label: 'Best Score', value: `${bestScore}%`, color: 'text-amber-300', bg: 'bg-amber-500/15' },
     { icon: Award, label: 'Chapters Rated', value: masteryError ? '—' : ((masteryCount as { rated: number })?.rated ?? 0), color: 'text-navy-200', bg: 'bg-white/10' },
   ];
 

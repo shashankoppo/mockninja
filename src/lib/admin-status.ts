@@ -35,7 +35,7 @@ export function useAdminQueue() {
         count(head('question_reports').in('status', ['OPEN', 'IN_REVIEW'])),
         count(head('refund_requests').eq('status', 'OPEN')),
         count(head('deletion_requests').in('status', ['REQUESTED', 'SCHEDULED'])),
-        count(head('transactions').or(`status.eq.AMOUNT_MISMATCH,and(status.eq.PENDING,created_at.lt.${staleBefore})`)),
+        count(head('transactions').or(`status.eq.AMOUNT_MISMATCH,status.eq.FAILED,and(status.eq.PENDING,created_at.lt.${staleBefore})`)),
         count(head('mail_outbox').in('status', ['failed', 'bounced'])),
         count(head('questions').eq('review_status', 'REVIEW')),
         count(head('mock_tests').eq('status', 'DRAFT').eq('visibility', 'PUBLIC').is('owner_user_id', null)),

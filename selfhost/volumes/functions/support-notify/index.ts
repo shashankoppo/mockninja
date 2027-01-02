@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
 import { corsHeadersFor } from "../_shared/cors.ts";
+import { requireAal2 } from "../_shared/access.ts";
 import {
   allowMailRate,
   deliverMail,
@@ -99,6 +100,13 @@ Deno.serve(async (req: Request) => {
       if (!user) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), {
           status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const mfaError = await requireAal2(userClient);
+      if (mfaError) {
+        return new Response(JSON.stringify({ error: mfaError }), {
+          status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }

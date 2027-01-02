@@ -108,7 +108,7 @@ export function TodayPanel({ compact = false }: { compact?: boolean }) {
     enabled: !!user && !!dailyMock,
   });
 
-  const { data: wrongCount } = useQuery({
+  const { data: wrongCount, isPending: wrongCountPending } = useQuery({
     queryKey: ['today-panel-wrong', user?.id],
     queryFn: async () => {
       if (!user) return 0;
@@ -167,7 +167,7 @@ export function TodayPanel({ compact = false }: { compact?: boolean }) {
   const tabs: TabDef[] = [
     { key: 'target', label: 'Target Mock', icon: Zap },
     { key: 'dpp', label: 'Daily Practice', icon: CheckCircle2 },
-    ...((wrongCount ?? 0) > 0 ? [{ key: 'mistakes' as const, label: 'Redo mistakes', icon: RotateCcw }] : []),
+    ...(!wrongCountPending && (wrongCount ?? 0) > 0 ? [{ key: 'mistakes' as const, label: 'Redo mistakes', icon: RotateCcw }] : []),
     ...((focusTopics ?? []).length > 0 ? [{ key: 'focus' as const, label: 'Focus topics', icon: Target }] : []),
   ];
   const activeDef = tabs.find((tb) => tb.key === activeTab) ?? tabs[0];
@@ -272,7 +272,7 @@ export function TodayPanel({ compact = false }: { compact?: boolean }) {
       icon={RotateCcw}
       tone="amber"
       title="Re-attempt your mistakes"
-      description={`${wrongCount ?? 0} questions ready for focused practice`}
+      description={wrongCountPending ? 'Checking mistakes…' : `${wrongCount ?? 0} questions ready for focused practice`}
       action={
         <Button variant="primary" onClick={handleReattempt} disabled={reattempting} loading={reattempting}>
           <RotateCcw className="h-4 w-4" /> Reattempt

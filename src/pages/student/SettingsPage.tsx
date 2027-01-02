@@ -298,13 +298,23 @@ export function SettingsPage() {
 
   const exportData = async () => {
     if (!user) return;
-    const [attempts, responses, mastery, focus] = await Promise.all([
-      supabase.from('attempts').select('*').eq('user_id', user.id),
-      supabase.from('responses').select('*, attempt:attempt_id ( id )').in('attempt_id',
-        (await supabase.from('attempts').select('id').eq('user_id', user.id)).data?.map(a => a.id) || []),
+    const attempts = await supabase.from('attempts').select('*').eq('user_id', user.id);
+    if (attempts.error) {
+      toast.error(attempts.error.message || 'Could not export your attempts.');
+      return;
+    }
+    const attemptIds = (attempts.data || []).map((row) => row.id);
+    const [responses, mastery, focus] = await Promise.all([
+      attemptIds.length
+        ? supabase.from('responses').select('*, attempt:attempt_id ( id )').in('attempt_id', attemptIds)
+        : Promise.resolve({ data: [], error: null }),
       supabase.from('mastery_scores').select('*').eq('user_id', user.id),
       supabase.from('student_focus_topics').select('*').eq('user_id', user.id),
     ]);
+    if (responses.error || mastery.error || focus.error) {
+      toast.error(responses.error?.message || mastery.error?.message || focus.error?.message || 'Could not export your data.');
+      return;
+    }
 
     const data = {
       profile,
@@ -319,7 +329,7 @@ export function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `nta-rankers-data-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `mockninja-data-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success(t('settings.exportDone'));

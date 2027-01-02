@@ -100,7 +100,16 @@ export function AdminIntegrityAttemptPanel({ attemptId, events, attemptStartedAt
       setError(rpcError.message);
       return;
     }
-    toast.success(outcome === 'INVALIDATED' ? 'Attempt invalidated and score set to 0' : 'Integrity outcome saved');
+    toast.success(
+      outcome === 'INVALIDATED'
+        ? 'Attempt invalidated and score set to 0'
+        : outcome === 'PENALTY'
+          ? 'Penalty applied: submitted score reduced by 25%'
+          : 'Integrity outcome saved',
+    );
+    void queryClient.invalidateQueries({ queryKey: ['admin-integrity-attempts'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-integrity-events'] });
+    void queryClient.invalidateQueries({ queryKey: ['admin-proctoring'] });
   };
 
   return (
@@ -160,12 +169,12 @@ export function AdminIntegrityAttemptPanel({ attemptId, events, attemptStartedAt
 
           <div className="space-y-3 rounded-lg border border-navy-200 p-4">
             <h2 className="text-sm font-semibold text-navy-800">Outcome</h2>
-            <p className="text-xs text-navy-500">Record a note, a penalty note, or invalidate the attempt. Invalidating zeros a submitted score.</p>
+            <p className="text-xs text-navy-500">Record a note, apply a 25% score penalty, or invalidate the attempt. Invalidating zeros a submitted score.</p>
             <label className="block space-y-1.5 text-sm font-medium text-navy-700">
               Outcome
               <select value={outcome} onChange={(e) => setOutcome(e.target.value as 'NOTE' | 'INVALIDATED' | 'PENALTY')} className={INPUT_CLASS}>
                 <option value="NOTE">Note only</option>
-                <option value="PENALTY">Penalty noted</option>
+                <option value="PENALTY">Apply 25% score penalty</option>
                 <option value="INVALIDATED">Invalidate attempt</option>
               </select>
             </label>

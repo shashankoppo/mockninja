@@ -117,7 +117,10 @@ export function SolutionsPage() {
             <h1 className="text-lg font-semibold text-navy-900">Solutions unavailable</h1>
             <p className="mt-1 text-sm text-navy-500">{error || t('exam.loadError')}</p>
           </div>
-          <Button variant="outline" onClick={() => navigate('/mocks')}>{t('results.backToMocks')}</Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button variant="outline" onClick={() => navigate('/attempted-tests')}>Open attempted tests</Button>
+            <Button variant="outline" onClick={() => navigate('/mocks')}>{t('results.backToMocks')}</Button>
+          </div>
         </div>
       </StudentLayout>
     );
