@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardCheck, RefreshCw, Save } from 'lucide-react';
+import { ClipboardCheck, RefreshCw, Save, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
@@ -47,18 +47,22 @@ const statusVariant: Record<Exclude<ReportStatus, 'ALL'>, 'warning' | 'success' 
 export function AdminQuestionReportsPage() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<ReportStatus>('OPEN');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { status: Exclude<ReportStatus, 'ALL'>; admin_note: string }>>({});
 
   const { data: reports, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-question-reports', statusFilter],
+    queryKey: ['admin-question-reports', statusFilter, search, page],
     queryFn: async () => {
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
       let query = supabase
         .from('question_reports')
         .select('id, user_id, question_id, attempt_id, mock_test_id, reason, details, status, admin_note, created_at, resolved_at, mock_test:mock_test_id(title)')
         .order('created_at', { ascending: false })
-        .limit(100);
+        .range(page * 50, page * 50 + 49);
       if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
+      if (term) query = query.or(`reason.ilike.%${term}%,details.ilike.%${term}%`);
       const { data, error } = await query;
       if (error) throw error;
       const rows = (data || []) as unknown as QuestionReport[];
@@ -110,12 +114,18 @@ export function AdminQuestionReportsPage() {
           <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className="h-4 w-4" /> Refresh</Button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {statusOptions.map((status) => (
-            <button key={status} onClick={() => setStatusFilter(status)} className={cn('rounded-full px-3 py-1.5 text-xs font-semibold transition-colors', statusFilter === status ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-300 hover:bg-white/15 hover:text-white')}>
-              {status === 'ALL' ? 'All reports' : status.replace('_', ' ')}
-            </button>
-          ))}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap gap-2">
+            {statusOptions.map((status) => (
+              <button key={status} onClick={() => { setStatusFilter(status); setPage(0); }} className={cn('rounded-full px-3 py-1.5 text-xs font-semibold transition-colors', statusFilter === status ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-300 hover:bg-white/15 hover:text-white')}>
+                {status === 'ALL' ? 'All reports' : status.replace('_', ' ')}
+              </button>
+            ))}
+          </div>
+          <label className="relative sm:ml-auto sm:w-72">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+            <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search reason or details" className="w-full rounded-lg border border-white/15 bg-white/5 py-2 pl-9 pr-3 text-sm text-white" />
+          </label>
         </div>
 
         {isError ? <ErrorState title="Could not load question reports" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
@@ -137,7 +147,8 @@ export function AdminQuestionReportsPage() {
                       </div>
                       <div className="flex flex-col items-end gap-1 text-right">
                         <Link to={`/admin/questions?id=${report.question_id}`} className="font-mono text-[10px] text-govt-300 underline">Open question {report.question_id.slice(0, 8)}…</Link>
-                        {report.mock_test_id && <Link to="/admin/mocks" className="text-[10px] text-govt-300 underline">{firstRel(report.mock_test)?.title || 'Open mock'}</Link>}
+                        {report.mock_test_id && <Link to={`/admin/mocks?id=${report.mock_test_id}`} className="text-[10px] text-govt-300 underline">{firstRel(report.mock_test)?.title || 'Open mock'}</Link>}
+                        <Link to={`/admin/users/${report.user_id}`} className="text-[10px] text-govt-300 underline">Student profile</Link>
                         {report.attempt_id && <Link to={`/admin/attempts/${report.attempt_id}`} className="text-[10px] text-govt-300 underline">Review attempt</Link>}
                       </div>
                     </div>
@@ -152,6 +163,11 @@ export function AdminQuestionReportsPage() {
               );
             })}
             {(!reports || reports.length === 0) && <Card><CardContent className="flex flex-col items-center p-10 text-center"><ClipboardCheck className="h-10 w-10 text-emerald-300" /><p className="mt-3 font-semibold text-white">No reports in this view</p><p className="mt-1 text-sm text-navy-400">New student feedback will appear here automatically.</p></CardContent></Card>}
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {page + 1}</span>
+              <Button variant="outline" size="sm" disabled={(reports || []).length < 50} onClick={() => setPage((current) => current + 1)}>Next</Button>
+            </div>
           </div>
         )}
       </div>

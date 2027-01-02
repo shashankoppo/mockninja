@@ -13,7 +13,7 @@ async function count(query: PromiseLike<CountResult>): Promise<number | null> {
   return result.error ? null : result.count ?? 0;
 }
 
-const head = (table: string) => supabase.from(table).select('*', { count: 'exact', head: true });
+const head = (table: string, columns = '*') => supabase.from(table).select(columns, { count: 'exact', head: true });
 
 export interface AdminQueue {
   badges: Record<AdminNavBadge, number | null>;
@@ -30,7 +30,7 @@ export function useAdminQueue() {
     queryFn: async () => {
       const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
       const [support, ai, reports, refunds, deletions, recon, mail, review, drafts, expiring] = await Promise.all([
-        count(head('support_inquiries').in('status', ['OPEN', 'IN_PROGRESS'])),
+        count(head('staff_support_inquiries', 'id').in('status', ['OPEN', 'IN_PROGRESS'])),
         count(head('questions').eq('source', 'AI_GENERATED').eq('review_status', 'REVIEW')),
         count(head('question_reports').in('status', ['OPEN', 'IN_REVIEW'])),
         count(head('refund_requests').eq('status', 'OPEN')),
@@ -61,14 +61,14 @@ export function useAdminQueue() {
 }
 
 export const ADMIN_QUEUE_LABEL: Record<AdminNavBadge, { label: string; action: string; to: string; urgent: boolean }> = {
-  'open-inquiries': { label: 'Open support tickets', action: 'Reply', to: '/admin/support', urgent: true },
+  'open-inquiries': { label: 'Open support tickets', action: 'Reply', to: '/admin/support?status=OPEN', urgent: true },
   refunds: { label: 'Refund requests', action: 'Decide', to: '/admin/transactions', urgent: true },
   reconciliation: { label: 'Stuck or mismatched payments', action: 'Resolve', to: '/admin/reconciliation', urgent: true },
   deletions: { label: 'Account deletion requests', action: 'Review', to: '/admin/users/deletions', urgent: true },
   'failed-mail': { label: 'Failed or bounced emails', action: 'Inspect', to: '/admin/mail', urgent: true },
   'question-reports': { label: 'Reported questions', action: 'Fix', to: '/admin/question-reports', urgent: false },
   'ai-review': { label: 'AI questions to review', action: 'Review', to: '/admin/ai', urgent: false },
-  'expiring-subscriptions': { label: 'Paid plans ending soon', action: 'View', to: '/admin/user-subscriptions', urgent: false },
+  'expiring-subscriptions': { label: 'Paid plans ending soon', action: 'View', to: '/admin/user-subscriptions?filter=EXPIRING', urgent: false },
 };
 
 export function useMaintenanceMode() {
@@ -146,6 +146,28 @@ export function useAdminContentStatus() {
         invoiceReady: Boolean(String(siteValue.legal_entity_name ?? '').trim() && String(siteValue.gstin ?? '').trim()),
         siteReady: Boolean(site.data),
       };
+    },
+  });
+}
+
+export function useAdminDailyOps() {
+  return useQuery({
+    queryKey: ['admin-daily-ops'],
+    staleTime: 30_000,
+    queryFn: async () => {
+      const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const soon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const minorYear = new Date().getFullYear() - 18;
+      const [pendingGuardian, suspended, inProgress, signupsToday, inactiveWeek, expiringSoon] = await Promise.all([
+        count(head('profiles', 'id').eq('role', 'STUDENT').is('guardian_consent_at', null).gt('birth_year', minorYear)),
+        count(head('profiles', 'id').eq('status', 'SUSPENDED')),
+        count(head('attempts', 'id').eq('status', 'IN_PROGRESS')),
+        count(head('profiles', 'id').eq('role', 'STUDENT').gte('created_at', dayAgo)),
+        count(head('profiles', 'id').eq('role', 'STUDENT').eq('status', 'ACTIVE').or(`last_active_at.is.null,last_active_at.lt.${weekAgo}`)),
+        count(head('user_subscriptions', 'id').eq('status', 'ACTIVE').gte('expires_at', new Date().toISOString()).lte('expires_at', soon)),
+      ]);
+      return { pendingGuardian, suspended, inProgress, signupsToday, inactiveWeek, expiringSoon };
     },
   });
 }

@@ -339,7 +339,9 @@ export function AdminMocksPage() {
       if (categoryFilter === 'DPP' && !catLower.includes('dpp')) return false;
       if (categoryFilter !== 'PYQ' && categoryFilter !== 'DPP' && catLower !== filterLower) return false;
     }
-    if (mockSearch && !m.title.toLowerCase().includes(mockSearch.toLowerCase())) return false;
+    if (mockSearch && !m.title.toLowerCase().includes(mockSearch.toLowerCase()) && m.id !== mockSearch) return false;
+    const focusId = searchParams.get('id');
+    if (focusId && m.id !== focusId) return false;
     return true;
   });
 

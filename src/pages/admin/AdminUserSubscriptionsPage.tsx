@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -12,7 +13,7 @@ import { isMissingSchemaError } from '@/lib/schema-fallback';
 import { RefreshCw, Search, XCircle } from 'lucide-react';
 import { searchTerm, type PersonRef } from '@/lib/admin-data';
 
-type StatusFilter = 'ALL' | 'ACTIVE' | 'CANCELLED' | 'EXPIRED';
+type StatusFilter = 'ALL' | 'ACTIVE' | 'CANCELLED' | 'EXPIRED' | 'EXPIRING';
 
 interface SubscriptionRow {
   id: string;
@@ -68,16 +69,26 @@ function ExpiryBadge({ days }: { days: number | null }) {
 
 export function AdminUserSubscriptionsPage() {
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(searchParams.get('filter') === 'EXPIRING' ? 'EXPIRING' : 'ALL');
+  const [search, setSearch] = useState(searchParams.get('email') || '');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [grantEmail, setGrantEmail] = useState('');
+  const [grantEmail, setGrantEmail] = useState(searchParams.get('email') || '');
   const [grantPlanId, setGrantPlanId] = useState('');
-  const [grantLookup, setGrantLookup] = useState('');
+  const [grantLookup, setGrantLookup] = useState(searchParams.get('email') || '');
   const [grantPicked, setGrantPicked] = useState<PersonRef | null>(null);
   const [granting, setGranting] = useState(false);
   const grantTerm = searchTerm(grantLookup);
+  useEffect(() => {
+    const email = searchParams.get('email') || '';
+    if (email) {
+      setGrantEmail(email);
+      setGrantLookup(email);
+      setSearch(email);
+    }
+    if (searchParams.get('filter') === 'EXPIRING') setStatusFilter('EXPIRING');
+  }, [searchParams]);
   const [extendingId, setExtendingId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
 
@@ -101,7 +112,13 @@ export function AdminUserSubscriptionsPage() {
         .select('id, user_id, status, started_at, expires_at, plan:plan_id(name, price_inr, billing_period)')
         .order('started_at', { ascending: false })
         .range(page * 50, page * 50 + 49);
-      if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
+      if (statusFilter === 'EXPIRING') {
+        const nowIso = new Date().toISOString();
+        const soonIso = new Date(Date.now() + EXPIRY_ALERT_DAYS * DAY_MS).toISOString();
+        query = query.eq('status', 'ACTIVE').gte('expires_at', nowIso).lte('expires_at', soonIso);
+      } else if (statusFilter !== 'ALL') {
+        query = query.eq('status', statusFilter);
+      }
       if (matchedIds) query = query.in('user_id', matchedIds);
       const { data, error } = await query;
       if (error) throw error;
@@ -289,6 +306,7 @@ export function AdminUserSubscriptionsPage() {
     { value: 'ACTIVE', label: 'Active' },
     { value: 'CANCELLED', label: 'Cancelled' },
     { value: 'EXPIRED', label: 'Expired' },
+    { value: 'EXPIRING', label: 'Ending in 7 days' },
   ];
 
   return (

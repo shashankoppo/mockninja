@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Bell, CreditCard, ListChecks, Target, Wallet } from 'lucide-react';
+import { ArrowLeft, Bell, Copy, CreditCard, ListChecks, Target, Wallet } from 'lucide-react';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { AdminLink, AdminMetric, AdminPageHeader, AdminPanel, AdminTabs, AdminTag, errorMessage, humanizeStatus, type AdminTone } from '@/components/admin/AdminUi';
@@ -92,6 +92,25 @@ export function AdminStudentPage() {
                       <Status value={p.status || 'ACTIVE'} />
                       <AdminTag tone="info">{d.limits?.plan_name || 'Free'}</AdminTag>
                       <Button size="sm" variant="outline" onClick={() => setTab('messages')}><Bell className="h-4 w-4" /> Message</Button>
+                      {p.email && (
+                        <Button size="sm" variant="outline" onClick={() => {
+                          void navigator.clipboard.writeText(p.email || '').then(() => toast.success('Email copied')).catch(() => toast.error('Could not copy email'));
+                        }}><Copy className="h-4 w-4" /> Copy email</Button>
+                      )}
+                      {p.email && p.role !== 'ADMIN' && (
+                        <Link to={`/admin/user-subscriptions?email=${encodeURIComponent(p.email)}`} className="inline-flex h-8 items-center rounded-lg border border-white/15 px-3 text-xs font-medium text-white hover:bg-white/5">Grant plan</Link>
+                      )}
+                      {p.role !== 'ADMIN' && Number(p.birth_year) > 0 && new Date().getFullYear() - Number(p.birth_year) < 18 && !p.guardian_consent_at && (
+                        <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
+                          setBusy(true);
+                          const { data, error } = await supabase.functions.invoke('guardian-consent', {
+                            body: { user_id: p.id, guardian_email: p.guardian_email, admin_resend: true },
+                          });
+                          setBusy(false);
+                          if (error || data?.error) toast.error(data?.error || error?.message || 'Could not resend consent email');
+                          else toast.success(data?.emailed ? 'Consent email resent' : 'Consent request saved. Email was not sent.');
+                        }}>Resend consent</Button>
+                      )}
                       {p.role !== 'ADMIN' && (
                         <Button size="sm" variant={suspended ? 'success' : 'outline'} disabled={busy} onClick={() => {
                           if (!window.confirm(suspended ? 'Restore this account?' : 'Suspend this account?')) return;
@@ -153,7 +172,7 @@ export function AdminStudentPage() {
 
                 {tab === 'billing' && (
                   <div className="space-y-4">
-                    <AdminPanel title="Plans" flush action={<AdminLink to="/admin/user-subscriptions">Grant or extend a plan</AdminLink>}>
+                    <AdminPanel title="Plans" flush action={<AdminLink to={p.email ? `/admin/user-subscriptions?email=${encodeURIComponent(p.email)}` : '/admin/user-subscriptions'}>Grant or extend a plan</AdminLink>}>
                       <AdminTable rows={d.subscriptions} rowKey={(s) => s.id} empty="No plans yet." columns={[
                         { label: 'Plan', render: (s) => s.plan || 'Removed plan' },
                         { label: 'Status', render: (s) => <Status value={s.status} /> },

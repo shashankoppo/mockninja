@@ -156,11 +156,20 @@ export function AdminExamSettingsPage() {
 
 export function AdminAttemptsPage() {
   const { t } = useTranslation();
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusFromUrl = searchParams.get('status');
+  const [statusFilter, setStatusFilter] = useState(statusFromUrl === 'IN_PROGRESS' || statusFromUrl === 'SUBMITTED' ? statusFromUrl : 'ALL');
+  const [integrityFilter, setIntegrityFilter] = useState<'ALL' | 'FLAGGED' | 'CLEAR'>('ALL');
+  const [rangeFilter, setRangeFilter] = useState<'ALL' | 'TODAY' | 'WEEK'>('ALL');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
+  useEffect(() => {
+    const next = searchParams.get('status');
+    if (next === 'IN_PROGRESS' || next === 'SUBMITTED') setStatusFilter(next);
+    if (!next) setStatusFilter('ALL');
+  }, [searchParams]);
   const { data: attempts, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-attempts', page, search, statusFilter],
+    queryKey: ['admin-attempts', page, search, statusFilter, integrityFilter, rangeFilter],
     queryFn: async () => {
       const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
       let userIdsFilter: string[] | null = null;
@@ -176,8 +185,12 @@ export function AdminAttemptsPage() {
         mockIdsFilter = (matchedMocks || []).map((row) => row.id as string);
         if (userIdsFilter.length === 0 && mockIdsFilter.length === 0) return [];
       }
-      let query = supabase.from('attempts').select('id, user_id, mock_test_id, status, started_at, submitted_at, score, is_untimed, duration_min, mock_test:mock_test_id(title, total_marks)').order('started_at', { ascending: false }).range(page * 50, page * 50 + 49);
+      let query = supabase.from('attempts').select('id, user_id, mock_test_id, status, started_at, submitted_at, score, is_untimed, duration_min, integrity_outcome, mock_test:mock_test_id(title, total_marks)').order('started_at', { ascending: false }).range(page * 50, page * 50 + 49);
       if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
+      if (integrityFilter === 'FLAGGED') query = query.not('integrity_outcome', 'is', null);
+      if (integrityFilter === 'CLEAR') query = query.is('integrity_outcome', null);
+      if (rangeFilter === 'TODAY') query = query.gte('started_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+      if (rangeFilter === 'WEEK') query = query.gte('started_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString());
       if (term && userIdsFilter && mockIdsFilter) {
         const clauses: string[] = [];
         if (userIdsFilter.length > 0) clauses.push(`user_id.in.(${userIdsFilter.join(',')})`);
@@ -208,16 +221,31 @@ export function AdminAttemptsPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-navy-900">{t('admin.attemptsTitle' as string) || 'Attempts'}</h1>
-            <p className="text-sm text-navy-500">Live view of student exam attempts and submission status.</p>
+            <p className="text-sm text-navy-500">Search, filter, and open any attempt, including papers still in progress.</p>
           </div>
           <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className="h-4 w-4" /> Refresh</Button>
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
           <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} placeholder="Search student or mock" className="w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900 sm:max-w-sm" />
-          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }} className="rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900">
+          <select value={statusFilter} onChange={(e) => {
+            const next = e.target.value;
+            setStatusFilter(next);
+            setPage(0);
+            setSearchParams(next === 'ALL' ? {} : { status: next }, { replace: true });
+          }} className="rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900">
             <option value="ALL">All statuses</option>
             <option value="IN_PROGRESS">In progress</option>
             <option value="SUBMITTED">Submitted</option>
+          </select>
+          <select value={integrityFilter} onChange={(e) => { setIntegrityFilter(e.target.value as 'ALL' | 'FLAGGED' | 'CLEAR'); setPage(0); }} className="rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900">
+            <option value="ALL">All integrity</option>
+            <option value="FLAGGED">Integrity recorded</option>
+            <option value="CLEAR">No integrity decision</option>
+          </select>
+          <select value={rangeFilter} onChange={(e) => { setRangeFilter(e.target.value as 'ALL' | 'TODAY' | 'WEEK'); setPage(0); }} className="rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900">
+            <option value="ALL">Any time</option>
+            <option value="TODAY">Last 24 hours</option>
+            <option value="WEEK">Last 7 days</option>
           </select>
         </div>
         {isError ? <ErrorState title="Could not load attempts" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
@@ -229,6 +257,7 @@ export function AdminAttemptsPage() {
                     <th className="px-4 py-3">Test</th>
                     <th className="px-4 py-3">Student</th>
                     <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Integrity</th>
                     <th className="px-4 py-3">Started</th>
                     <th className="px-4 py-3">Score</th>
                     <th className="px-4 py-3">Timer</th>
@@ -241,22 +270,21 @@ export function AdminAttemptsPage() {
                     return (
                       <tr key={attempt.id as string}>
                         <td className="px-4 py-3 font-medium text-navy-800">{mock?.title as string || 'Mock test'}</td>
-                        <td className="px-4 py-3 text-sm text-navy-700">{attempt.student_name as string}</td>
+                        <td className="px-4 py-3 text-sm text-navy-700">
+                          <Link to={`/admin/users/${attempt.user_id as string}`} className="font-medium text-govt-700 underline">{attempt.student_name as string}</Link>
+                        </td>
                         <td className="px-4 py-3"><Badge variant={attempt.status === 'SUBMITTED' ? 'success' : attempt.status === 'IN_PROGRESS' ? 'warning' : 'neutral'}>{attempt.status as string}</Badge></td>
+                        <td className="px-4 py-3 text-xs text-navy-600">{attempt.integrity_outcome ? String(attempt.integrity_outcome).replace(/_/g, ' ') : '—'}</td>
                         <td className="px-4 py-3 text-xs text-navy-500">{new Date(attempt.started_at as string).toLocaleString()}</td>
                         <td className="px-4 py-3 font-semibold text-navy-800">{attempt.score !== null ? Math.round(Number(attempt.score)) : '—'}{mock?.total_marks ? ` / ${mock.total_marks}` : ''}</td>
                         <td className="px-4 py-3 text-xs">{attempt.is_untimed ? <span className="text-emerald-600">Untimed</span> : <span className="text-navy-500">{attempt.duration_min ? `${attempt.duration_min} min` : '—'}</span>}</td>
                         <td className="px-4 py-3 text-right">
-                          {attempt.status === 'SUBMITTED' ? (
-                            <Link to={`/admin/attempts/${attempt.id as string}`} className="text-xs font-semibold text-govt-700 underline">Review</Link>
-                          ) : (
-                            <span className="text-xs text-navy-400">In progress</span>
-                          )}
+                          <Link to={`/admin/attempts/${attempt.id as string}`} className="text-xs font-semibold text-govt-700 underline">Review</Link>
                         </td>
                       </tr>
                     );
                   })}
-                  {filtered.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-navy-400">No attempts match this view.</td></tr>}
+                  {filtered.length === 0 && <tr><td colSpan={8} className="px-4 py-6 text-center text-navy-400">No attempts match this view.</td></tr>}
                 </tbody>
               </table>
             </CardContent>
@@ -278,19 +306,39 @@ export function AdminUsersPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const allowedStatus = ['ALL', 'ACTIVE', 'SUSPENDED', 'PENDING_GUARDIAN', 'INACTIVE', 'NEW'];
+  const urlStatus = searchParams.get('status') || 'ALL';
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>(allowedStatus.includes(urlStatus) ? urlStatus : 'ALL');
+  const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [savingId, setSavingId] = useState<string | null>(null);
   const [removingUser, setRemovingUser] = useState<Record<string, unknown> | null>(null);
   const [removing, setRemoving] = useState(false);
   const [confirmEmail, setConfirmEmail] = useState('');
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  useEffect(() => {
+    const next = searchParams.get('status') || 'ALL';
+    setStatusFilter(allowedStatus.includes(next) ? next : 'ALL');
+    setPage(0);
+  }, [searchParams]);
+
+  const copyEmail = async (email: string) => {
+    try {
+      await navigator.clipboard.writeText(email);
+      toast.success('Email copied');
+    } catch {
+      toast.error('Could not copy email');
+    }
+  };
 
   const { data: users, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-users', page, search, statusFilter],
+    queryKey: ['admin-users', page, search, statusFilter, roleFilter],
     queryFn: async () => {
       const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const run = (columns: string) => {
         let query = supabase
           .from('profiles')
@@ -298,10 +346,15 @@ export function AdminUsersPage() {
           .order('created_at', { ascending: false })
           .range(page * 50, page * 50 + 49);
         if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`);
+        if (roleFilter === 'STUDENT' || roleFilter === 'ADMIN') query = query.eq('role', roleFilter);
         if (statusFilter === 'ACTIVE' || statusFilter === 'SUSPENDED') query = query.eq('status', statusFilter);
         if (statusFilter === 'PENDING_GUARDIAN') {
           query = query.is('guardian_consent_at', null).gt('birth_year', new Date().getFullYear() - 18);
         }
+        if (statusFilter === 'INACTIVE') {
+          query = query.eq('role', 'STUDENT').eq('status', 'ACTIVE').or(`last_active_at.is.null,last_active_at.lt.${weekAgo}`);
+        }
+        if (statusFilter === 'NEW') query = query.eq('role', 'STUDENT').gte('created_at', dayAgo);
         return query;
       };
       const preferred = await run('id, email, full_name, role, status, referral_code, created_at, last_active_at, entry_source, birth_year, guardian_email, guardian_consent_at, guardian_declined_at, suspended_at');
@@ -401,13 +454,29 @@ export function AdminUsersPage() {
           </div>
           <select
             value={statusFilter}
-            onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }}
+            onChange={(e) => {
+              const next = e.target.value;
+              setStatusFilter(next);
+              setPage(0);
+              setSearchParams(next === 'ALL' ? {} : { status: next }, { replace: true });
+            }}
             className="rounded-lg border border-navy-300 bg-white px-3 py-2.5 text-sm text-navy-900"
           >
             <option value="ALL">All statuses</option>
             <option value="ACTIVE">Active</option>
             <option value="SUSPENDED">Suspended</option>
             <option value="PENDING_GUARDIAN">Pending guardian</option>
+            <option value="INACTIVE">Inactive 7 days</option>
+            <option value="NEW">Joined in 24 hours</option>
+          </select>
+          <select
+            value={roleFilter}
+            onChange={(e) => { setRoleFilter(e.target.value); setPage(0); }}
+            className="rounded-lg border border-navy-300 bg-white px-3 py-2.5 text-sm text-navy-900"
+          >
+            <option value="ALL">All roles</option>
+            <option value="STUDENT">Students</option>
+            <option value="ADMIN">Admins</option>
           </select>
         </div>
 
@@ -422,7 +491,12 @@ export function AdminUsersPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <Link to={`/admin/users/${u.id as string}`} className="block truncate text-sm font-semibold text-navy-900 hover:underline">{u.full_name as string || 'No name'}</Link>
-                    <p className="truncate text-xs text-navy-500">{u.email as string}</p>
+                    <p className="truncate text-xs text-navy-500">
+                      {u.email as string}
+                      {Boolean(u.email) && (
+                        <button type="button" onClick={() => { void copyEmail(String(u.email)); }} className="ml-2 font-semibold text-govt-700 underline">Copy</button>
+                      )}
+                    </p>
                     <div className="mt-1 flex flex-wrap gap-2 text-xs text-navy-400">
                       {Boolean(u.entry_source) && <span>Source: {String(u.entry_source)}</span>}
                       <span>Joined: {new Date(u.created_at as string).toLocaleDateString()}</span>
@@ -432,6 +506,9 @@ export function AdminUsersPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Link to={`/admin/users/${u.id as string}`} className="flex h-8 items-center rounded-lg border border-sky-400/30 px-2.5 text-xs font-medium text-sky-300 hover:bg-sky-500/10">Open profile</Link>
+                    {Boolean(u.email) && (
+                      <Link to={`/admin/user-subscriptions?email=${encodeURIComponent(String(u.email))}`} className="flex h-8 items-center rounded-lg border border-navy-300 px-2.5 text-xs font-medium text-navy-700">Grant plan</Link>
+                    )}
                     <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', statusColors[u.status as string] || statusColors.ACTIVE)}>{u.status as string || 'ACTIVE'}</span>
                     <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', roleColors[u.role as string] || roleColors.STUDENT)}>{u.role as string}</span>
                     <select
@@ -664,16 +741,29 @@ function UserDetailPanel({ userId }: { userId: string }) {
 export function AdminDeletionRequestsPage() {
   const queryClient = useQueryClient();
   const [actingId, setActingId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'REQUESTED' | 'SCHEDULED' | 'COMPLETED' | 'CANCELLED'>('REQUESTED');
+  const [search, setSearch] = useState('');
   const { data: requests, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-deletion-requests'],
+    queryKey: ['admin-deletion-requests', statusFilter],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from('deletion_requests')
         .select('id, user_id, requested_by_role, source, status, requested_at, scheduled_for, completed_at, cancelled_at, profiles:user_id(full_name, email)')
-        .order('requested_at', { ascending: false });
+        .order('requested_at', { ascending: false })
+        .limit(200);
+      if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
+      const { data, error } = await query;
       if (error) throw error;
       return data || [];
     },
+  });
+  const visibleRequests = (requests || []).filter((req: Record<string, unknown>) => {
+    const term = search.trim().toLowerCase();
+    if (!term) return true;
+    const profile = req.profiles as Record<string, unknown> | null;
+    return String(profile?.full_name || '').toLowerCase().includes(term)
+      || String(profile?.email || '').toLowerCase().includes(term)
+      || String(req.user_id || '').toLowerCase().includes(term);
   });
 
   const cancelRequest = async (id: string) => {
@@ -727,6 +817,21 @@ export function AdminDeletionRequestsPage() {
           <h1 className="text-2xl font-bold text-navy-900">Deletion requests</h1>
           <p className="text-sm text-navy-500">Track student and admin-initiated account deletion requests.</p>
         </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap gap-2">
+            {(['ALL', 'REQUESTED', 'SCHEDULED', 'COMPLETED', 'CANCELLED'] as const).map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setStatusFilter(status)}
+                className={cn('rounded-full px-3 py-1.5 text-xs font-semibold', statusFilter === status ? 'bg-govt-600 text-white' : 'bg-navy-100 text-navy-600')}
+              >
+                {status === 'ALL' ? 'All' : status}
+              </button>
+            ))}
+          </div>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search student name or email" className="w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900 sm:ml-auto sm:max-w-xs" />
+        </div>
         {isError ? <ErrorState title="Could not load deletion requests" description={error instanceof Error ? error.message : undefined} action={<Button variant="secondary" onClick={() => { void refetch(); }}>Try again</Button>} /> : isLoading ? <Skeleton className="h-64 w-full" /> : (
           <Card>
             <CardContent className="overflow-x-auto p-0">
@@ -735,11 +840,13 @@ export function AdminDeletionRequestsPage() {
                   <tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">Requested by</th><th className="px-4 py-3">Source</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Requested</th><th className="px-4 py-3">Completed</th><th className="px-4 py-3">Actions</th></tr>
                 </thead>
                 <tbody className="divide-y divide-navy-100">
-                  {(requests || []).map((req: Record<string, unknown>) => {
+                  {visibleRequests.map((req: Record<string, unknown>) => {
                     const profile = req.profiles as Record<string, unknown> | null;
                     return (
                       <tr key={req.id as string}>
-                        <td className="px-4 py-3 font-medium text-navy-800">{profile?.full_name as string || (req.user_id ? 'Unknown' : 'Deleted account')}</td>
+                        <td className="px-4 py-3 font-medium text-navy-800">
+                          {req.user_id ? <Link to={`/admin/users/${req.user_id as string}`} className="text-govt-700 underline">{profile?.full_name as string || profile?.email as string || 'Unknown'}</Link> : 'Deleted account'}
+                        </td>
                         <td className="px-4 py-3 text-navy-600">{req.requested_by_role as string}</td>
                         <td className="px-4 py-3 text-navy-600">{req.source as string}</td>
                         <td className="px-4 py-3"><span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', statusColors[req.status as string] || statusColors.REQUESTED)}>{req.status as string}</span></td>
@@ -756,7 +863,7 @@ export function AdminDeletionRequestsPage() {
                       </tr>
                     );
                   })}
-                  {(!requests || requests.length === 0) && <tr><td colSpan={7} className="px-4 py-6 text-center text-navy-400">No deletion requests.</td></tr>}
+                  {visibleRequests.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-navy-400">No deletion requests in this view.</td></tr>}
                 </tbody>
               </table>
             </CardContent>
@@ -1101,10 +1208,19 @@ export function AdminSupportPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'IN_PROGRESS' | 'RESOLVED'>('ALL');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlStatus = searchParams.get('status');
+  const initialStatus = urlStatus === 'ALL' || urlStatus === 'IN_PROGRESS' || urlStatus === 'RESOLVED' || urlStatus === 'OPEN' ? urlStatus : 'OPEN';
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'OPEN' | 'IN_PROGRESS' | 'RESOLVED'>(initialStatus);
+  const [search, setSearch] = useState('');
+  const [showNotifications, setShowNotifications] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [supportPage, setSupportPage] = useState(0);
+  useEffect(() => {
+    const next = searchParams.get('status');
+    if (next === 'ALL' || next === 'OPEN' || next === 'IN_PROGRESS' || next === 'RESOLVED') setStatusFilter(next);
+  }, [searchParams]);
 
   const { data: notifications, isLoading: notificationsLoading, isError: notificationsError, error: notificationsLoadError, refetch: refetchNotifications } = useQuery({
     queryKey: ['admin-notifications'],
@@ -1120,8 +1236,9 @@ export function AdminSupportPage() {
   });
 
   const { data: inquiries, isLoading: inquiriesLoading, isError: inquiriesError, error: inquiriesLoadError, refetch: refetchInquiries } = useQuery({
-    queryKey: ['admin-support-inquiries', statusFilter, supportPage],
+    queryKey: ['admin-support-inquiries', statusFilter, supportPage, search],
     queryFn: async () => {
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
       const run = (columns: string, withPriority: boolean) => {
         let query = supabase
           .from('staff_support_inquiries')
@@ -1130,6 +1247,7 @@ export function AdminSupportPage() {
           .range(supportPage * 50, supportPage * 50 + 49);
         if (withPriority) query = query.order('priority', { ascending: false });
         if (statusFilter !== 'ALL') query = query.eq('status', statusFilter);
+        if (term) query = query.or(`name.ilike.%${term}%,email.ilike.%${term}%,subject.ilike.%${term}%`);
         return query;
       };
       const preferred = await run('id, name, email, subject, message, status, internal_notes, public_reply, replied_at, handled_by, created_at, updated_at, resolved_at, user_id, follow_up, follow_up_at, priority', true);
@@ -1197,7 +1315,7 @@ export function AdminSupportPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">Support inbox</h1>
-          <p className="text-sm text-navy-500">Review contact-form messages and logged-in student tickets, including follow-ups. Notification log is shown below.</p>
+          <p className="text-sm text-navy-500">Reply to open tickets first. Search by name, email, or subject. The notification log stays collapsed until you need it.</p>
         </div>
 
         {/* Support Inquiries */}
@@ -1207,19 +1325,32 @@ export function AdminSupportPage() {
             <CardDescription>Contact-form messages and logged-in student tickets. Update status, reply, or add internal notes.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              {(['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED'] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => { setStatusFilter(s); setSupportPage(0); setSelectedId(null); }}
-                  className={cn(
-                    'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
-                    statusFilter === s ? 'bg-govt-600 text-white' : 'bg-navy-100 text-navy-600 hover:bg-navy-200',
-                  )}
-                >
-                  {s === 'ALL' ? 'All' : s.replace('_', ' ')}
-                </button>
-              ))}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex flex-wrap gap-2">
+                {(['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED'] as const).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => {
+                      setStatusFilter(s);
+                      setSupportPage(0);
+                      setSelectedId(null);
+                      setSearchParams(s === 'OPEN' ? { status: 'OPEN' } : s === 'ALL' ? {} : { status: s }, { replace: true });
+                    }}
+                    className={cn(
+                      'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
+                      statusFilter === s ? 'bg-govt-600 text-white' : 'bg-navy-100 text-navy-600 hover:bg-navy-200',
+                    )}
+                  >
+                    {s === 'ALL' ? 'All' : s.replace('_', ' ')}
+                  </button>
+                ))}
+              </div>
+              <input
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setSupportPage(0); setSelectedId(null); }}
+                placeholder="Search name, email, or subject"
+                className="w-full rounded-lg border border-navy-300 px-3 py-2 text-sm text-navy-900 sm:ml-auto sm:max-w-xs"
+              />
             </div>
 
             {inquiriesError ? (
@@ -1245,7 +1376,10 @@ export function AdminSupportPage() {
                       <tr key={inq.id} className="hover:bg-navy-50">
                         <td className="px-4 py-3">
                           <p className="font-medium text-navy-900">{inq.name}{inq.priority ? ' · Priority' : ''}</p>
-                          <p className="text-xs text-navy-500">{inq.email}{inq.user_id ? '' : ' · Contact form'}</p>
+                          <p className="text-xs text-navy-500">
+                            {inq.email}{inq.user_id ? '' : ' · Contact form'}
+                            {inq.user_id && <> · <Link to={`/admin/users/${inq.user_id}`} className="font-semibold text-govt-700 underline">Profile</Link></>}
+                          </p>
                         </td>
                         <td className="px-4 py-3 text-navy-700">{inq.subject}</td>
                         <td className="px-4 py-3">
@@ -1301,7 +1435,7 @@ export function AdminSupportPage() {
                   value={selected.public_reply || ''}
                   onChange={(e) => {
                     const updated = (inquiries || []).map((i) => i.id === selected.id ? { ...i, public_reply: e.target.value } : i);
-                    queryClient.setQueryData(['admin-support-inquiries', statusFilter, supportPage], updated);
+                    queryClient.setQueryData(['admin-support-inquiries', statusFilter, supportPage, search], updated);
                   }}
                   rows={3}
                   className="input mt-1"
@@ -1312,7 +1446,7 @@ export function AdminSupportPage() {
                   value={selected.internal_notes || ''}
                   onChange={(e) => {
                     const updated = (inquiries || []).map((i) => i.id === selected.id ? { ...i, internal_notes: e.target.value } : i);
-                    queryClient.setQueryData(['admin-support-inquiries', statusFilter, supportPage], updated);
+                    queryClient.setQueryData(['admin-support-inquiries', statusFilter, supportPage, search], updated);
                   }}
                   rows={3}
                   className="input mt-1"
@@ -1351,10 +1485,16 @@ export function AdminSupportPage() {
 
         {/* Notification Log */}
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Notification Log</CardTitle>
-            <CardDescription>Automated notifications sent to students.</CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base">Notification Log</CardTitle>
+              <CardDescription>Automated notifications sent to students.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setShowNotifications((open) => !open)}>
+              {showNotifications ? 'Hide log' : 'Show log'}
+            </Button>
           </CardHeader>
+          {showNotifications && (
           <CardContent className="overflow-x-auto p-0">
             {notificationsError ? <ErrorState title="Could not load notifications" description={notificationsLoadError instanceof Error ? notificationsLoadError.message : undefined} action={<Button variant="secondary" onClick={() => { void refetchNotifications(); }}>Try again</Button>} /> : notificationsLoading ? <Skeleton className="h-48 w-full" /> : (
               <table className="w-full text-sm">
@@ -1374,6 +1514,7 @@ export function AdminSupportPage() {
               </table>
             )}
           </CardContent>
+          )}
         </Card>
       </div>
     </AdminLayout>

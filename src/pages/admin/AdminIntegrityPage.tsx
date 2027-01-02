@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Card, CardContent } from '@/components/ui/card';
@@ -32,11 +33,16 @@ const INPUT_CLASS =
   'w-full rounded-lg border border-navy-300 bg-white px-3 py-2 text-sm text-navy-900 focus:border-govt-500 focus:outline-none';
 
 export function AdminIntegrityPage() {
+  const [searchParams] = useSearchParams();
   const [eventType, setEventType] = useState('');
   const [minCount, setMinCount] = useState(1);
   const [fromDate, setFromDate] = useState('');
   const [mockId, setMockId] = useState('');
-  const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
+  const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(searchParams.get('attempt'));
+  useEffect(() => {
+    const attempt = searchParams.get('attempt');
+    if (attempt) setSelectedAttemptId(attempt);
+  }, [searchParams]);
 
   const { data: mocks = [] } = useQuery({
     queryKey: ['admin-integrity-mocks'],

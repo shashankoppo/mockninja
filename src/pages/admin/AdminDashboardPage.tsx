@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { firstRelation } from '@/lib/nested';
 import { ADMIN_WORKFLOWS, type AdminNavBadge, type AdminWorkflowCheck } from '@/lib/admin-nav';
-import { ADMIN_QUEUE_LABEL, useAdminQueue, useMaintenanceMode, useWorkflowChecks } from '@/lib/admin-status';
+import { ADMIN_QUEUE_LABEL, useAdminDailyOps, useAdminQueue, useMaintenanceMode, useWorkflowChecks } from '@/lib/admin-status';
 import { setActiveWorkflow } from '@/lib/admin-guide-state';
 import { pendingMigrations } from '@/lib/admin-data';
 import {
@@ -41,9 +41,11 @@ export function AdminDashboardPage() {
   const { checks, content, schema } = useWorkflowChecks();
   const failedJobs = schema.data?.jobs.filter((job) => job.active && job.last_status === 'failed').length ?? 0;
   const queueQuery = useAdminQueue();
+  const dailyOps = useAdminDailyOps();
   const { data: maintenanceMode } = useMaintenanceMode();
   const stats = content.data;
   const queue = queueQuery.data;
+  const ops = dailyOps.data;
 
   const recent = useQuery<RecentAttempt[]>({
     queryKey: ['admin-recent-attempts'],
@@ -76,6 +78,12 @@ export function AdminDashboardPage() {
     })),
     { label: 'Questions waiting for review', action: 'Review', to: '/admin/questions?status=REVIEW', urgent: false, count: reviewWaiting, failed: reviewWaiting == null },
     { label: 'Draft mock tests', action: 'Finish', to: '/admin/mocks?status=DRAFT', urgent: false, count: queue.draftTests, failed: queue.draftTests == null },
+    ...(dailyOps.isLoading ? [] : [
+      { label: 'Guardian consent pending', action: 'Open', to: '/admin/users?status=PENDING_GUARDIAN', urgent: true, count: ops?.pendingGuardian ?? null, failed: dailyOps.isError || ops?.pendingGuardian == null },
+      { label: 'Attempts still in progress', action: 'Watch', to: '/admin/attempts?status=IN_PROGRESS', urgent: false, count: ops?.inProgress ?? null, failed: dailyOps.isError || ops?.inProgress == null },
+      { label: 'Suspended accounts', action: 'Review', to: '/admin/users?status=SUSPENDED', urgent: false, count: ops?.suspended ?? null, failed: dailyOps.isError || ops?.suspended == null },
+      { label: 'Paid plans ending in 7 days', action: 'View', to: '/admin/user-subscriptions?filter=EXPIRING', urgent: true, count: ops?.expiringSoon ?? null, failed: dailyOps.isError || ops?.expiringSoon == null },
+    ]),
   ].filter((task) => task.failed || (task.count ?? 0) > 0).sort((a, b) => Number(b.urgent) - Number(a.urgent) || Number(b.failed) - Number(a.failed)) : [];
 
   const launchDone = LAUNCH.filter((item) => checks[item.key] === true).length;
@@ -127,13 +135,31 @@ export function AdminDashboardPage() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {content.isLoading ? [1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24 w-full" />) : (
             <>
-              <AdminMetric icon={Users} label="Students" value={show(stats?.students)} hint="Registered accounts" to="/admin/users" />
-              <AdminMetric icon={ListChecks} label="Attempts" value={show(stats?.attempts)} hint="All time" to="/admin/attempts" />
+              <AdminMetric icon={Users} label="Students" value={show(stats?.students)} hint={`${show(ops?.signupsToday)} joined in 24 hours`} to="/admin/users" />
+              <AdminMetric icon={ListChecks} label="Attempts" value={show(stats?.attempts)} hint={`${show(ops?.inProgress)} in progress`} to="/admin/attempts" />
               <AdminMetric icon={ClipboardList} label="Live mock tests" value={show(stats?.mocks)} hint={`${show(stats?.premium)} premium`} to="/admin/mocks" />
               <AdminMetric icon={FileQuestion} label="Published questions" value={show(stats?.publishedQuestions)} hint={`${show(stats?.questions)} in total`} to="/admin/questions?status=PUBLISHED" />
             </>
           )}
         </div>
+
+        <AdminPanel title="Today’s operations" description="Open the queue that needs a person today.">
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              { label: 'Pending guardian consent', value: ops?.pendingGuardian, to: '/admin/users?status=PENDING_GUARDIAN' },
+              { label: 'In-progress attempts', value: ops?.inProgress, to: '/admin/attempts?status=IN_PROGRESS' },
+              { label: 'Inactive for 7 days', value: ops?.inactiveWeek, to: '/admin/users?status=INACTIVE' },
+              { label: 'Suspended accounts', value: ops?.suspended, to: '/admin/users?status=SUSPENDED' },
+              { label: 'Plans ending soon', value: ops?.expiringSoon, to: '/admin/user-subscriptions?filter=EXPIRING' },
+              { label: 'New students today', value: ops?.signupsToday, to: '/admin/users?status=NEW' },
+            ].map((item) => (
+              <Link key={item.label} to={item.to} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 hover:border-sky-400/40 hover:bg-white/[0.05]">
+                <span className="text-sm text-zinc-200">{item.label}</span>
+                <span className="text-sm font-semibold tabular-nums text-white">{dailyOps.isLoading ? '—' : show(item.value)}</span>
+              </Link>
+            ))}
+          </div>
+        </AdminPanel>
 
         <div className="grid gap-4 lg:grid-cols-5">
           <AdminPanel

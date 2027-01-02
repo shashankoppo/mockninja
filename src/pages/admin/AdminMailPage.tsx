@@ -68,14 +68,16 @@ export function AdminMailPage() {
   const MAIL_PAGE = 250;
 
   const { data: mailPage, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-mail-outbox', status, page],
+    queryKey: ['admin-mail-outbox', status, page, search],
     queryFn: async () => {
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
       let query = supabase
         .from('mail_outbox')
         .select('id, to_email, subject, template_key, kind, status, attempts, last_error, created_at, sent_at, resend_id, html', { count: 'exact' })
         .order('created_at', { ascending: false })
         .range(page * MAIL_PAGE, page * MAIL_PAGE + MAIL_PAGE - 1);
       if (status !== 'ALL') query = query.eq('status', status);
+      if (term) query = query.or(`to_email.ilike.%${term}%,subject.ilike.%${term}%,template_key.ilike.%${term}%`);
       const { data, error: loadError, count } = await query;
       if (loadError) throw loadError;
       return { rows: (data || []) as MailRow[], total: count ?? (data || []).length };
@@ -86,13 +88,7 @@ export function AdminMailPage() {
   const total = mailPage?.total ?? 0;
   const olderExist = total > (page + 1) * MAIL_PAGE || ((rows || []).length === MAIL_PAGE && total > MAIL_PAGE);
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return (rows || []).filter((row) => !term
-      || row.to_email.toLowerCase().includes(term)
-      || row.subject.toLowerCase().includes(term)
-      || (row.template_key || '').toLowerCase().includes(term));
-  }, [rows, search]);
+  const filtered = rows || [];
 
   const counts = useMemo(() => {
     const list = rows || [];
@@ -196,7 +192,7 @@ export function AdminMailPage() {
                 </div>
                 <label className="relative block lg:w-64">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden />
-                  <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search email" aria-label="Search email" className="h-8 w-full rounded-lg border pl-9 pr-3 text-sm" />
+                  <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search email, subject, or template" aria-label="Search email" className="h-8 w-full rounded-lg border pl-9 pr-3 text-sm" />
                 </label>
               </div>
 

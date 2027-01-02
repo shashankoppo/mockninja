@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageSquareText, RefreshCw, Star } from 'lucide-react';
+import { MessageSquareText, RefreshCw, Search, Star } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +29,6 @@ type TestFeedback = {
 };
 
 const ratingFilters: RatingFilter[] = ['ALL', '5', '4', '3', '2', '1'];
-const FEEDBACK_LIMIT = 200;
 
 function Stars({ rating }: { rating: number }) {
   return (
@@ -43,15 +42,19 @@ function Stars({ rating }: { rating: number }) {
 
 export function AdminTestFeedbackPage() {
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>('ALL');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ['admin-test-feedback', ratingFilter],
+    queryKey: ['admin-test-feedback', ratingFilter, search, page],
     queryFn: async () => {
+      const term = search.trim().replace(/[%_,()]/g, ' ').replace(/\s+/g, ' ').trim();
       let query = supabase
         .from('test_feedback')
         .select('id, user_id, attempt_id, mock_test_id, rating, review, feedback, created_at, mock_test:mock_test_id(title)', { count: 'exact' })
         .order('created_at', { ascending: false })
-        .limit(FEEDBACK_LIMIT);
+        .range(page * 50, page * 50 + 49);
       if (ratingFilter !== 'ALL') query = query.eq('rating', Number(ratingFilter));
+      if (term) query = query.or(`review.ilike.%${term}%,feedback.ilike.%${term}%`);
       const { data: rows, error: loadError, count } = await query;
       if (loadError) throw loadError;
       const list = (rows || []) as unknown as TestFeedback[];
@@ -91,16 +94,22 @@ export function AdminTestFeedbackPage() {
           <Card><CardContent className="p-4"><p className="text-xs uppercase tracking-wider text-navy-400">Average rating</p><div className="mt-1 flex items-center gap-2"><p className="text-2xl font-bold text-white">{isLoading ? '—' : summary.average}</p>{summary.average !== '—' && <Stars rating={Math.round(Number(summary.average))} />}</div></CardContent></Card>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {ratingFilters.map((filter) => (
-            <button
-              key={filter}
-              onClick={() => setRatingFilter(filter)}
-              className={cn('rounded-full px-3 py-1.5 text-xs font-semibold transition-colors', ratingFilter === filter ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-300 hover:bg-white/15 hover:text-white')}
-            >
-              {filter === 'ALL' ? 'All ratings' : `${filter} stars`}
-            </button>
-          ))}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap gap-2">
+            {ratingFilters.map((filter) => (
+              <button
+                key={filter}
+                onClick={() => { setRatingFilter(filter); setPage(0); }}
+                className={cn('rounded-full px-3 py-1.5 text-xs font-semibold transition-colors', ratingFilter === filter ? 'bg-govt-500 text-white' : 'bg-white/10 text-navy-300 hover:bg-white/15 hover:text-white')}
+              >
+                {filter === 'ALL' ? 'All ratings' : `${filter} stars`}
+              </button>
+            ))}
+          </div>
+          <label className="relative sm:ml-auto sm:w-72">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+            <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search review or feedback" className="w-full rounded-lg border border-white/15 bg-white/5 py-2 pl-9 pr-3 text-sm text-white" />
+          </label>
         </div>
 
         {isLoading && <Skeleton className="h-64 w-full" />}
@@ -115,8 +124,8 @@ export function AdminTestFeedbackPage() {
         )}
         {!isLoading && !isError && (
           <div className="space-y-4">
-            {(data?.total ?? 0) > FEEDBACK_LIMIT && (
-              <p className="text-xs text-navy-400">Showing the latest {FEEDBACK_LIMIT} of {data?.total} responses. Older feedback exists beyond this list.</p>
+            {(data?.total ?? 0) > 50 && (
+              <p className="text-xs text-navy-400">Showing page {page + 1} of {data?.total} responses.</p>
             )}
             {(feedback || []).map((item) => (
               <Card key={item.id}>
@@ -131,7 +140,7 @@ export function AdminTestFeedbackPage() {
                     </div>
                     <div className="flex flex-col items-end gap-1 text-right">
                       <StudentLink id={item.user_id} label={item.student} />
-                      <Link to="/admin/mocks" className="text-[10px] text-govt-300 underline">Open mock</Link>
+                      <Link to={`/admin/mocks?id=${item.mock_test_id}`} className="text-[10px] text-govt-300 underline">Open mock</Link>
                       <Link to={`/admin/attempts/${item.attempt_id}`} className="text-[10px] text-govt-300 underline">Review attempt</Link>
                     </div>
                   </div>
@@ -152,15 +161,20 @@ export function AdminTestFeedbackPage() {
               <Card>
                 <CardContent className="flex flex-col items-center p-10 text-center">
                   <MessageSquareText className="h-10 w-10 text-emerald-300" />
-                  <p className="mt-3 font-semibold text-white">{ratingFilter === 'ALL' ? 'No feedback yet' : 'No feedback in this view'}</p>
+                  <p className="mt-3 font-semibold text-white">{ratingFilter === 'ALL' && !search ? 'No feedback yet' : 'No feedback in this view'}</p>
                   <p className="mt-1 text-sm text-navy-400">
-                    {ratingFilter === 'ALL'
+                    {ratingFilter === 'ALL' && !search
                       ? 'Student ratings will appear here after mock submissions.'
-                      : 'Try another rating, or wait for students to submit that score.'}
+                      : 'Try another rating or search, or wait for students to submit that score.'}
                   </p>
                 </CardContent>
               </Card>
             )}
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</Button>
+              <span className="text-xs text-navy-400">Page {page + 1}</span>
+              <Button variant="outline" size="sm" disabled={(feedback || []).length < 50} onClick={() => setPage((current) => current + 1)}>Next</Button>
+            </div>
           </div>
         )}
       </div>

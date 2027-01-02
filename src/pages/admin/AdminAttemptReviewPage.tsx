@@ -82,7 +82,12 @@ export function AdminAttemptReviewPage() {
             <h1 className="text-2xl font-bold text-navy-900">Attempt review</h1>
             <p className="text-sm text-navy-500">Read-only view of the student paper, answers, and recorded marks. Staff cannot regrade from this page.</p>
           </div>
-          <Link to="/admin/attempts" className="text-sm font-semibold text-govt-700 underline">Back to attempts</Link>
+          <div className="flex flex-wrap gap-3 text-sm font-semibold">
+            <Link to="/admin/attempts" className="text-govt-700 underline">Back to attempts</Link>
+            {data?.attempt.user_id && <Link to={`/admin/users/${data.attempt.user_id}`} className="text-govt-700 underline">Student profile</Link>}
+            {attemptId && <Link to={`/admin/integrity?attempt=${attemptId}`} className="text-govt-700 underline">Integrity review</Link>}
+            <Link to="/admin/proctoring" className="text-govt-700 underline">Proctoring</Link>
+          </div>
         </div>
         {!attemptId ? (
           <ErrorState title="No attempt selected" description="Open an attempt from the attempts list to review the paper." action={<Link to="/admin/attempts" className="text-sm font-semibold text-govt-700 underline">Go to attempts</Link>} />
